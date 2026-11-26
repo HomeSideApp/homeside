@@ -6,9 +6,12 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Recipes\GenerateRecipeWithAi;
 use App\Contracts\EntitlementGate;
+use App\Exceptions\Ai\CloudAiConsentRequiredException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GenerateRecipeRequest;
+use App\Services\Ai\CloudAiConsent;
 use App\Support\CapabilityRegistry;
+use HomeSide\AiAgents\Execution\AiExecutionContextData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -38,6 +41,24 @@ final class RecipeAiController extends Controller
         $user = $this->authenticatedUser($request);
 
         $this->entitlements->assertFeature($user, 'ai_assistant');
+
+        // Refuse before reserving: a request the user has not allowed yet must
+        // not spend a credit, and the refusal is a decision, not a failure.
+        $context = AiExecutionContextData::fromRequest(
+            userId: (string) $user->id,
+            tenantId: $user->active_household_id,
+        );
+
+        try {
+            app(CloudAiConsent::class)->assertGranted('recipes', $context);
+        } catch (CloudAiConsentRequiredException $exception) {
+            return response()->json([
+                'message' => 'Cloud AI needs this user\'s permission before any prompt leaves the server.',
+                'code' => 'ai_consent_required',
+                'provider' => $exception->providerName,
+                'errors' => (object) [],
+            ], 403);
+        }
 
         $callerOperationId = 'recipeai:'.(string) Str::uuid();
         $canonicalOperationId = $this->entitlements->reserveUsage($user, (string) ($this->capabilities->metric('ai_assistant') ?? 'ai_assistant_monthly'), 1, $callerOperationId);
