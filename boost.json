@@ -1,6 +1,6 @@
 {
     "agents": [
-        "opencode"
+        "pi"
     ],
     "cloud": false,
     "guidelines": true,
@@ -16,10 +16,11 @@
         "ai-sdk-development",
         "laravel-best-practices",
         "testing-best-practices",
+        "socialite-development",
         "wayfinder-development",
         "inertia-vue-development",
         "tailwindcss-development",
-        "laravel-ai-agents-development",
+        "laravel-ai-agents",
         "laravel-audit",
         "laravel-audit-architecture",
         "laravel-audit-conventions",
