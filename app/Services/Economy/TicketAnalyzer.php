@@ -4,14 +4,10 @@ namespace App\Services\Economy;
 
 use App\Contracts\ReceiptTextExtractor;
 use App\Data\Economy\ReceiptAnalysisResultData;
-use App\Exceptions\Economy\ReceiptAiConsentRequiredException;
 use App\Exceptions\IncompleteAnalysisException;
-use App\Models\User;
+use App\Services\Ai\CloudAiConsent;
 use HomeSide\AiAgents\AiAgentManager;
-use HomeSide\AiAgents\Enums\PrivacyLevel;
 use HomeSide\AiAgents\Execution\AiExecutionContextData;
-use HomeSide\AiAgents\Providers\ProviderResolver;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Files\LocalImage;
 use RuntimeException;
@@ -84,38 +80,12 @@ class TicketAnalyzer
      * Refuse to send a receipt to a provider that is not on the user's own server
      * until that user has said yes.
      *
-     * A self-hosted or local provider needs no permission: the data does not
-     * leave the installation. Anything else — including an unclassified
-     * provider, which ranks worse than cloud — requires an explicit decision,
-     * and the flow turns this exception into a one-time question.
+     * The rule itself lives in the shared CloudAiConsent guard so economy and
+     * recipes cannot drift apart; this module only names itself.
      */
     private function assertCloudConsent(AiExecutionContextData $context): void
     {
-        $provider = app(ProviderResolver::class)->resolve(
-            'economy',
-            $context->userId,
-            $context->tenantId,
-        );
-
-        if ($provider === null) {
-            return;
-        }
-
-        $level = PrivacyLevel::fromColumn($provider->privacy_level);
-
-        if ($level->isAtLeast(PrivacyLevel::SelfHosted)) {
-            return;
-        }
-
-        $consented = Auth::user()?->ai_receipt_consent_at !== null
-            || User::query()
-                ->whereKey($context->userId)
-                ->whereNotNull('ai_receipt_consent_at')
-                ->exists();
-
-        if (! $consented) {
-            throw ReceiptAiConsentRequiredException::forProvider($provider->name, $level->value);
-        }
+        app(CloudAiConsent::class)->assertGranted('economy', $context);
     }
 
     /**

@@ -3,7 +3,7 @@
 namespace Tests\Feature\Economy;
 
 use App\Contracts\ReceiptTextExtractor;
-use App\Exceptions\Economy\ReceiptAiConsentRequiredException;
+use App\Exceptions\Ai\CloudAiConsentRequiredException;
 use App\Models\User;
 use App\Services\Economy\ReceiptTextParser;
 use App\Services\Economy\TicketAnalyzer;
@@ -75,7 +75,7 @@ class ReceiptAiConsentTest extends TestCase
         $user = User::factory()->create(['ai_receipt_consent_at' => null]);
         $this->provider('cloud');
 
-        $this->expectException(ReceiptAiConsentRequiredException::class);
+        $this->expectException(CloudAiConsentRequiredException::class);
 
         $this->analyze($user);
     }
@@ -86,7 +86,7 @@ class ReceiptAiConsentTest extends TestCase
         $user = User::factory()->create(['ai_receipt_consent_at' => null]);
         $this->provider('unknown');
 
-        $this->expectException(ReceiptAiConsentRequiredException::class);
+        $this->expectException(CloudAiConsentRequiredException::class);
 
         $this->analyze($user);
     }
