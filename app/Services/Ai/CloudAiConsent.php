@@ -12,13 +12,19 @@ use HomeSide\AiAgents\Providers\ProviderResolver;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * The single "may this user's data leave this server?" gate every AI module asks.
+ * The single "may this user's data leave this server?" gate for AI a user did
+ * not explicitly ask for.
  *
  * `users.ai_receipt_consent_at` (exposed to clients as `allow_cloud_ai`) is the
- * one global permission, so economy and recipes share this guard instead of
- * keeping their own copy of the rule. A self-hosted or local provider needs no
- * permission because nothing leaves the installation; cloud and unknown do,
- * because an unclassified provider may be hosted anywhere.
+ * one global permission, so a module that sends data on the user's behalf
+ * without them pressing an AI button reuses this guard instead of keeping its
+ * own copy of the rule. A self-hosted or local provider needs no permission
+ * because nothing leaves the installation; cloud and unknown do, because an
+ * unclassified provider may be hosted anywhere.
+ *
+ * Explicit AI actions are out of scope on purpose: generating a recipe starts
+ * from a button that says so, and asking again spends a decision the user has
+ * already made.
  */
 final class CloudAiConsent
 {

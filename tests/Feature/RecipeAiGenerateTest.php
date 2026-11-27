@@ -3,12 +3,10 @@
 namespace Tests\Feature;
 
 use App\Ai\Modules\RecipesAiModule;
-use App\Contracts\EntitlementGate;
 use App\Enums\AiProviderModule;
 use App\Models\Household;
 use App\Models\HouseholdMember;
 use App\Models\User;
-use Database\Seeders\RolesAndPermissionsSeeder;
 use HomeSide\AiAgents\AgentRegistry;
 use HomeSide\AiAgents\AiAgentManager;
 use HomeSide\AiAgents\Execution\AiExecutionContextData;
@@ -18,8 +16,6 @@ use HomeSide\AiAgents\Models\AiAgent;
 use HomeSide\AiAgents\Models\AiProvider;
 use HomeSide\AiAgents\Providers\ProviderResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Testing\TestResponse;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class RecipeAiGenerateTest extends TestCase
@@ -34,10 +30,7 @@ class RecipeAiGenerateTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(RolesAndPermissionsSeeder::class);
-
         $this->user = User::factory()->create();
-        $this->user->assignRole('user');
         $this->household = Household::factory()->create(['created_by' => $this->user->id]);
         HouseholdMember::create([
             'user_id' => $this->user->id,
@@ -51,21 +44,6 @@ class RecipeAiGenerateTest extends TestCase
         $registry->registerModule(new RecipesAiModule);
 
         AiAgent::query()->updateOrCreate(['key' => 'recipes.recipe_generator'], ['module' => 'recipes', 'label' => 'Recipe generator', 'platform_prompt' => 'Test prompt.', 'enabled' => true]);
-    }
-
-    private function provider(string $privacyLevel): AiProvider
-    {
-        return AiProvider::createValidated([
-            'name' => 'Provider '.$privacyLevel,
-            'type' => 'openai-compatible',
-            'driver' => 'openai-compatible',
-            'base_url' => 'https://api.nan.builders/v1',
-            'model' => 'model-1',
-            'api_key' => 'sk-test-0123456789',
-            'modules' => ['recipes'],
-            'enabled' => true,
-            'privacy_level' => $privacyLevel,
-        ]);
     }
 
     public function test_unauthenticated_user_cannot_access_ai_generate(): void
@@ -103,155 +81,6 @@ class RecipeAiGenerateTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJsonStructure(['message']);
-    }
-
-    public function test_a_cloud_provider_without_consent_is_refused_before_any_quota_is_reserved(): void
-    {
-        $this->provider('cloud');
-
-        // The request must be refused before the metered reservation, so the
-        // gate runs the feature checks but must never reserve a credit.
-        $gate = $this->mock(EntitlementGate::class);
-        $gate->shouldReceive('assertFeature');
-        $gate->shouldNotReceive('reserveUsage');
-
-        // A refused request must not reach the provider at all.
-        $this->mock(AiAgentManager::class, function ($mock): void {
-            $mock->shouldNotReceive('run');
-        });
-
-        $response = $this->postGenerate();
-
-        $response->assertStatus(403)
-            ->assertJsonPath('code', 'ai_consent_required')
-            ->assertJsonPath('provider', 'Provider cloud')
-            ->assertJsonStructure(['message', 'code', 'provider', 'errors']);
-
-        $this->assertSame([], $response->json('errors'));
-    }
-
-    public function test_an_unclassified_provider_is_refused_too(): void
-    {
-        // `unknown` ranks worse than cloud, so it cannot pass without consent.
-        $this->provider('unknown');
-
-        $this->mock(AiAgentManager::class, function ($mock): void {
-            $mock->shouldNotReceive('run');
-        });
-
-        $response = $this->postGenerate();
-
-        $response->assertStatus(403)
-            ->assertJsonPath('code', 'ai_consent_required')
-            ->assertJsonPath('provider', 'Provider unknown');
-    }
-
-    public function test_a_self_hosted_provider_needs_no_consent(): void
-    {
-        $this->provider('self_hosted');
-
-        $agentManager = $this->mock(AiAgentManager::class);
-        $agentManager->shouldReceive('run')
-            ->once()
-            ->andReturn($this->aiResult($this->validRecipeJson()));
-
-        $response = $this->postGenerate();
-
-        $response->assertOk()
-            ->assertJsonPath('data.name', 'Espaguetis carbonara');
-    }
-
-    public function test_a_cloud_provider_is_used_when_the_user_gave_consent(): void
-    {
-        $this->provider('cloud');
-        $this->user->forceFill(['ai_receipt_consent_at' => now()])->save();
-
-        $agentManager = $this->mock(AiAgentManager::class);
-        $agentManager->shouldReceive('run')
-            ->once()
-            ->andReturn($this->aiResult($this->validRecipeJson()));
-
-        $response = $this->postGenerate();
-
-        $response->assertOk()
-            ->assertJsonPath('data.name', 'Espaguetis carbonara');
-    }
-
-    public function test_an_ordinary_failure_still_returns_the_existing_422_contract(): void
-    {
-        $this->provider('self_hosted');
-
-        $agentManager = $this->mock(AiAgentManager::class);
-        $agentManager->shouldReceive('run')
-            ->times(3)
-            ->andReturn($this->aiResult('[]'));
-
-        $response = $this->postGenerate('Espaguetis carbonara');
-
-        $response->assertStatus(422)
-            ->assertJsonPath('code', 'recipe_generation_failed');
-    }
-
-    public function test_web_route_refuses_a_cloud_provider_without_consent_before_any_quota_is_reserved(): void
-    {
-        $this->provider('cloud');
-
-        // The web entry point reaches the same providers as the API one, so it
-        // must refuse before reserving a credit: a refused request is a pending
-        // decision, not a spendable attempt.
-        $gate = $this->mock(EntitlementGate::class);
-        $gate->shouldReceive('assertFeature');
-        $gate->shouldNotReceive('reserveUsage');
-
-        // A refused request must not reach the provider at all.
-        $this->mock(AiAgentManager::class, function ($mock): void {
-            $mock->shouldNotReceive('run');
-        });
-
-        $response = $this->postGenerateViaWeb();
-
-        $response->assertStatus(403)
-            ->assertJsonPath('code', 'ai_consent_required')
-            ->assertJsonPath('provider', 'Provider cloud')
-            ->assertJsonStructure(['message', 'code', 'provider', 'errors']);
-
-        // The web UI keys off the code and expects an empty error bag, exactly
-        // like the API answer it already handles.
-        $this->assertSame([], $response->json('errors'));
-    }
-
-    public function test_web_route_uses_a_cloud_provider_when_the_user_gave_consent(): void
-    {
-        $this->provider('cloud');
-        $this->user->forceFill(['ai_receipt_consent_at' => now()])->save();
-
-        $agentManager = $this->mock(AiAgentManager::class);
-        $agentManager->shouldReceive('run')
-            ->once()
-            ->andReturn($this->aiResult($this->validRecipeJson()));
-
-        $response = $this->postGenerateViaWeb();
-
-        $response->assertOk()
-            ->assertJsonPath('name', 'Espaguetis carbonara');
-    }
-
-    private function postGenerate(string $prompt = 'Una lasaña boloñesa'): TestResponse
-    {
-        // The consent gate lives on the API endpoint the mobile client calls,
-        // so these tests drive that route with a real Sanctum identity.
-        Sanctum::actingAs($this->user);
-
-        return $this->postJson(route('api.v1.recipes.ai-generate'), [
-            'prompt' => $prompt,
-        ]);
-    }
-
-    private function postGenerateViaWeb(string $prompt = 'Una lasaña boloñesa'): TestResponse
-    {
-        return $this->actingAs($this->user)->postJson(route('recipes.ai-generate'), [
-            'prompt' => $prompt,
-        ]);
     }
 
     public function test_retries_when_provider_returns_an_empty_structured_recipe(): void
@@ -559,21 +388,6 @@ class RecipeAiGenerateTest extends TestCase
 
         $response->assertOk()
             ->assertInertia(fn ($page) => $page->where('hasAiProvider', false)->has('hasAiProvider'));
-    }
-
-    private function validRecipeJson(): string
-    {
-        return json_encode([
-            'name' => 'Espaguetis carbonara',
-            'ingredients' => [['client_id' => 'ing-1', 'name' => 'Espaguetis']],
-            'steps' => [[
-                'client_id' => 'step-1',
-                'description' => 'Cocer @espaguetis.',
-                'ingredients' => ['ing-1'],
-                'cookware' => [],
-                'timers' => [],
-            ]],
-        ], JSON_THROW_ON_ERROR);
     }
 
     private function aiResult(string $reply): AiExecutionResultData

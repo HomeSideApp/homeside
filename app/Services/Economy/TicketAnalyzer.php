@@ -80,8 +80,9 @@ class TicketAnalyzer
      * Refuse to send a receipt to a provider that is not on the user's own server
      * until that user has said yes.
      *
-     * The rule itself lives in the shared CloudAiConsent guard so economy and
-     * recipes cannot drift apart; this module only names itself.
+     * A receipt is analysed by a background job after an upload that never says
+     * "AI", so this is the case the permission exists for. The rule itself lives
+     * in the shared CloudAiConsent guard; this module only names itself.
      */
     private function assertCloudConsent(AiExecutionContextData $context): void
     {
