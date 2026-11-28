@@ -40,7 +40,8 @@
         "mstilkerich/carddavclient": "dev-feat/discovery-options",
         "pragmarx/google2fa": "^9.0",
         "resend/resend-php": "^1.0",
-        "smalot/pdfparser": "^2.13"
+        "smalot/pdfparser": "^2.13",
+        "homeside/cooklang": "dev-develop"
     },
     "require-dev": {
         "fakerphp/faker": "^1.24",
@@ -157,6 +158,16 @@
             "name": "laravel-ai-agents",
             "type": "git",
             "url": "https://github.com/HomeSideApp/laravel-ai-agents.git"
+        },
+        {
+            "type": "path",
+            "url": "/packages/cooklang",
+            "options": {
+                "symlink": false,
+                "versions": {
+                    "homeside/cooklang": "dev-develop"
+                }
+            }
         }
     ]
 }

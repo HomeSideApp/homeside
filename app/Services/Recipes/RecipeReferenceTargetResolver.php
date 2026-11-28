@@ -4,6 +4,7 @@ namespace App\Services\Recipes;
 
 use App\Models\Recipe;
 use App\Models\User;
+use HomeSide\Cooklang\CooklangParser;
 use Illuminate\Support\Str;
 
 /**

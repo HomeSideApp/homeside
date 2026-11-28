@@ -7,6 +7,7 @@ use App\Data\Recipes\RecipeData;
 use App\Data\Recipes\RecipeIngredientData;
 use App\Data\Recipes\RecipeStepData;
 use App\Data\Recipes\RecipeTimerData;
+use HomeSide\Cooklang\CooklangParser;
 
 /**
  * Serializa datos de receta estructurados al formato Cooklang.

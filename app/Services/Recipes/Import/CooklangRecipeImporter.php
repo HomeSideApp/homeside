@@ -4,9 +4,9 @@ namespace App\Services\Recipes\Import;
 
 use App\Data\Recipes\RecipeData;
 use App\Data\Recipes\RecipeImportResult;
-use App\Services\Recipes\CooklangParser;
 use App\Services\Recipes\Importer\RecipeImporter;
 use App\Services\Recipes\IngredientMatcher;
+use HomeSide\Cooklang\CooklangParser;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
