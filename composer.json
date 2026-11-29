@@ -41,7 +41,7 @@
         "pragmarx/google2fa": "^9.0",
         "resend/resend-php": "^1.0",
         "smalot/pdfparser": "^2.13",
-        "homeside/cooklang": "dev-develop"
+        "homeside/recipe-formats": "dev-develop"
     },
     "require-dev": {
         "fakerphp/faker": "^1.24",
@@ -161,11 +161,11 @@
         },
         {
             "type": "path",
-            "url": "/packages/cooklang",
+            "url": "/packages/recipe-formats",
             "options": {
                 "symlink": false,
                 "versions": {
-                    "homeside/cooklang": "dev-develop"
+                    "homeside/recipe-formats": "dev-develop"
                 }
             }
         }

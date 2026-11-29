@@ -6,7 +6,7 @@ use App\Services\Recipes\Import\CooklangRecipeImporter;
 use App\Services\Recipes\Import\DurationParser;
 use App\Services\Recipes\Import\IngredientTextParser;
 use App\Services\Recipes\IngredientMatcher;
-use HomeSide\Cooklang\CooklangParser;
+use HomeSide\RecipeFormats\Cooklang\Parser;
 use PHPUnit\Framework\TestCase;
 
 class CooklangRecipeImporterTest extends TestCase
@@ -20,7 +20,7 @@ class CooklangRecipeImporterTest extends TestCase
         $this->importer = new CooklangRecipeImporter(
             new DurationParser,
             new IngredientTextParser,
-            new CooklangParser,
+            new Parser,
             new IngredientMatcher,
         );
     }

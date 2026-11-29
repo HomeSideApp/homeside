@@ -19,7 +19,7 @@ services:
             IGNITION_LOCAL_SITES_PATH: '${PWD}'
         volumes:
             - '.:/var/www/html'
-            - '../cooklang:/packages/cooklang'
+            - '../recipe-formats:/packages/recipe-formats'
         networks:
             - sail
         depends_on:

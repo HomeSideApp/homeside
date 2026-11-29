@@ -6,7 +6,7 @@ use App\Data\Recipes\RecipeData;
 use App\Data\Recipes\RecipeImportResult;
 use App\Services\Recipes\Importer\RecipeImporter;
 use App\Services\Recipes\IngredientMatcher;
-use HomeSide\Cooklang\CooklangParser;
+use HomeSide\RecipeFormats\Cooklang\Parser;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -32,7 +32,7 @@ class CooklangRecipeImporter implements RecipeImporter
     public function __construct(
         DurationParser $durationParser,
         IngredientTextParser $ingredientParser,
-        private CooklangParser $cooklangParser,
+        private Parser $cooklangParser,
         private IngredientMatcher $matcher,
     ) {
         $this->durationParser = $durationParser;

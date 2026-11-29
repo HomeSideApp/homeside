@@ -4,7 +4,7 @@ namespace App\Services\Recipes;
 
 use App\Models\Recipe;
 use App\Models\User;
-use HomeSide\Cooklang\CooklangParser;
+use HomeSide\RecipeFormats\Cooklang\Parser;
 use Illuminate\Support\Str;
 
 /**
@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
  */
 final class RecipeReferenceTargetResolver
 {
-    public function __construct(private CooklangParser $parser) {}
+    public function __construct(private Parser $parser) {}
 
     /**
      * Enrich every step of a normalized recipe with the ordered ids of the

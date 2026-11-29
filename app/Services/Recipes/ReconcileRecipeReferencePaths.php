@@ -5,7 +5,7 @@ namespace App\Services\Recipes;
 use App\Models\Recipe;
 use App\Models\RecipeReference;
 use App\Models\RecipeStep;
-use HomeSide\Cooklang\CooklangParser;
+use HomeSide\RecipeFormats\Cooklang\Parser;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 final class ReconcileRecipeReferencePaths
 {
     public function __construct(
-        private CooklangParser $parser,
+        private Parser $parser,
         private RecipeReferenceSynchronizer $synchronizer,
     ) {}
 

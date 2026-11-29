@@ -7,7 +7,7 @@ use App\Data\Recipes\RecipeData;
 use App\Data\Recipes\RecipeIngredientData;
 use App\Data\Recipes\RecipeStepData;
 use App\Data\Recipes\RecipeTimerData;
-use HomeSide\Cooklang\CooklangParser;
+use HomeSide\RecipeFormats\Cooklang\Parser;
 
 /**
  * Serializa datos de receta estructurados al formato Cooklang.
@@ -18,9 +18,9 @@ use HomeSide\Cooklang\CooklangParser;
  */
 class CooklangSerializer
 {
-    private CooklangParser $parser;
+    private Parser $parser;
 
-    public function __construct(CooklangParser $parser)
+    public function __construct(Parser $parser)
     {
         $this->parser = $parser;
     }
