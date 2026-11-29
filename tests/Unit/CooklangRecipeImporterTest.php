@@ -3,10 +3,10 @@
 namespace Tests\Unit;
 
 use App\Services\Recipes\Import\CooklangRecipeImporter;
-use App\Services\Recipes\Import\DurationParser;
-use App\Services\Recipes\Import\IngredientTextParser;
 use App\Services\Recipes\IngredientMatcher;
 use HomeSide\RecipeFormats\Cooklang\Parser;
+use HomeSide\RecipeFormats\Support\DurationParser;
+use HomeSide\RecipeFormats\Support\IngredientTextParser;
 use PHPUnit\Framework\TestCase;
 
 class CooklangRecipeImporterTest extends TestCase

@@ -3,10 +3,10 @@
 namespace App\Actions\Recipes;
 
 use App\Data\Recipes\RecipeImportResult;
-use App\Services\Recipes\Import\JsonLdExtractor;
 use App\Services\Recipes\Import\JsonLdRecipeImporter;
 use App\Services\Recipes\Import\SafeUrlFetcher;
 use Exception;
+use HomeSide\RecipeFormats\JsonLd\Extractor;
 
 /**
  * Fetches a URL, extracts its JSON-LD recipe and imports it.
@@ -15,7 +15,7 @@ final class PreviewJsonLdRecipeImport
 {
     public function __construct(
         private readonly SafeUrlFetcher $fetcher,
-        private readonly JsonLdExtractor $extractor,
+        private readonly Extractor $extractor,
         private readonly JsonLdRecipeImporter $importer,
     ) {}
 

@@ -7,6 +7,8 @@ use App\Data\Recipes\RecipeImportResult;
 use App\Services\Recipes\Importer\RecipeImporter;
 use App\Services\Recipes\IngredientMatcher;
 use HomeSide\RecipeFormats\Cooklang\Parser;
+use HomeSide\RecipeFormats\Support\DurationParser;
+use HomeSide\RecipeFormats\Support\IngredientTextParser;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
