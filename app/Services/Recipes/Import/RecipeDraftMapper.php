@@ -93,7 +93,7 @@ final class RecipeDraftMapper
             'steps' => $steps,
             'cookware' => $cookware,
             'supplies' => [],
-            'notes' => null,
+            'notes' => $draft->notes,
         ];
     }
 
@@ -173,6 +173,12 @@ final class RecipeDraftMapper
         $timers = [];
         $timerOrder = 1;
 
+        foreach ($step->timers as $timer) {
+            $timers[] = ['name' => $timer->name, 'seconds' => $timer->seconds, 'order' => $timerOrder++];
+        }
+
+        $fromText = $timers === [];
+
         foreach ((new Parser)->parseSegments($step->description) as $segment) {
             $key = mb_strtolower($segment['content']);
 
@@ -184,7 +190,7 @@ final class RecipeDraftMapper
                 $cookware[$cookwareIds[$key]] = true;
             }
 
-            if ($segment['type'] === 'timer') {
+            if ($segment['type'] === 'timer' && $fromText) {
                 $timers[] = [
                     'name' => $segment['content'] !== '' ? $segment['content'] : null,
                     'seconds' => $segment['duration_seconds'],

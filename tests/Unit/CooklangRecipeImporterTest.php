@@ -3,10 +3,9 @@
 namespace Tests\Unit;
 
 use App\Services\Recipes\Import\CooklangRecipeImporter;
+use App\Services\Recipes\Import\RecipeDraftMapper;
 use App\Services\Recipes\IngredientMatcher;
-use HomeSide\RecipeFormats\Cooklang\Parser;
-use HomeSide\RecipeFormats\Support\DurationParser;
-use HomeSide\RecipeFormats\Support\IngredientTextParser;
+use HomeSide\RecipeFormats\Cooklang\Extractor;
 use PHPUnit\Framework\TestCase;
 
 class CooklangRecipeImporterTest extends TestCase
@@ -18,9 +17,8 @@ class CooklangRecipeImporterTest extends TestCase
         parent::setUp();
 
         $this->importer = new CooklangRecipeImporter(
-            new DurationParser,
-            new IngredientTextParser,
-            new Parser,
+            new Extractor,
+            new RecipeDraftMapper,
             new IngredientMatcher,
         );
     }
