@@ -44,7 +44,7 @@ final class DiscriminatedOneOfType extends Type
     }
 
     /**
-     * @param  callable(Type): array  $serializeItem
+     * @param  callable(Type): array<string, mixed>  $serializeItem
      * @return array<string, mixed>
      */
     private function serializeDiscriminatedOneOf(callable $serializeItem): array

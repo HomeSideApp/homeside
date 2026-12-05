@@ -45,7 +45,7 @@ class E2EBootstrapCommand extends Command
         }
 
         $rawEmail = $this->argument('email');
-        $email = mb_strtolower(trim(is_string($rawEmail) ? $rawEmail : ''));
+        $email = mb_strtolower(trim($rawEmail));
         $purpose = $this->resolvePurpose();
 
         if ($purpose === null) {
@@ -64,7 +64,7 @@ class E2EBootstrapCommand extends Command
 
         return $this->runGuarded(function () use ($create, $user, $purpose): void {
             $rawAction = $this->argument('action');
-            $action = is_string($rawAction) ? $rawAction : '';
+            $action = $rawAction;
 
             match ($action) {
                 'issue' => $this->issue($create, $user, $purpose),
@@ -164,7 +164,7 @@ class E2EBootstrapCommand extends Command
     {
         $rawPurpose = $this->option('purpose');
 
-        return match (is_string($rawPurpose) ? $rawPurpose : '') {
+        return match ($rawPurpose) {
             'two_factor', AuthenticationBootstrapPurpose::TwoFactorEnrolment->value => AuthenticationBootstrapPurpose::TwoFactorEnrolment,
             'account_recovery', AuthenticationBootstrapPurpose::AccountRecovery->value => AuthenticationBootstrapPurpose::AccountRecovery,
             default => null,

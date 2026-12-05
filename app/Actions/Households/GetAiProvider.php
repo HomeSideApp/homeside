@@ -15,6 +15,6 @@ final class GetAiProvider
      */
     public function execute(AiProvider $provider): AiProvider
     {
-        return $provider->load(['household', 'creator']);
+        return $provider->load(['tenant', 'creator']);
     }
 }

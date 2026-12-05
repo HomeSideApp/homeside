@@ -262,7 +262,7 @@ final class RegistrationController extends Controller
      * Build the pending queue.
      *
      * @param  string|null  $channel  The channel filter, or null.
-     * @return list<array<string, mixed>> The pending registrations.
+     * @return array<int, array<string, mixed>> The pending registrations.
      */
     private function pending(?string $channel): array
     {
@@ -323,7 +323,7 @@ final class RegistrationController extends Controller
     /**
      * Build the active identity-block queue.
      *
-     * @return list<array<string, mixed>> The active blocks.
+     * @return array<int, array<string, mixed>> The active blocks.
      */
     private function blocks(): array
     {

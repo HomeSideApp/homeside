@@ -41,7 +41,7 @@ class E2EUserStateCommand extends Command
         }
 
         $rawEmail = $this->argument('email');
-        $email = mb_strtolower(trim(is_string($rawEmail) ? $rawEmail : ''));
+        $email = mb_strtolower(trim($rawEmail));
         $user = User::query()->where('email', $email)->first();
 
         if ($user === null) {

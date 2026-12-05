@@ -321,13 +321,13 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$start of method Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\EconomicTransaction\>\:\:effectiveOccurredBetween\(\) expects Carbon\\CarbonInterface, Illuminate\\Support\\Carbon\|null given\.$#'
 			identifier: argument.type
-			count: 1
+			count: 2
 			path: app/Actions/Economy/GetPersonalTotalsStats.php
 
 		-
 			message: '#^Parameter \#2 \$end of method Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\EconomicTransaction\>\:\:effectiveOccurredBetween\(\) expects Carbon\\CarbonInterface, Illuminate\\Support\\Carbon\|null given\.$#'
 			identifier: argument.type
-			count: 1
+			count: 2
 			path: app/Actions/Economy/GetPersonalTotalsStats.php
 
 		-
@@ -1311,13 +1311,13 @@ parameters:
 		-
 			message: '#^Access to an undefined property App\\Http\\Resources\\Contacts\\ContactResource\:\:\$display_name\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: app/Http/Resources/Contacts/ContactResource.php
 
 		-
 			message: '#^Access to an undefined property App\\Http\\Resources\\Contacts\\ContactResource\:\:\$household_id\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: app/Http/Resources/Contacts/ContactResource.php
 
 		-
@@ -1329,13 +1329,13 @@ parameters:
 		-
 			message: '#^Access to an undefined property App\\Http\\Resources\\Contacts\\ContactResource\:\:\$labels\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: app/Http/Resources/Contacts/ContactResource.php
 
 		-
 			message: '#^Access to an undefined property App\\Http\\Resources\\Contacts\\ContactResource\:\:\$preferred_photo_record_id\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: app/Http/Resources/Contacts/ContactResource.php
 
 		-
@@ -1347,7 +1347,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property App\\Http\\Resources\\Contacts\\ContactResource\:\:\$type\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: app/Http/Resources/Contacts/ContactResource.php
 
 		-

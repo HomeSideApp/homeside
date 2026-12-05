@@ -32,7 +32,7 @@ class E2EInviteLinkStateCommand extends Command
         }
 
         $rawToken = $this->argument('token');
-        $token = is_string($rawToken) ? $rawToken : '';
+        $token = $rawToken;
         $link = HouseholdInviteLink::query()->where('token', $token)->with('household')->first();
 
         if ($link === null) {

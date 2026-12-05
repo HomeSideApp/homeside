@@ -62,10 +62,10 @@ final class SaveContactSource
         if ($useKnownCollections) {
             $available = [];
             foreach ($knownCollections as $collection) {
-                $available[$collection->remote_id] = new ExternalCollectionData(
-                    $collection->remote_id,
+                $available[$collection->remote_id ?? ''] = new ExternalCollectionData(
+                    $collection->remote_id ?? '',
                     $collection->name,
-                    $collection->remote_href,
+                    $collection->remote_href ?? '',
                     $collection->read_only,
                 );
             }

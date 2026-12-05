@@ -56,7 +56,7 @@ class E2EPlanCommand extends Command
         return $this->runGuarded(function () use ($fixtures): void {
             $rawAction = $this->argument('action');
 
-            match (is_string($rawAction) ? $rawAction : '') {
+            match ($rawAction) {
                 'seed' => $this->seed($fixtures),
                 'grant' => $this->grant($fixtures),
                 default => throw new InvalidArgumentException('Unknown action; expected seed or grant.'),
@@ -87,8 +87,8 @@ class E2EPlanCommand extends Command
     {
         $rawEmail = $this->argument('email');
         $rawPlan = $this->argument('plan');
-        $email = mb_strtolower(trim(is_string($rawEmail) ? $rawEmail : ''));
-        $planKey = is_string($rawPlan) ? $rawPlan : '';
+        $email = mb_strtolower(trim($rawEmail ?? ''));
+        $planKey = $rawPlan ?? '';
 
         if ($email === '' || $planKey === '') {
             throw new InvalidArgumentException('grant requires an email and a plan key.');

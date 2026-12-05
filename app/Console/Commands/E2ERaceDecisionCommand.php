@@ -52,7 +52,7 @@ class E2ERaceDecisionCommand extends Command
         }
 
         $rawAction = $this->argument('action');
-        $action = is_string($rawAction) ? $rawAction : '';
+        $action = $rawAction;
 
         if (! in_array($action, ['approve', 'reject'], true)) {
             $this->error('The action must be approve or reject.');
@@ -64,11 +64,11 @@ class E2ERaceDecisionCommand extends Command
         $rawActor = $this->argument('actor');
 
         $target = User::query()
-            ->where('email', mb_strtolower(trim(is_string($rawTarget) ? $rawTarget : '')))
+            ->where('email', mb_strtolower(trim($rawTarget)))
             ->first();
 
         $actor = User::query()
-            ->where('email', mb_strtolower(trim(is_string($rawActor) ? $rawActor : '')))
+            ->where('email', mb_strtolower(trim($rawActor)))
             ->first();
 
         if ($target === null || $actor === null) {
@@ -115,8 +115,8 @@ class E2ERaceDecisionCommand extends Command
     {
         $rawReadyFile = $this->option('ready-file');
         $rawGateFile = $this->option('gate-file');
-        $readyFile = is_string($rawReadyFile) ? $rawReadyFile : '';
-        $gateFile = is_string($rawGateFile) ? $rawGateFile : '';
+        $readyFile = $rawReadyFile ?? '';
+        $gateFile = $rawGateFile ?? '';
 
         if ($readyFile !== '') {
             file_put_contents($readyFile, (string) getmypid());

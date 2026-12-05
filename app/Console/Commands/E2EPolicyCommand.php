@@ -35,8 +35,8 @@ class E2EPolicyCommand extends Command
 
         $rawChannel = $this->argument('channel');
         $rawPolicy = $this->argument('policy');
-        $channel = RegistrationChannel::tryFrom(is_string($rawChannel) ? $rawChannel : '');
-        $policy = RegistrationPolicy::tryFrom(is_string($rawPolicy) ? $rawPolicy : '');
+        $channel = RegistrationChannel::tryFrom($rawChannel);
+        $policy = RegistrationPolicy::tryFrom($rawPolicy);
 
         if ($channel === null || ! $channel->isPolicyGated()) {
             $this->error('Unknown or non-policy channel.');

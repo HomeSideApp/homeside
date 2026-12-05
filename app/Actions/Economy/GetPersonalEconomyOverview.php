@@ -197,7 +197,7 @@ final class GetPersonalEconomyOverview
      */
     private function byHousehold(Collection $own, Collection $participations, string $currentMonth, ?string $currency): array
     {
-        $totals = new Collection;
+        $totals = collect();
 
         $this->ownForMonth($own, $currentMonth, $currency)
             ->groupBy(fn (EconomicTransaction $transaction): string => $transaction->household_id ?? 'none')
