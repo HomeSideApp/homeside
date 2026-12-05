@@ -62,7 +62,7 @@ class ApiDocumentationAccessTest extends TestCase
         $this->actingAs($user)
             ->get(route('scramble.docs.document'))
             ->assertOk()
-            ->assertJsonPath('openapi', '3.1.0');
+            ->assertJsonPath('openapi', '3.1.2');
     }
 
     public function test_mobile_contract_operation_ids_are_published_and_unique(): void
@@ -74,7 +74,7 @@ class ApiDocumentationAccessTest extends TestCase
         $response = $this->actingAs($admin)
             ->get(route('scramble.docs.document'))
             ->assertOk()
-            ->assertJsonPath('openapi', '3.1.0');
+            ->assertJsonPath('openapi', '3.1.2');
 
         $operationIds = collect($response->json('paths'))
             ->flatMap(fn (array $operations): array => array_values($operations))

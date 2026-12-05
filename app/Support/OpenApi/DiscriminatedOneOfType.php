@@ -21,12 +21,40 @@ final class DiscriminatedOneOfType extends Type
     /** @return array<string, mixed> */
     public function toArray(): array
     {
-        $schema = parent::toArray();
+        return $this->serializeAs31();
+    }
+
+    /**
+     * Scramble 0.13.x serializes through versioned hooks instead of
+     * toArray(): Schema calls serializeAs31()/serializeAs32() on the type,
+     * so the discriminated payload has to flow through both.
+     */
+    public function serializeAs31(): mixed
+    {
+        return $this->serializeDiscriminatedOneOf(
+            fn (Type $item): array => (array) $item->serializeAs31(),
+        );
+    }
+
+    public function serializeAs32(): mixed
+    {
+        return $this->serializeDiscriminatedOneOf(
+            fn (Type $item): array => (array) $item->serializeAs32(),
+        );
+    }
+
+    /**
+     * @param  callable(Type): array  $serializeItem
+     * @return array<string, mixed>
+     */
+    private function serializeDiscriminatedOneOf(callable $serializeItem): array
+    {
+        $schema = parent::serializeAs31();
         unset($schema['type']);
 
         return [
             ...$schema,
-            'oneOf' => array_map(fn (Type $item): array => $item->toArray(), $this->items),
+            'oneOf' => array_map($serializeItem, $this->items),
             'discriminator' => [
                 'propertyName' => $this->propertyName,
                 'mapping' => $this->mapping,
