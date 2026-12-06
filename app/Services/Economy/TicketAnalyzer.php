@@ -13,6 +13,29 @@ use Laravel\Ai\Files\LocalImage;
 use RuntimeException;
 
 /**
+ * The outcome of the free offline pass: what it read, and whether it read anything.
+ *
+ * A ticket with no text at all and a ticket whose text carries no legible total are
+ * the same failure for the AI fallback but not for the user: the first one points at
+ * the photo, the second one at the plan or the provider. Reporting both facts from the
+ * single candidate walk keeps the caller from having to read the document twice.
+ */
+final readonly class OfflineTicketAnalysis
+{
+    /**
+     * Create an offline analysis result value object.
+     *
+     * @param  ReceiptAnalysisResultData|null  $data  The structured data, or null when no candidate carried a legible total.
+     * @param  bool  $readText  Whether at least one candidate carried enough characters to count as a real read.
+     * @return void This constructor does not return a value.
+     */
+    public function __construct(
+        public ?ReceiptAnalysisResultData $data,
+        public bool $readText,
+    ) {}
+}
+
+/**
  * Contains structured receipt data and the identifier of the recorded AI run.
  */
 final readonly class TicketAnalysisResult
@@ -32,6 +55,14 @@ final readonly class TicketAnalysisResult
 
 class TicketAnalyzer
 {
+    /**
+     * How many characters a candidate must carry before it counts as a real read.
+     *
+     * Tesseract does not return nothing on a photo without characters: it returns a
+     * couple of stray glyphs ('a. >', 'ee —'). Those are not a read ticket.
+     */
+    private const MIN_READABLE_TEXT_LENGTH = 12;
+
     /**
      * Create a new ticket analyzer service instance.
      *
@@ -65,15 +96,38 @@ class TicketAnalyzer
      */
     public function analyzeDeterministically(string $absolutePath): ?ReceiptAnalysisResultData
     {
+        return $this->readOffline($absolutePath)->data;
+    }
+
+    /**
+     * Analyze a receipt offline and report whether the offline layer read any text at all.
+     *
+     * The candidate walk happens once: every candidate is inspected while it is parsed, so
+     * knowing that the OCR saw nothing never costs a second recognition pass. The caller
+     * uses the distinction to say whose problem an unusable ticket is — an empty read is
+     * about the document, a read without a legible total is about the AI fallback.
+     *
+     * @param  string  $absolutePath  Absolute path of the derived document image.
+     * @return OfflineTicketAnalysis The parsed data, when there is one, and whether any text was recognised.
+     */
+    public function readOffline(string $absolutePath): OfflineTicketAnalysis
+    {
+        $readText = false;
+
         foreach ($this->textExtractor->candidates($absolutePath) as $candidate) {
+            // Short noise is not text: a photo without characters yields a few stray glyphs.
+            if (mb_strlen(trim($candidate->text)) >= self::MIN_READABLE_TEXT_LENGTH) {
+                $readText = true;
+            }
+
             $result = $this->textParser->parse($candidate->text);
 
             if ($result !== null) {
-                return $result;
+                return new OfflineTicketAnalysis(data: $result, readText: true);
             }
         }
 
-        return null;
+        return new OfflineTicketAnalysis(data: null, readText: $readText);
     }
 
     /**

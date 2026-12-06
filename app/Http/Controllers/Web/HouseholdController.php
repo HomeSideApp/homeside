@@ -317,7 +317,11 @@ final class HouseholdController extends Controller
     }
 
     /**
-     * Resolve the count of imports whose analysis failed in the given scope.
+     * Resolve the count of imports whose analysis ended in a terminal failure.
+     *
+     * `Failed` no es el único final posible: `OcrEmpty`, `AiUnavailable` y
+     * `ConsentRequired` también dejan la importación parada y también necesitan que
+     * la persona la vea en el panel.
      *
      * @param  User  $user  The user whose imports are counted.
      * @param  Household|null  $household  The household scope, or null for the private scope.
@@ -325,9 +329,7 @@ final class HouseholdController extends Controller
      */
     private function failedImportsCount(User $user, ?Household $household = null): int
     {
-        return (new ListEconomicImports)->countByStatuses($user, [
-            EconomicImportStatus::Failed,
-        ], $household);
+        return (new ListEconomicImports)->countFailed($user, $household);
     }
 
     /**

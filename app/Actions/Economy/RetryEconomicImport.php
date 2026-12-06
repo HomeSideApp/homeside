@@ -9,8 +9,8 @@ use App\Models\EconomicImport;
 use App\Models\User;
 
 /**
- * Resets a failed import back to pending and dispatches the analysis job
- * again.
+ * Resets a retryable failed import back to pending and dispatches the analysis
+ * job again.
  */
 final class RetryEconomicImport
 {
@@ -21,12 +21,15 @@ final class RetryEconomicImport
     /**
      * Reset a failed economic import and enqueue another analysis attempt.
      *
+     * Un fallo reintentable no es sólo `Failed`: cuando el ticket se quedó sin OCR
+     * o sin IA disponible también se resuelve reintentando.
+     *
      * @param  EconomicImport  $import  The failed import to retry.
      * @return EconomicImport The refreshed import after it has returned to the pending state.
      */
     public function execute(EconomicImport $import): EconomicImport
     {
-        if ($import->status !== EconomicImportStatus::Failed) {
+        if (! $import->status->isRetryableFailure()) {
             abort(409, __('app.validation.only_failed_imports_retryable'));
         }
 

@@ -5,9 +5,11 @@ namespace Tests\Feature\Jobs;
 use App\Actions\Economy\RetryEconomicImport;
 use App\Data\Economy\ReceiptAnalysisResultData;
 use App\Enums\EconomicImportStatus;
+use App\Exceptions\Ai\CloudAiConsentRequiredException;
 use App\Exceptions\IncompleteAnalysisException;
 use App\Jobs\AnalyzeEconomicDocumentJob;
 use App\Models\EconomicImport;
+use App\Services\Economy\OfflineTicketAnalysis;
 use App\Services\Economy\TicketAnalysisResult;
 use App\Services\Economy\TicketAnalyzer;
 use HomeSide\AiAgents\Exceptions\NoAiProviderException;
@@ -92,11 +94,14 @@ class AnalyzeEconomicDocumentJobTest extends TestCase
     }
 
     /**
-     * Verify that a missing provider is classified with the stable no-provider error code.
+     * Verify that a missing provider on an unreadable document is reported as an empty read.
+     *
+     * El ticket no dio texto y la IA no estaba disponible: se dicen las dos cosas en vez
+     * de esconder la causa detrás de un `failed` genérico.
      *
      * @return void This test method does not return a value.
      */
-    public function test_job_marks_no_provider_when_provider_resolver_returns_none(): void
+    public function test_job_marks_an_empty_read_when_provider_resolver_returns_none(): void
     {
         Storage::fake('local');
         Storage::disk('local')->put('economy/documents/ticket.jpg', 'fake-image');
@@ -113,8 +118,70 @@ class AnalyzeEconomicDocumentJobTest extends TestCase
 
         $import->refresh();
 
-        $this->assertSame(EconomicImportStatus::Failed, $import->status);
+        $this->assertSame(EconomicImportStatus::OcrEmpty, $import->status);
+        $this->assertSame('ocr_empty', $import->error_code);
+        $this->assertStringContainsString('No text could be read from the receipt', (string) $import->error_message);
+        $this->assertStringContainsString(__('app.economy.analysis.no_provider'), (string) $import->error_message);
+    }
+
+    /**
+     * Verify that a missing provider on a legible document blames the AI, not the photo.
+     *
+     * @return void This test method does not return a value.
+     */
+    public function test_job_marks_the_ai_as_unavailable_when_the_offline_pass_read_text(): void
+    {
+        Storage::fake('local');
+
+        $import = EconomicImport::factory()->private()->create();
+        Storage::disk('local')->put($import->document->path, 'fake-image');
+
+        $this->mock(TicketAnalyzer::class, function ($mock) {
+            $mock->shouldReceive('readOffline')->once()->andReturn(
+                new OfflineTicketAnalysis(data: null, readText: true)
+            );
+            $mock->shouldReceive('analyze')->once()->andThrow(
+                new NoAiProviderException(__('app.errors.no_provider_for_module', ['module' => 'economy']))
+            );
+        });
+
+        (new AnalyzeEconomicDocumentJob($import->id))->handle(app(TicketAnalyzer::class));
+
+        $import->refresh();
+
+        $this->assertSame(EconomicImportStatus::AiUnavailable, $import->status);
         $this->assertSame('no_provider', $import->error_code);
+        $this->assertSame(__('app.economy.analysis.no_provider'), $import->error_message);
+    }
+
+    /**
+     * Verify that a missing cloud permission is a pending question, not a failure.
+     *
+     * @return void This test method does not return a value.
+     */
+    public function test_job_marks_cloud_consent_as_required(): void
+    {
+        Storage::fake('local');
+
+        $import = EconomicImport::factory()->private()->create();
+        Storage::disk('local')->put($import->document->path, 'fake-image');
+
+        $exception = new CloudAiConsentRequiredException(providerName: 'Proveedor cloud', privacyLevel: 'cloud');
+
+        $this->mock(TicketAnalyzer::class, function ($mock) use ($exception) {
+            $mock->shouldReceive('readOffline')->once()->andReturn(
+                new OfflineTicketAnalysis(data: null, readText: true)
+            );
+            $mock->shouldReceive('analyze')->once()->andThrow($exception);
+        });
+
+        (new AnalyzeEconomicDocumentJob($import->id))->handle(app(TicketAnalyzer::class));
+
+        $import->refresh();
+
+        $this->assertSame(EconomicImportStatus::ConsentRequired, $import->status);
+        $this->assertSame('ai_consent_required', $import->error_code);
+        $this->assertSame($exception->getMessage(), $import->error_message);
     }
 
     /**
