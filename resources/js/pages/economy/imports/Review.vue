@@ -103,6 +103,15 @@ const { t } = useI18n();
  * Reka UI forbids an empty `SelectItem` value, so "no account" travels as a sentinel.
  */
 const NO_ACCOUNT = '__none__';
+/**
+ * Terminal import states that wait for a human retry instead of progressing on their own.
+ */
+const RETRYABLE_FAILURE_STATUSES = [
+    'failed',
+    'ocr_empty',
+    'ai_unavailable',
+    'consent_required',
+];
 const props = defineProps<{
     household: { id: string; name: string } | null;
     importData: ImportData;
@@ -202,7 +211,9 @@ const documentUrl = computed(() =>
 );
 const importErrorMessage = computed(() => {
     if (!props.importData.error) {
-        return '';
+        return props.importData.status === 'consent_required'
+            ? t('economy.import.errors.ai_consent_required')
+            : '';
     }
 
     const key = `economy.import.errors.${props.importData.error.code}`;
@@ -210,6 +221,33 @@ const importErrorMessage = computed(() => {
 
     return translated === key ? props.importData.error.message : translated;
 });
+/**
+ * An unreadable ticket also records why the AI could not cover for the offline pass.
+ */
+const blockedAiCause = computed(() =>
+    props.importData.status === 'ocr_empty' && props.importData.error
+        ? props.importData.error.message
+        : '',
+);
+const showsImportError = computed(
+    () =>
+        Boolean(props.importData.error) ||
+        props.importData.status === 'consent_required',
+);
+const showsProviderSetup = computed(
+    () => props.importData.error?.code === 'no_provider',
+);
+/**
+ * `consent_required` is the new state; the code covers imports stored before it existed.
+ */
+const showsConsentAllowance = computed(
+    () =>
+        props.importData.status === 'consent_required' ||
+        props.importData.error?.code === 'ai_consent_required',
+);
+const isRetryableFailure = computed(() =>
+    RETRYABLE_FAILURE_STATUSES.includes(props.importData.status),
+);
 const providerSettingsUrl = computed(() =>
     props.household
         ? householdAiProvidersIndex.url(props.household.id)
@@ -305,12 +343,16 @@ watchEffect(() => {
             :title="t('economy.import.reviewTitle')"
             :description="t('economy.import.reviewDescription')"
         />
-        <Alert v-if="importData.error" variant="destructive"
+        <Alert v-if="showsImportError" variant="destructive"
             ><AlertTitle>{{ t('economy.ui.error') }}</AlertTitle
             ><AlertDescription class="flex flex-col items-start gap-2"
                 ><span>{{ importErrorMessage }}</span
+                ><span
+                    v-if="blockedAiCause"
+                    class="text-xs text-muted-foreground"
+                    >{{ blockedAiCause }}</span
                 ><Button
-                    v-if="importData.error.code === 'no_provider'"
+                    v-if="showsProviderSetup"
                     variant="outline"
                     size="sm"
                     as-child
@@ -318,7 +360,7 @@ watchEffect(() => {
                         t('economy.ui.configureProvider')
                     }}</Link></Button
                 ><Form
-                    v-else-if="importData.error.code === 'ai_consent_required'"
+                    v-else-if="showsConsentAllowance"
                     v-bind="privateAllowAi.form(importData.id)"
                     class="flex items-center gap-2"
                     ><Button type="submit" variant="outline" size="sm">{{
@@ -444,7 +486,7 @@ watchEffect(() => {
         </div>
         <div class="flex flex-wrap gap-2">
             <Button
-                v-if="importData.status === 'failed'"
+                v-if="isRetryableFailure"
                 variant="outline"
                 @click="retry"
                 >{{ t('economy.ui.retry') }}</Button

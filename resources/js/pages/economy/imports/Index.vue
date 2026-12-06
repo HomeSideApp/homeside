@@ -126,11 +126,27 @@ function statusLabel(statusValue: string): string {
             pending: t('economy.ui.statusPending'),
             processing: t('economy.ui.statusProcessing'),
             ready_for_review: t('economy.ui.statusReady'),
+            ocr_empty: t('economy.ui.statusOcrEmpty'),
+            ai_unavailable: t('economy.ui.statusAiUnavailable'),
+            consent_required: t('economy.ui.statusConsentRequired'),
             failed: t('economy.ui.statusFailed'),
             confirmed: t('economy.ui.statusConfirmed'),
             discarded: t('economy.ui.statusDiscarded'),
         }[statusValue] ?? t('economy.ui.statusUnknown')
     );
+}
+/**
+ * Real failures read as errors, a pending consent is only informational, and every
+ * other state stays neutral.
+ */
+function statusBadgeVariant(
+    statusValue: string,
+): 'destructive' | 'outline' | 'secondary' {
+    if (['failed', 'ocr_empty', 'ai_unavailable'].includes(statusValue)) {
+        return 'destructive';
+    }
+
+    return statusValue === 'consent_required' ? 'outline' : 'secondary';
 }
 </script>
 
@@ -236,14 +252,9 @@ function statusLabel(statusValue: string): string {
                                 t('economy.import.index.unknownDocument')
                             }}
                         </span>
-                        <Badge
-                            :variant="
-                                row.status === 'failed'
-                                    ? 'destructive'
-                                    : 'secondary'
-                            "
-                            >{{ statusLabel(row.status) }}</Badge
-                        >
+                        <Badge :variant="statusBadgeVariant(row.status)">{{
+                            statusLabel(row.status)
+                        }}</Badge>
                     </CardTitle>
                 </CardHeader>
                 <CardContent

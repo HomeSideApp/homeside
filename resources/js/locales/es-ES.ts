@@ -814,9 +814,16 @@ export default {
                 server_error:
                     'El proveedor de IA no está disponible temporalmente.',
                 connection: 'No se pudo conectar con el proveedor de IA.',
-                no_credits: 'El proveedor de IA no tiene créditos disponibles.',
+                ocr_empty:
+                    'No pudimos leer el ticket. Vuelve a hacer la foto, recortada al ticket, con buena luz y recta.',
+                entitlement_denied:
+                    'Esta función requiere mejorar al plan que incluye análisis con IA.',
+                no_credits:
+                    'Has agotado los créditos de análisis con IA de este mes.',
                 no_provider:
-                    'No hay ningún proveedor de IA personal, del hogar o del sistema configurado para Economía.',
+                    'No hay ningún proveedor de IA personal, del hogar o del sistema configurado para Economía. Pide a un administrador que configure uno.',
+                ai_consent_required:
+                    'Necesitas permitir el análisis del ticket con IA en la nube.',
                 timeout: 'El análisis excedió el tiempo límite.',
                 provider_error:
                     'El proveedor de IA no pudo analizar el documento.',
@@ -907,6 +914,9 @@ export default {
             statusPending: 'Pendiente',
             statusProcessing: 'Procesando',
             statusReady: 'Listo para revisar',
+            statusOcrEmpty: 'Ilegible',
+            statusAiUnavailable: 'IA no disponible',
+            statusConsentRequired: 'Falta consentimiento',
             statusFailed: 'Fallido',
             statusConfirmed: 'Confirmado',
             statusDiscarded: 'Descartado',

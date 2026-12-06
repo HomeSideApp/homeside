@@ -798,9 +798,15 @@ export default {
                     'The provider request limit has been reached. Try again later.',
                 server_error: 'The AI provider is temporarily unavailable.',
                 connection: 'The AI provider could not be reached.',
-                no_credits: 'The AI provider has no credits available.',
+                ocr_empty:
+                    'We could not read the ticket. Retake the photo, cropped to the ticket, well-lit and straight.',
+                entitlement_denied:
+                    'This feature needs an upgrade to the plan that includes AI analysis.',
+                no_credits: "You used up this month's AI analysis credits.",
                 no_provider:
-                    'No personal, household, or system AI provider is configured for Economy.',
+                    'No personal, household, or system AI provider is configured for Economy. Ask an administrator to configure one.',
+                ai_consent_required:
+                    'You need to allow cloud AI analysis for this ticket.',
                 timeout: 'The analysis exceeded the time limit.',
                 provider_error:
                     'The AI provider could not analyze the document.',
@@ -891,6 +897,9 @@ export default {
             statusPending: 'Pending',
             statusProcessing: 'Processing',
             statusReady: 'Ready for review',
+            statusOcrEmpty: 'Unreadable',
+            statusAiUnavailable: 'AI unavailable',
+            statusConsentRequired: 'Consent required',
             statusFailed: 'Failed',
             statusConfirmed: 'Confirmed',
             statusDiscarded: 'Discarded',
