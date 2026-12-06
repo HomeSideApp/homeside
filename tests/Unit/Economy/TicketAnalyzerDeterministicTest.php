@@ -34,6 +34,11 @@ class TicketAnalyzerDeterministicTest extends TestCase
     TEXT;
 
     /**
+     * Real-looking text without any legible amount: readable, but not parseable.
+     */
+    private const UNPARSEABLE_TEXT = "HARRODS\nAMOUNT DUE";
+
+    /**
      * The measured Avenue total, in the shape Tesseract actually returned.
      */
     private const AVENUE_TOTAL_TEXT = <<<'TEXT'
@@ -87,6 +92,95 @@ class TicketAnalyzerDeterministicTest extends TestCase
         $this->assertNull($this->analyzer([])->analyzeDeterministically('/tmp/receipt.jpg'));
     }
 
+    public function test_it_reports_recognised_text_when_no_candidate_carries_an_amount(): void
+    {
+        $analyzer = $this->analyzer([
+            $this->candidate("HARRODS\n87-135 BROMPTON ROAD\nAMOUNT DUE", 'eng', 'raw_1x'),
+        ]);
+
+        $analysis = $analyzer->readOffline('/tmp/receipt.jpg');
+
+        $this->assertNull($analysis->data);
+        $this->assertTrue(
+            $analysis->readText,
+            'El OCR sí leyó texto: el ticket estaba bien y lo que falló fue el total o la IA.'
+        );
+    }
+
+    public function test_it_reports_an_empty_read_when_the_extractor_yields_no_candidates(): void
+    {
+        $analysis = $this->analyzer([])->readOffline('/tmp/receipt.jpg');
+
+        $this->assertNull($analysis->data);
+        $this->assertFalse($analysis->readText, 'Sin candidatos el OCR no leyó nada en absoluto.');
+    }
+
+    public function test_it_treats_a_blank_candidate_as_an_empty_read(): void
+    {
+        $analysis = $this->analyzer([
+            $this->candidate("   \n\t \n", 'spa', 'raw_1x'),
+        ])->readOffline('/tmp/receipt.jpg');
+
+        $this->assertFalse($analysis->readText, 'Texto en blanco no es texto leído.');
+    }
+
+    /**
+     * A photo without characters makes Tesseract emit a couple of stray glyphs.
+     *
+     * Those glyphs are not a read ticket: counting them as text blames the AI for
+     * a photo the offline layer never actually read.
+     */
+    public function test_it_treats_tesseract_noise_from_a_characterless_photo_as_an_empty_read(): void
+    {
+        $analysis = $this->analyzer([
+            $this->candidate('a. >', 'spa', 'raw_1x'),
+            $this->candidate('ee —', 'eng', 'raw_1x'),
+            $this->candidate("  |.\t\n", 'spa', 'grayscale_2x'),
+        ])->readOffline('/tmp/receipt.jpg');
+
+        $this->assertNull($analysis->data);
+        $this->assertFalse(
+            $analysis->readText,
+            'Ruido de unos pocos glifos no es texto leído: la foto no tenía caracteres.'
+        );
+    }
+
+    public function test_it_counts_twelve_characters_as_text_read_but_not_eleven(): void
+    {
+        $short = $this->analyzer([
+            $this->candidate(str_repeat('X', 11), 'spa', 'raw_1x'),
+        ])->readOffline('/tmp/receipt.jpg');
+
+        $long = $this->analyzer([
+            $this->candidate(str_repeat('X', 12), 'spa', 'raw_1x'),
+        ])->readOffline('/tmp/receipt.jpg');
+
+        $this->assertFalse($short->readText, 'Once caracteres siguen siendo ruido del OCR.');
+        $this->assertTrue($long->readText, 'Doce caracteres ya es una lectura real del ticket.');
+    }
+
+    public function test_it_reads_the_document_only_once_to_know_both_facts(): void
+    {
+        $extractor = $this->countingExtractor([
+            $this->candidate(self::UNPARSEABLE_TEXT, 'eng', 'raw_1x'),
+            $this->candidate(self::UNPARSEABLE_TEXT, 'spa', 'raw_1x'),
+        ]);
+
+        $analysis = (new TicketAnalyzer(
+            $this->mock(AiAgentManager::class),
+            $extractor,
+            new ReceiptTextParser,
+        ))->readOffline('/tmp/receipt.jpg');
+
+        $this->assertNull($analysis->data);
+        $this->assertTrue($analysis->readText);
+        $this->assertSame(
+            1,
+            $extractor->calls,
+            'Saber si hubo texto no puede costar una segunda pasada de OCR.'
+        );
+    }
+
     /**
      * Build the analyzer over a stub extractor that only implements the candidate contract.
      *
@@ -123,6 +217,36 @@ class TicketAnalyzerDeterministicTest extends TestCase
             public function extract(string $absolutePath): ?ReceiptTextData
             {
                 throw new LogicException('The analyzer must walk every candidate, not only the best one.');
+            }
+        };
+    }
+
+    /**
+     * Build a stub extractor that counts how many times the document is walked.
+     *
+     * @param  list<ReceiptTextData>  $candidates  The candidates the stub extractor reports.
+     */
+    private function countingExtractor(array $candidates): ReceiptTextExtractor
+    {
+        return new class($candidates) implements ReceiptTextExtractor
+        {
+            public int $calls = 0;
+
+            /**
+             * @param  list<ReceiptTextData>  $candidates  The candidates the stub extractor reports.
+             */
+            public function __construct(private readonly array $candidates) {}
+
+            public function candidates(string $absolutePath): array
+            {
+                $this->calls++;
+
+                return $this->candidates;
+            }
+
+            public function extract(string $absolutePath): ?ReceiptTextData
+            {
+                return $this->candidates($absolutePath)[0] ?? null;
             }
         };
     }

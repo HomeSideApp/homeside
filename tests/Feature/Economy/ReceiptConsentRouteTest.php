@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Economy;
 
+use App\Enums\EconomicImportStatus;
 use App\Jobs\AnalyzeEconomicDocumentJob;
 use App\Models\EconomicImport;
 use App\Models\User;
@@ -37,11 +38,14 @@ class ReceiptConsentRouteTest extends TestCase
 
     private function pendingImport(): EconomicImport
     {
+        // El job ahora deja la importación en `consent_required`: el permiso que
+        // falta no es un fallo, es una pregunta pendiente.
         return EconomicImport::factory()->create([
             'household_id' => null,
             'created_by' => $this->user->id,
-            'status' => 'failed',
+            'status' => EconomicImportStatus::ConsentRequired,
             'error_code' => 'ai_consent_required',
+            'error_message' => 'falta el permiso',
         ]);
     }
 
@@ -57,6 +61,16 @@ class ReceiptConsentRouteTest extends TestCase
             $this->user->refresh()->ai_receipt_consent_at,
             'El permiso tiene que quedar guardado con fecha.',
         );
+
+        $import->refresh();
+
+        $this->assertSame(
+            EconomicImportStatus::Pending,
+            $import->status,
+            'Permitir la IA tiene que volver a encolar el análisis, no dejarlo en la pregunta.',
+        );
+        $this->assertNull($import->error_code, 'El pedido de permiso ya no aplica.');
+        $this->assertNull($import->error_message, 'El pedido de permiso ya no aplica.');
 
         Queue::assertPushed(AnalyzeEconomicDocumentJob::class);
     }

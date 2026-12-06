@@ -19,6 +19,7 @@ use HomeSide\AiAgents\Models\AiRun;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Tests\TestCase;
 
 /**
@@ -120,7 +121,11 @@ class ReceiptAnalysisJobTest extends TestCase
         $this->assertSame('reserveTicketRecognition:'.$import->id, $gate->calls[0] ?? null);
     }
 
-    public function test_a_denied_reservation_fails_the_import_without_calling_the_ai(): void
+    /**
+     * Un ticket ilegible que además se quedó sin cupo tampoco es sólo "failed":
+     * no había texto que leer y la vía de IA estaba bloqueada.
+     */
+    public function test_a_denied_reservation_without_recognised_text_reports_an_empty_read(): void
     {
         $import = $this->createImport();
         $this->bindDenyingGate();
@@ -134,8 +139,43 @@ class ReceiptAnalysisJobTest extends TestCase
 
         $import->refresh();
 
-        $this->assertSame(EconomicImportStatus::Failed, $import->status);
-        $this->assertSame('no_credits', $import->error_code);
+        $this->assertSame(EconomicImportStatus::OcrEmpty, $import->status);
+        $this->assertSame('ocr_empty', $import->error_code);
+        $this->assertStringContainsString(
+            'No text could be read from the receipt',
+            (string) $import->error_message,
+            'El mensaje tiene que decir que el OCR no leyó nada.',
+        );
+        $this->assertStringContainsString(
+            __('app.economy.analysis.no_credits'),
+            (string) $import->error_message,
+            'El mensaje tiene que decir también por qué no corrió la IA.',
+        );
+        $this->assertNull($import->ai_run_id);
+        $this->assertNotNull($import->finished_at);
+    }
+
+    /**
+     * Si el OCR sí leyó texto, el ticket estaba bien: el problema es que la IA
+     * no estaba disponible, y eso es lo que se reporta.
+     */
+    public function test_a_denied_reservation_with_recognised_text_reports_the_ai_as_unavailable(): void
+    {
+        $import = $this->createImport();
+        $this->bindForbiddenGate();
+        $this->bindOfflineText(self::HARRODS_TEXT);
+
+        $this->mock(AiAgentManager::class, function ($mock): void {
+            $mock->shouldNotReceive('run');
+        });
+
+        $this->runJob($import);
+
+        $import->refresh();
+
+        $this->assertSame(EconomicImportStatus::AiUnavailable, $import->status);
+        $this->assertSame('entitlement_denied', $import->error_code);
+        $this->assertSame('No ticket recognition in this plan.', $import->error_message);
         $this->assertNull($import->ai_run_id);
     }
 
@@ -318,6 +358,39 @@ class ReceiptAnalysisJobTest extends TestCase
         $this->app->instance(EntitlementGate::class, $gate);
 
         return $gate;
+    }
+
+    /**
+     * Bind a gate that denies the recognition reservation with a plan gate 403.
+     */
+    private function bindForbiddenGate(): void
+    {
+        $this->app->instance(EntitlementGate::class, new class implements EntitlementGate
+        {
+            public function assertFeature(User $user, string $feature): void {}
+
+            /** @return array<string, bool>|null */
+            public function features(User $user): ?array
+            {
+                return null;
+            }
+
+            public function reserveUsage(User $user, string $metric, int $amount, string $operationId): string
+            {
+                return 'unused';
+            }
+
+            public function commitUsage(string $operationId): void {}
+
+            public function releaseUsage(string $operationId): void {}
+
+            public function assertHouseholdOwnershipCapacity(User $user, int $incoming = 1): void {}
+
+            public function reserveTicketRecognition(User $user, string $importId): string
+            {
+                throw new AccessDeniedHttpException('No ticket recognition in this plan.');
+            }
+        });
     }
 
     /**

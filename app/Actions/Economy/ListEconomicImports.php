@@ -75,6 +75,18 @@ final class ListEconomicImports
     }
 
     /**
+     * Count the imports that ended in a terminal failure and wait for a retry.
+     *
+     * @param  User  $user  The user whose failed imports are counted.
+     * @param  Household|null  $household  The household scope, or null for the private scope.
+     * @return int The number of imports that no longer progress on their own.
+     */
+    public function countFailed(User $user, ?Household $household = null): int
+    {
+        return $this->countByStatuses($user, EconomicImportStatus::retryableFailures(), $household);
+    }
+
+    /**
      * Count the imports of a user and scope that are in any of the given statuses.
      *
      * @param  User  $user  The user whose imports are counted.

@@ -3,13 +3,13 @@
 namespace App\Jobs;
 
 use App\Contracts\EntitlementGate;
-use App\Data\Economy\ReceiptAnalysisResultData;
 use App\Enums\EconomicImportStatus;
 use App\Exceptions\Ai\CloudAiConsentRequiredException;
 use App\Exceptions\EntitlementQuotaExceededException;
 use App\Exceptions\IncompleteAnalysisException;
 use App\Models\EconomicImport;
 use App\Models\User;
+use App\Services\Economy\OfflineTicketAnalysis;
 use App\Services\Economy\TicketAnalyzer;
 use HomeSide\AiAgents\Exceptions\NoAiProviderException;
 use HomeSide\AiAgents\Execution\AiExecutionContextData;
@@ -79,9 +79,9 @@ class AnalyzeEconomicDocumentJob implements ShouldQueue
 
         $gate = app(EntitlementGate::class);
 
-        $deterministic = $this->analyzeOffline($analyzer, $import);
+        $offline = $this->analyzeOffline($analyzer, $import);
 
-        if ($deterministic !== null) {
+        if ($offline?->data !== null) {
             // A dispatcher that still meters before dispatch (reprocess and retry) may have
             // reserved a credit for an analysis the offline layer just made unnecessary.
             $this->releaseUsageReservation($gate);
@@ -90,7 +90,7 @@ class AnalyzeEconomicDocumentJob implements ShouldQueue
             // consuming a recognition credit, and without an AI run to point at.
             $import->update([
                 'status' => EconomicImportStatus::ReadyForReview,
-                'extracted_payload' => $deterministic->toArray(),
+                'extracted_payload' => $offline->data->toArray(),
                 'ai_run_id' => null,
                 'finished_at' => now(),
             ]);
@@ -98,15 +98,15 @@ class AnalyzeEconomicDocumentJob implements ShouldQueue
             return;
         }
 
+        // Whether the offline pass recognised any text decides whose problem an
+        // unusable ticket is: an empty read points at the document, a read without a
+        // legible total points at whatever blocked the AI fallback.
+        $readText = ($offline !== null) ? $offline->readText : false;
+
         $reservation = $this->reserveRecognition($gate, $import);
 
         if ($reservation['status'] === 'denied') {
-            $import->update([
-                'status' => EconomicImportStatus::Failed,
-                'error_code' => $reservation['errorCode'],
-                'error_message' => $reservation['errorMessage'],
-                'finished_at' => now(),
-            ]);
+            $this->markAiBlocked($import, $readText, $reservation['errorCode'], $reservation['errorMessage']);
 
             return;
         }
@@ -154,7 +154,7 @@ class AnalyzeEconomicDocumentJob implements ShouldQueue
             $this->releaseUsageReservation($gate);
 
             $import->update([
-                'status' => EconomicImportStatus::Failed,
+                'status' => EconomicImportStatus::ConsentRequired,
                 'error_code' => 'ai_consent_required',
                 'error_message' => $e->getMessage(),
                 'finished_at' => now(),
@@ -162,7 +162,7 @@ class AnalyzeEconomicDocumentJob implements ShouldQueue
         } catch (RuntimeException $e) {
             $this->releaseUsageReservation($gate);
 
-            $this->failFromProvider($import, $e);
+            $this->failFromProvider($import, $e, $readText);
         }
     }
 
@@ -170,15 +170,19 @@ class AnalyzeEconomicDocumentJob implements ShouldQueue
      * Try the offline layer on the document selected for analysis.
      *
      * The offline layer is an optimisation, never a new failure mode: when it cannot read
-     * the document it returns null and the metered AI path takes over. That includes an
+     * the document it yields no data and the metered AI path takes over. That includes an
      * unexpected error inside the layer, which is reported and then ignored for the same
      * reason — a user must not lose an import because the free first pass broke.
      *
+     * A null outcome means the layer never ran on this document (missing document, missing
+     * path, missing file or a crash), which is not the same as a read that found no text:
+     * only the latter is evidence about the ticket itself.
+     *
      * @param  TicketAnalyzer  $analyzer  The service that performs offline receipt analysis.
      * @param  EconomicImport  $import  The import whose document must be read.
-     * @return ReceiptAnalysisResultData|null The offline result, or null when the AI path must run.
+     * @return OfflineTicketAnalysis|null The offline outcome, or null when there was nothing to read.
      */
-    private function analyzeOffline(TicketAnalyzer $analyzer, EconomicImport $import): ?ReceiptAnalysisResultData
+    private function analyzeOffline(TicketAnalyzer $analyzer, EconomicImport $import): ?OfflineTicketAnalysis
     {
         $document = $import->document;
 
@@ -199,7 +203,7 @@ class AnalyzeEconomicDocumentJob implements ShouldQueue
         }
 
         try {
-            return $analyzer->analyzeDeterministically($storage->path($storedPath));
+            return $analyzer->readOffline($storage->path($storedPath));
         } catch (Throwable $exception) {
             report($exception);
 
@@ -285,13 +289,71 @@ class AnalyzeEconomicDocumentJob implements ShouldQueue
     }
 
     /**
+     * Persist a ticket whose AI fallback was blocked rather than broken.
+     *
+     * The plan gate, the recognition quota and a missing provider all mean the same thing
+     * to the user — the metered path could not run — but not the same thing about the
+     * ticket. When the offline pass read some text the photo was probably fine, so the
+     * import only reports that the AI was unavailable and keeps the stable error code the
+     * callers already understand. When it read nothing at all, the document itself is
+     * unreadable too, and a generic AI error would hide that.
+     *
+     * @param  EconomicImport  $import  The import whose terminal state must be persisted.
+     * @param  bool  $readText  Whether the offline pass recognised any text at all.
+     * @param  string  $errorCode  The stable code of the blocking cause.
+     * @param  string  $errorMessage  The message describing the blocking cause.
+     * @return void This status writer does not return a value.
+     */
+    private function markAiBlocked(EconomicImport $import, bool $readText, string $errorCode, string $errorMessage): void
+    {
+        if ($readText) {
+            $import->update([
+                'status' => EconomicImportStatus::AiUnavailable,
+                'error_code' => $errorCode,
+                'error_message' => $errorMessage,
+                'finished_at' => now(),
+            ]);
+
+            return;
+        }
+
+        $import->update([
+            'status' => EconomicImportStatus::OcrEmpty,
+            'error_code' => 'ocr_empty',
+            'error_message' => $this->ocrEmptyMessage($errorMessage),
+            'finished_at' => now(),
+        ]);
+    }
+
+    /**
+     * Describe an import that was no text and no usable AI, keeping the blocking cause.
+     *
+     * Both facts belong in the message: the user has to know that the photo could not be
+     * read before deciding whether to retake it, and why the metered path did not cover
+     * for the offline layer on this attempt.
+     *
+     * @param  string  $cause  The message already describing the blocked AI path.
+     * @return string The composed message.
+     */
+    private function ocrEmptyMessage(string $cause): string
+    {
+        return 'No text could be read from the receipt, and the AI analysis could not run: '.$cause;
+    }
+
+    /**
      * Map an AI provider exception to a stable error code and retry policy.
+     *
+     * A blocked provider is not a broken one: a missing provider or an exhausted provider
+     * quota reaches this classifier with codes that already mean "the AI could not run", so
+     * they keep their code and only borrow the status that says whether the ticket was
+     * readable at all. Every recurrent provider failure stays `failed` and keeps its retry.
      *
      * @param  EconomicImport  $import  The import whose failure state must be persisted.
      * @param  RuntimeException  $e  The wrapped provider exception to classify.
+     * @param  bool  $readText  Whether the offline pass recognised any text at all.
      * @return void This failure classifier does not return a value.
      */
-    private function failFromProvider(EconomicImport $import, RuntimeException $e): void
+    private function failFromProvider(EconomicImport $import, RuntimeException $e, bool $readText): void
     {
         $previous = $e->getPrevious();
 
@@ -305,18 +367,26 @@ class AnalyzeEconomicDocumentJob implements ShouldQueue
             default => 'provider_error',
         };
 
+        $message = match ($code) {
+            'rate_limit' => __('app.economy.analysis.rate_limit'),
+            'server_error' => __('app.economy.analysis.server_error'),
+            'connection' => __('app.economy.analysis.connection'),
+            'no_credits' => __('app.economy.analysis.no_credits'),
+            'no_provider' => __('app.economy.analysis.no_provider'),
+            'timeout' => __('app.economy.analysis.timeout'),
+            default => __('app.economy.analysis.provider_error', ['message' => $e->getMessage()]),
+        };
+
+        if (in_array($code, ['no_credits', 'no_provider'], true)) {
+            $this->markAiBlocked($import, $readText, $code, $message);
+
+            return;
+        }
+
         $import->update([
             'status' => EconomicImportStatus::Failed,
             'error_code' => $code,
-            'error_message' => match ($code) {
-                'rate_limit' => __('app.economy.analysis.rate_limit'),
-                'server_error' => __('app.economy.analysis.server_error'),
-                'connection' => __('app.economy.analysis.connection'),
-                'no_credits' => __('app.economy.analysis.no_credits'),
-                'no_provider' => __('app.economy.analysis.no_provider'),
-                'timeout' => __('app.economy.analysis.timeout'),
-                default => __('app.economy.analysis.provider_error', ['message' => $e->getMessage()]),
-            },
+            'error_message' => $message,
             'finished_at' => now(),
         ]);
 
