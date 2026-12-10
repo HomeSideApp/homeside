@@ -3,10 +3,14 @@
 namespace App\Http\Middleware;
 
 use App\Actions\Economy\GetEconomicTransaction;
+use App\Data\Sync\SyncConflictContext;
+use App\Data\Sync\SyncConflictDecision;
+use App\Data\Sync\SyncConflictResolution;
 use App\Http\Resources\Economy\EconomicTransactionResource;
 use App\Http\Resources\ShoppingLists\ListItemResource;
 use App\Models\EconomicTransaction;
 use App\Models\ListItem;
+use App\Services\Sync\SyncConflictResolvers;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -30,6 +34,11 @@ use Throwable;
  *
  * Registered after `idempotency` on purpose: a replayed write answers with its
  * stored response and never reaches this comparison.
+ *
+ * A conflict is resolved by hand unless the host registered a resolver for the
+ * entity in `config('sync.conflict_resolvers')`. The resolver is consulted only
+ * once the write would already be refused; an entity with no resolver, or one
+ * that answers `reject()`, keeps the 409 exactly as it always was.
  */
 final class EnsureWriteIsNotStale
 {
@@ -44,7 +53,10 @@ final class EnsureWriteIsNotStale
         'transaction' => [EconomicTransaction::class, EconomicTransactionResource::class],
     ];
 
-    public function __construct(private readonly GetEconomicTransaction $getEconomicTransaction) {}
+    public function __construct(
+        private readonly GetEconomicTransaction $getEconomicTransaction,
+        private readonly SyncConflictResolvers $resolvers,
+    ) {}
 
     /**
      * @param  Closure(Request): Response  $next
@@ -57,7 +69,7 @@ final class EnsureWriteIsNotStale
             return $next($request);
         }
 
-        [$model, $resource] = $target;
+        [$model, $resource, $entityKey] = $target;
 
         $version = $this->version($request);
 
@@ -70,10 +82,51 @@ final class EnsureWriteIsNotStale
         }
 
         if ($model->updated_at !== null && $model->updated_at->greaterThan($version)) {
-            return $this->stale($request, $model, $resource);
+            $resolution = $this->resolution($request, $entityKey, $model, $version);
+
+            if ($resolution === null || $resolution->decision === SyncConflictDecision::Reject) {
+                return $this->stale($request, $model, $resource);
+            }
+
+            if ($resolution->decision === SyncConflictDecision::Merge) {
+                // The resolver's keys replace the incoming ones and everything
+                // else the device sent stays: validation then runs on the merged
+                // payload exactly as it would on a direct call.
+                $request->merge($resolution->mergedPayload ?? []);
+            }
         }
 
         return $next($request);
+    }
+
+    /**
+     * Ask the configured resolver what a write that would be refused becomes.
+     *
+     * A null answer is the shipped behaviour: no resolver for the entity, so the
+     * conflict stays the user's to resolve.
+     *
+     * @param  string|null  $entityKey  The entity key of the guarded route parameter.
+     */
+    private function resolution(Request $request, ?string $entityKey, Model $model, Carbon $version): ?SyncConflictResolution
+    {
+        if ($entityKey === null) {
+            return null;
+        }
+
+        $resolver = $this->resolvers->for($entityKey);
+
+        if ($resolver === null) {
+            return null;
+        }
+
+        return $resolver->resolve(new SyncConflictContext(
+            entityKey: $entityKey,
+            model: $model,
+            payload: $request->all(),
+            version: $version,
+            operationId: $request->header('Idempotency-Key'),
+            user: $request->user(),
+        ));
     }
 
     /**
@@ -83,7 +136,7 @@ final class EnsureWriteIsNotStale
      * authorization answers for it, so this middleware never discloses a
      * resource through the 409 body.
      *
-     * @return array{0: ListItem|EconomicTransaction, 1: class-string<JsonResource>}|null
+     * @return array{0: ListItem|EconomicTransaction, 1: class-string<JsonResource>, 2: string|null}|null
      */
     private function target(Request $request): ?array
     {
@@ -107,7 +160,7 @@ final class EnsureWriteIsNotStale
                 return null;
             }
 
-            return [$model, $resource];
+            return [$model, $resource, SyncConflictResolvers::entityKeyFor($parameter)];
         }
 
         return null;
