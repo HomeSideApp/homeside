@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Sync\Resolvers;
 
-use App\Contracts\SyncConflictResolver;
-use App\Data\Sync\SyncConflictContext;
-use App\Data\Sync\SyncConflictResolution;
+use HomeSide\SyncServer\Contracts\SyncConflictResolver;
+use HomeSide\SyncServer\Data\SyncConflictContext;
+use HomeSide\SyncServer\Data\SyncConflictResolution;
 
 /**
  * Un resolver de prueba que deja pasar la escritura entrante tal cual.

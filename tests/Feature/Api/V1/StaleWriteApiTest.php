@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Models\Category;
 use App\Models\EconomicTransaction;
 use App\Models\Household;
 use App\Models\HouseholdMember;
 use App\Models\ListItem;
+use App\Models\Product;
 use App\Models\ShoppingList;
+use App\Models\Store;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -280,6 +283,91 @@ class StaleWriteApiTest extends TestCase
             ->assertJsonPath('data.id', $transaction->id);
 
         $this->assertDatabaseHas('economic_transactions', ['id' => $transaction->id, 'deleted_at' => null]);
+    }
+
+    public function test_a_stale_item_conflict_carries_every_relation_the_device_needs_to_redraw_it(): void
+    {
+        $category = Category::factory()->create();
+        $product = Product::factory()->create(['category_id' => $category->id]);
+        $store = Store::factory()->create();
+
+        $this->item->update([
+            'product_id' => $product->id,
+            'store_id' => $store->id,
+            'category_id' => $category->id,
+            'added_by' => $this->user->id,
+        ]);
+
+        $version = $this->item->refresh()->updated_at->toISOString();
+
+        $this->travel(5)->seconds();
+        $this->item->update(['quantity' => 7]);
+
+        $data = $this->putJson(
+            route('api.v1.lists.items.update', [$this->list, $this->item]),
+            ['quantity' => 2],
+            ['Idempotency-Key' => 'stale-item-relations', 'If-Unmodified-Since' => $version],
+        )->assertStatus(409)
+            ->assertJsonPath('code', 'stale_write')
+            ->json('data');
+
+        $this->assertSame($product->id, $data['product']['id']);
+        $this->assertSame($category->id, $data['product']['category']['id']);
+        $this->assertSame($store->id, $data['store']['id']);
+        $this->assertSame($category->id, $data['category']['id']);
+        $this->assertSame($this->user->id, $data['added_by_user']['id']);
+    }
+
+    public function test_a_stale_transaction_conflict_carries_the_live_row_loaded_for_the_client(): void
+    {
+        $transaction = EconomicTransaction::factory()->createdBy($this->user)->create([
+            'household_id' => null,
+            'title' => 'Cena',
+        ]);
+        $version = $transaction->updated_at->toISOString();
+
+        $this->travel(5)->seconds();
+        $transaction->update(['title' => 'Cena editada en otro sitio']);
+
+        $data = $this->putJson(
+            route('api.v1.economy.me.transactions.update', $transaction),
+            ['title' => 'Cena local'],
+            ['Idempotency-Key' => 'stale-transaction-relations', 'If-Unmodified-Since' => $version],
+        )->assertStatus(409)
+            ->assertJsonPath('code', 'stale_write')
+            ->json('data');
+
+        // Las relaciones que sólo se resuelven al cargar la fila viajan en el 409:
+        // sin ellas el dispositivo no puede redibujar el conflicto.
+        foreach (['items', 'taxes', 'participants', 'attachments'] as $relation) {
+            $this->assertArrayHasKey($relation, $data);
+            $this->assertSame([], $data[$relation]);
+        }
+
+        $this->assertSame($this->user->id, $data['created_by']['id']);
+    }
+
+    public function test_an_item_whose_list_the_caller_cannot_write_is_forbidden_instead_of_stale(): void
+    {
+        $stranger = User::factory()->create();
+        $foreignList = ShoppingList::factory()->create([
+            'created_by' => $stranger->id,
+            'household_id' => null,
+        ]);
+        $foreignItem = ListItem::factory()->create([
+            'list_id' => $foreignList->id,
+            'quantity' => 1,
+        ]);
+
+        // La versión enviada es anterior a cualquier fila: si el middleware llegara
+        // a compararla, la respuesta sería un 409 con la fila viva de otro usuario.
+        $this->putJson(
+            route('api.v1.lists.items.update', [$foreignList, $foreignItem]),
+            ['quantity' => 2],
+            ['Idempotency-Key' => 'foreign-item', 'If-Unmodified-Since' => '2015-10-21T07:28:00+00:00'],
+        )->assertForbidden()->assertJsonMissingPath('data');
+
+        $this->assertSame(1.0, $foreignItem->refresh()->quantity);
     }
 
     public function test_a_transaction_the_caller_cannot_write_is_not_disclosed_by_the_stale_answer(): void

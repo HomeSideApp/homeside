@@ -137,6 +137,42 @@ class SyncPushApiTest extends TestCase
         $this->assertDatabaseHas('list_items', ['list_id' => $this->list->id, 'custom_name' => 'Después']);
     }
 
+    public function test_a_batch_level_version_header_is_not_forwarded_to_the_operations(): void
+    {
+        $version = $this->item->updated_at->toISOString();
+
+        $this->travel(5)->seconds();
+        $this->item->update(['quantity' => 7]);
+
+        $operation = $this->operation('PUT', $this->apiPath('api.v1.lists.items.update', [$this->list, $this->item]), [
+            'quantity' => 3,
+        ]);
+
+        $results = $this->push([$operation], ['If-Unmodified-Since' => $version])->assertOk()->json('data.results');
+
+        // El lote sólo reenvía el token y la clave de cada operación: la versión
+        // viaja en el cuerpo o en la query de la operación, nunca en una cabecera
+        // del lote, así que esta escritura se aplica en vez de responder 409.
+        $this->assertSame('applied', $results[0]['status']);
+        $this->assertSame(200, $results[0]['status_code']);
+        $this->assertSame(3.0, $this->item->refresh()->quantity);
+    }
+
+    public function test_a_rejected_operation_answers_the_documented_errors_path_body(): void
+    {
+        $results = $this->push([
+            $this->operation('GET', $this->apiPath('api.v1.lists.index')),
+        ])->assertOk()->json('data.results');
+
+        $message = 'This operation is not allowed through the sync push batch.';
+
+        $this->assertSame('rejected', $results[0]['status']);
+        $this->assertSame(422, $results[0]['status_code']);
+        $this->assertSame($message, $results[0]['body']['message']);
+        $this->assertSame('sync_operation_not_allowed', $results[0]['body']['code']);
+        $this->assertSame(['path' => [$message]], $results[0]['body']['errors']);
+    }
+
     public function test_an_admin_path_outside_the_allowlist_is_rejected_and_writes_nothing(): void
     {
         $users = User::query()->count();

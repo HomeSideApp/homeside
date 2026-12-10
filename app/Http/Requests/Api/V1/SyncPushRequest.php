@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
-use App\Actions\Sync\PushSyncOperations;
+use HomeSide\SyncServer\PushOperations;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -27,7 +27,7 @@ final class SyncPushRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'operations' => ['required', 'array', 'min:1', 'max:'.PushSyncOperations::MAX_OPERATIONS],
+            'operations' => ['required', 'array', 'min:1', 'max:'.PushOperations::DEFAULT_MAX_OPERATIONS],
             'operations.*' => ['required', 'array'],
             'operations.*.op_id' => ['required', 'uuid'],
             'operations.*.idempotency_key' => ['required', 'uuid'],

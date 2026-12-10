@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Api\V1;
 
-use App\Actions\Sync\GetSyncChanges;
-use App\Actions\Sync\SyncCursor;
 use Closure;
+use HomeSide\SyncServer\Cursor;
+use HomeSide\SyncServer\SyncChanges;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -32,12 +32,12 @@ final class SyncChangesRequest extends FormRequest
                 'string',
                 'max:512',
                 function (string $attribute, mixed $value, Closure $fail): void {
-                    if (! is_string($value) || SyncCursor::decode($value) === null) {
+                    if (! is_string($value) || Cursor::decode($value) === null) {
                         $fail('The given sync cursor is not valid.');
                     }
                 },
             ],
-            'limit' => ['sometimes', 'integer', 'between:1,'.GetSyncChanges::MAX_LIMIT],
+            'limit' => ['sometimes', 'integer', 'between:1,'.SyncChanges::MAX_LIMIT],
         ];
     }
 
@@ -58,6 +58,6 @@ final class SyncChangesRequest extends FormRequest
     {
         $value = $this->validated('limit');
 
-        return is_numeric($value) ? (int) $value : GetSyncChanges::DEFAULT_LIMIT;
+        return is_numeric($value) ? (int) $value : SyncChanges::DEFAULT_LIMIT;
     }
 }
