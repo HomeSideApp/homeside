@@ -27,6 +27,8 @@
         "dedoc/scramble": "^0.13.42",
         "google/auth": "^1.55",
         "homeside/laravel-ai-agents": "dev-develop",
+        "homeside/laravel-sync-server": "@dev",
+        "homeside/recipe-formats": "dev-develop",
         "inertiajs/inertia-laravel": "^3.0",
         "intervention/image": "^4.2",
         "laravel/ai": "^1.0.0",
@@ -40,8 +42,7 @@
         "mstilkerich/carddavclient": "dev-feat/discovery-options",
         "pragmarx/google2fa": "^9.0",
         "resend/resend-php": "^1.0",
-        "smalot/pdfparser": "^2.13",
-        "homeside/recipe-formats": "dev-develop"
+        "smalot/pdfparser": "^2.13"
     },
     "require-dev": {
         "fakerphp/faker": "^1.24",
@@ -149,6 +150,11 @@
     "minimum-stability": "stable",
     "prefer-stable": true,
     "repositories": [
+        {
+            "name": "laravel-sync-server",
+            "type": "vcs",
+            "url": "https://github.com/HomeSideApp/laravel-sync-server.git"
+        },
         {
             "name": "carddavclient",
             "type": "git",

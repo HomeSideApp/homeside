@@ -3,59 +3,37 @@
 namespace App\Http\Middleware;
 
 use App\Actions\Economy\GetEconomicTransaction;
-use App\Data\Sync\SyncConflictContext;
-use App\Data\Sync\SyncConflictDecision;
-use App\Data\Sync\SyncConflictResolution;
-use App\Http\Resources\Economy\EconomicTransactionResource;
-use App\Http\Resources\ShoppingLists\ListItemResource;
 use App\Models\EconomicTransaction;
 use App\Models\ListItem;
-use App\Services\Sync\SyncConflictResolvers;
 use Closure;
+use HomeSide\SyncServer\Http\Middleware\EnsureWriteIsNotStale as SyncServerEnsureWriteIsNotStale;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Routing\Route;
-use Illuminate\Support\Carbon;
+use stdClass;
 use Symfony\Component\HttpFoundation\Response;
-use Throwable;
 
 /**
- * Refuses a write a device based on a version the row has already left behind.
+ * The app's adapter over the package's stale-write guard.
  *
- * An offline client edits a copy, queues the write and pushes it later. The
- * version it edited from travels either in the `If-Unmodified-Since` header or
- * in an `updated_at` field (body or query). When the server's row is newer the
- * answer is 409 `stale_write` together with the live row, so the client can
- * merge instead of overwriting somebody else's change. A request without a
- * version is untrusted but unchanged: that is what every client sent before
- * this contract existed.
+ * The published contract of `409 stale_write` is not the package's alone: the
+ * `data` member carries the live row with the relations this app publishes, and
+ * an item whose list the caller cannot write has to answer `403` instead of a
+ * `409` that would disclose a foreign row. Both are app decisions, so this
+ * middleware owns them and delegates everything else — reading the version the
+ * write is based on, resolving the guarded target, consulting a configured
+ * resolver — to `HomeSide\SyncServer\Http\Middleware\EnsureWriteIsNotStale`.
  *
- * Registered after `idempotency` on purpose: a replayed write answers with its
- * stored response and never reaches this comparison.
- *
- * A conflict is resolved by hand unless the host registered a resolver for the
- * entity in `config('sync.conflict_resolvers')`. The resolver is consulted only
- * once the write would already be refused; an entity with no resolver, or one
- * that answers `reject()`, keeps the 409 exactly as it always was.
+ * The relations are loaded only once the delegate answered a stale conflict, so
+ * the happy path of an offline write stays free of the extra queries.
  */
 final class EnsureWriteIsNotStale
 {
-    /**
-     * Route parameters this middleware guards, with the model they bind and the
-     * resource that describes the live row to the client.
-     *
-     * @var array<string, array{0: class-string<ListItem|EconomicTransaction>, 1: class-string<JsonResource>}>
-     */
-    private const array TARGETS = [
-        'item' => [ListItem::class, ListItemResource::class],
-        'transaction' => [EconomicTransaction::class, EconomicTransactionResource::class],
-    ];
-
     public function __construct(
+        private readonly SyncServerEnsureWriteIsNotStale $delegate,
         private readonly GetEconomicTransaction $getEconomicTransaction,
-        private readonly SyncConflictResolvers $resolvers,
     ) {}
 
     /**
@@ -65,90 +43,46 @@ final class EnsureWriteIsNotStale
     {
         $target = $this->target($request);
 
-        if ($target === null) {
+        if ($target !== null && ! $this->mayWrite($request, $target[0])) {
+            // A row the caller may not write is left alone: the endpoint's own
+            // authorization answers for it, so this middleware never discloses a
+            // resource through the 409 body.
             return $next($request);
         }
 
-        [$model, $resource, $entityKey] = $target;
+        $response = $this->delegate->handle($request, $next);
 
-        $version = $this->version($request);
-
-        if ($version instanceof JsonResponse) {
-            return $version;
-        }
-
-        if ($version === null) {
-            return $next($request);
-        }
-
-        if ($model->updated_at !== null && $model->updated_at->greaterThan($version)) {
-            $resolution = $this->resolution($request, $entityKey, $model, $version);
-
-            if ($resolution === null || $resolution->decision === SyncConflictDecision::Reject) {
-                return $this->stale($request, $model, $resource);
-            }
-
-            if ($resolution->decision === SyncConflictDecision::Merge) {
-                // The resolver's keys replace the incoming ones and everything
-                // else the device sent stays: validation then runs on the merged
-                // payload exactly as it would on a direct call.
-                $request->merge($resolution->mergedPayload ?? []);
-            }
-        }
-
-        return $next($request);
+        return $target === null ? $response : $this->withLiveRow($request, $target, $response);
     }
 
     /**
-     * Ask the configured resolver what a write that would be refused becomes.
+     * Resolve the guarded route parameter, its model and the resource that publishes it.
      *
-     * A null answer is the shipped behaviour: no resolver for the entity, so the
-     * conflict stays the user's to resolve.
-     *
-     * @param  string|null  $entityKey  The entity key of the guarded route parameter.
-     */
-    private function resolution(Request $request, ?string $entityKey, Model $model, Carbon $version): ?SyncConflictResolution
-    {
-        if ($entityKey === null) {
-            return null;
-        }
-
-        $resolver = $this->resolvers->for($entityKey);
-
-        if ($resolver === null) {
-            return null;
-        }
-
-        return $resolver->resolve(new SyncConflictContext(
-            entityKey: $entityKey,
-            model: $model,
-            payload: $request->all(),
-            version: $version,
-            operationId: $request->header('Idempotency-Key'),
-            user: $request->user(),
-        ));
-    }
-
-    /**
-     * Resolve the guarded row of the current route.
-     *
-     * A row the caller may not write is left alone: the endpoint's own
-     * authorization answers for it, so this middleware never discloses a
-     * resource through the 409 body.
-     *
-     * @return array{0: ListItem|EconomicTransaction, 1: class-string<JsonResource>, 2: string|null}|null
+     * @return array{0: Model, 1: class-string<JsonResource>}|null The guarded row and its resource.
      */
     private function target(Request $request): ?array
     {
         $route = $request->route();
+        $targets = config('sync.not_stale.targets');
 
-        if (! $route instanceof Route) {
+        if (! $route instanceof Route || ! is_array($targets)) {
             return null;
         }
 
-        foreach (self::TARGETS as $parameter => [$modelClass, $resource]) {
-            if (! $route->hasParameter($parameter)) {
+        foreach ($targets as $parameter => $target) {
+            if (! is_string($parameter) || ! is_array($target) || ! $route->hasParameter($parameter)) {
                 continue;
+            }
+
+            $modelClass = $target['model'] ?? null;
+            $resourceClass = $target['resource'] ?? null;
+
+            if (! is_string($modelClass) || ! is_a($modelClass, Model::class, true)) {
+                return null;
+            }
+
+            if (! is_string($resourceClass) || ! is_a($resourceClass, JsonResource::class, true)) {
+                return null;
             }
 
             $bound = $route->parameter($parameter);
@@ -156,21 +90,26 @@ final class EnsureWriteIsNotStale
                 ? $bound
                 : $modelClass::query()->whereKey($bound)->first();
 
-            if (! $model instanceof $modelClass || ! $this->mayWrite($request, $model)) {
-                return null;
-            }
-
-            return [$model, $resource, SyncConflictResolvers::entityKeyFor($parameter)];
+            return $model instanceof $modelClass ? [$model, $resourceClass] : null;
         }
 
         return null;
     }
 
     /**
-     * Determine whether the caller is allowed to write the resolved row.
+     * Determine whether the caller may write the guarded row.
+     *
+     * List items have no policy of their own: write access comes from the list
+     * they belong to. The package's guard only knows per-model policies, so the
+     * parent-list rule is checked here, before it can answer a stale conflict.
+     * For every other target the package's policy-based check decides.
      */
-    private function mayWrite(Request $request, ListItem|EconomicTransaction $model): bool
+    private function mayWrite(Request $request, Model $model): bool
     {
+        if (! $model instanceof ListItem) {
+            return true;
+        }
+
         $user = $request->user();
 
         if ($user === null) {
@@ -179,59 +118,33 @@ final class EnsureWriteIsNotStale
 
         $ability = $request->isMethod('DELETE') ? 'delete' : 'update';
 
-        // List items have no policy of their own: write access comes from the
-        // list they belong to.
-        return $model instanceof ListItem
-            ? $model->list !== null && $user->can($ability, $model->list)
-            : $user->can($ability, $model);
+        return $model->list !== null && $user->can($ability, $model->list);
     }
 
     /**
-     * Read the version the write is based on, if it sent one.
+     * Answer the stale conflict with the live row loaded the way this app publishes it.
      *
-     * A blank source is the same as no source. A source that is present but
-     * cannot be read as a date is a 422: silently ignoring it would let the
-     * write through on a version the client never actually had.
+     * @param  array{0: Model, 1: class-string<JsonResource>}  $target  The guarded row and its resource.
      */
-    private function version(Request $request): Carbon|JsonResponse|null
+    private function withLiveRow(Request $request, array $target, Response $response): Response
     {
-        $sources = [
-            'If-Unmodified-Since' => $request->header('If-Unmodified-Since'),
-            'updated_at' => $request->input('updated_at'),
-        ];
-
-        foreach ($sources as $source => $value) {
-            if ($value === null || $value === '') {
-                continue;
-            }
-
-            if (! is_string($value)) {
-                return $this->unreadableVersion($source);
-            }
-
-            try {
-                return Carbon::parse($value);
-            } catch (Throwable) {
-                return $this->unreadableVersion($source);
-            }
+        if (! $response instanceof JsonResponse || $response->getStatusCode() !== 409) {
+            return $response;
         }
 
-        return null;
-    }
+        $payload = $response->getData();
 
-    /**
-     * Answer a stale write with the live row so the client can merge.
-     *
-     * @param  class-string<JsonResource>  $resource
-     */
-    private function stale(Request $request, Model $model, string $resource): JsonResponse
-    {
-        return response()->json([
-            'message' => 'This record changed after the version this write is based on.',
-            'code' => 'stale_write',
-            'errors' => (object) [],
-            'data' => $resource::make($this->loadForClient($model))->resolve($request),
-        ], 409);
+        if (! $payload instanceof stdClass || ($payload->code ?? null) !== 'stale_write') {
+            return $response;
+        }
+
+        [$model, $resource] = $target;
+
+        $payload->data = $resource::make($this->loadForClient($model))->resolve($request);
+
+        $response->setData($payload);
+
+        return $response;
     }
 
     /**
@@ -243,16 +156,6 @@ final class EnsureWriteIsNotStale
             return $this->getEconomicTransaction->execute($model);
         }
 
-        /** @var ListItem $model */
         return $model->load(['product.category', 'store', 'category', 'addedByUser']);
-    }
-
-    private function unreadableVersion(string $source): JsonResponse
-    {
-        return response()->json([
-            'message' => 'The version this write is based on could not be read as a date.',
-            'code' => 'validation_failed',
-            'errors' => [$source => ['The version must be a date.']],
-        ], 422);
     }
 }

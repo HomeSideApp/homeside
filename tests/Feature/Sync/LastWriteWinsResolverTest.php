@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Sync;
 
-use App\Data\Sync\SyncConflictContext;
-use App\Data\Sync\SyncConflictDecision;
 use App\Models\ListItem;
 use App\Models\User;
-use App\Services\Sync\Resolvers\LastWriteWinsResolver;
+use HomeSide\SyncServer\Data\SyncConflictContext;
+use HomeSide\SyncServer\Data\SyncConflictDecision;
+use HomeSide\SyncServer\Resolvers\LastWriteWinsResolver;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 

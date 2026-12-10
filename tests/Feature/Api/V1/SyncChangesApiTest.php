@@ -350,6 +350,26 @@ class SyncChangesApiTest extends TestCase
             ->assertJsonValidationErrors('limit');
     }
 
+    public function test_a_malformed_cursor_keeps_the_exact_validation_message(): void
+    {
+        $this->getJson(route('api.v1.sync.changes', ['since' => 'not-a-cursor']))
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'validation_failed')
+            ->assertJsonPath('message', 'The given sync cursor is not valid.')
+            ->assertJsonPath('errors.since.0', 'The given sync cursor is not valid.');
+    }
+
+    public function test_the_deleted_buckets_are_exactly_the_soft_deletable_streams(): void
+    {
+        // `households` nunca tuvo tombstones: su tabla no borra en blando, así que
+        // el cuerpo publicado no lleva un bucket `deleted.households` vacío.
+        $page = $this->sync();
+
+        $this->assertSame(['lists', 'list_items', 'economy_transactions'], array_keys($page['deleted']));
+        $this->assertSame(['households', 'lists', 'list_items', 'economy_transactions'], array_keys($page['changes']));
+        $this->assertSame(['cursor', 'has_more', 'changes', 'deleted'], array_keys($page));
+    }
+
     public function test_a_plain_user_role_can_read_the_changes_feed(): void
     {
         $this->getJson(route('api.v1.sync.changes'))

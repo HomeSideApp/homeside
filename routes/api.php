@@ -283,8 +283,9 @@ Route::prefix('v1')->as('api.v1.')->middleware(['auth:sanctum', 'locale', 'api.p
     // dominios porque el feed mezcla listas, economía y hogares en una página.
     Route::get('sync/changes', [SyncController::class, 'changes'])->name('sync.changes');
     // El lote re-ejecuta otras rutas, así que sólo alcanza los nombres de ruta
-    // que la allowlist de `PushSyncOperations` enumera. El `idempotency` del lote
-    // hace que un reintento idéntico reproduzca la respuesta en vez de re-ejecutar.
+    // que la allowlist `sync.push.allowed_routes` enumera. El `idempotency` del
+    // lote hace que un reintento idéntico reproduzca la respuesta en vez de
+    // re-ejecutar.
     Route::post('sync/push', [SyncPushController::class, 'store'])->middleware('idempotency')->name('sync.push');
 
     Route::post('categories', [CategoryController::class, 'store'])->name('categories.store');
