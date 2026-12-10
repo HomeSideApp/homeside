@@ -168,6 +168,26 @@ short-circuits before any comparison.
 Inside a batch (below) the version cannot travel as a header, because only the token and each
 operation's own key are forwarded: send it in the body or the query string.
 
+### Conflict resolvers (optional, off by default)
+
+The 409 above is the default and, with `config('sync.conflict_resolvers')` empty, the only
+behaviour: a person resolves the conflict. A host may register one resolver per entity to decide
+programmatically:
+
+```php
+// config/sync.php
+'conflict_resolvers' => [
+    'list_item' => App\Services\Sync\Resolvers\LastWriteWinsResolver::class,
+],
+```
+
+The contract is `App\Contracts\SyncConflictResolver`: `reject()` keeps the 409, `accept()` applies
+the incoming write, `accepted($payload)` applies a merged payload. A resolver is consulted **only**
+once a write is already stale, so it can never turn a fresh write into a conflict. Keep it empty
+unless an entity's conflict has an unambiguous answer: the included `LastWriteWinsResolver` is
+shipped unregistered on purpose, because silently overwriting the other device's change is a
+product decision, not a default.
+
 ## Batch push
 
 ```
