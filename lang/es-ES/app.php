@@ -9,6 +9,8 @@ return [
     ],
     'auth' => [
         'account_without_otp' => 'Tu cuenta no tiene configurada la autenticación de dos factores. Contacta con un administrador.',
+        'two_factor_enrolment_required' => 'La verificación en dos pasos es obligatoria para entrar. Configúrala aquí para terminar.',
+        'verify_email_to_continue' => 'Verifica tu correo antes de entrar. Te hemos enviado un nuevo enlace de verificación.',
         'invalid_otp' => 'El código OTP no es válido. Compruébalo e inténtalo de nuevo.',
         'otp_not_configured' => 'Este usuario no tiene OTP configurado.',
         'otp_reset_link_sent' => 'Si existe una cuenta con ese correo, se ha enviado un enlace para restablecer el OTP.',

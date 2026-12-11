@@ -45,7 +45,7 @@ class AuthenticationTest extends TestCase
         $response->assertSessionHas('login.id', $user->id);
     }
 
-    public function test_users_without_two_factor_cannot_authenticate()
+    public function test_users_without_two_factor_never_get_a_session_from_the_login_screen(): void
     {
         $user = User::factory()->create();
 
@@ -54,8 +54,12 @@ class AuthenticationTest extends TestCase
             'password' => 'password',
         ]);
 
+        // The password is only the first factor. Without an enrolled OTP the
+        // person is handed an enrolment step instead of a session (this used
+        // to be a flat refusal; the contract now closes that dead end).
         $this->assertGuest();
-        $response->assertSessionHasErrors('email');
+        $response->assertRedirect();
+        $this->assertStringContainsString('auth/bootstrap', (string) $response->headers->get('Location'));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password()

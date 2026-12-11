@@ -9,6 +9,8 @@ return [
     ],
     'auth' => [
         'account_without_otp' => 'Your account does not have two-factor authentication configured. Contact an administrator.',
+        'two_factor_enrolment_required' => 'Two-factor authentication is required to sign in. Set it up here to finish entering.',
+        'verify_email_to_continue' => 'Verify your email address before signing in. We have sent you a new verification link.',
         'invalid_otp' => 'The OTP code is invalid. Check it and try again.',
         'otp_not_configured' => 'This user does not have OTP configured.',
         'otp_reset_link_sent' => 'If an account matching your email exists, an OTP reset link has been sent.',
