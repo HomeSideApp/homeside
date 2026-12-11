@@ -184,4 +184,25 @@ return [
         'conflict_status' => 409,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Telemetría del protocolo
+    |--------------------------------------------------------------------------
+    |
+    | Una fila por petición de sync (push y pull) en `sync_telemetry`, con la
+    | identidad del cliente hasheada. Acá se enciende: el paquete la trae apagada
+    | porque es observabilidad del host. El resumen se ve con `sync-telemetry` y
+    | la retención se aplica con `sync:telemetry:prune`.
+    |
+    | Nunca rompe la sincronización: si la tabla falta o la base falla, la
+    | escritura se reporta y el push/pull responde igual.
+    |
+    */
+
+    'telemetry' => [
+        'enabled' => (bool) env('SYNC_TELEMETRY_ENABLED', true),
+        'ttl_days' => (int) env('SYNC_TELEMETRY_TTL_DAYS', 7),
+        'bucket_minutes' => (int) env('SYNC_TELEMETRY_BUCKET_MINUTES', 5),
+    ],
+
 ];
