@@ -69,14 +69,24 @@ Route::post('google/otp/setup', [GoogleAuthController::class, 'confirmOtpSetup']
 Route::get('two-factor/challenge', [TwoFactorChallengeController::class, 'show'])->name('two-factor.login');
 Route::post('two-factor/challenge', [TwoFactorChallengeController::class, 'store'])->middleware('throttle:otp')->name('two-factor.login.store');
 
+// Address confirmation link.
+//
+// It must be reachable WITHOUT a session: registration ends on `/login`, so
+// the person who clicks the mailed link has none, and putting it behind `auth`
+// dead-ends the whole flow. The signature is the authority here (the `signed`
+// middleware rejects a forged or expired URL before anything else runs) and
+// the request still refuses a session that belongs to a DIFFERENT account.
+// Confirming the link never opens a session either: a session is born only when
+// the second factor is confirmed.
+Route::get('verify-email/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+    ->middleware(['signed'])
+    ->name('verification.verify');
+
 // Auth routes (con autenticar)
 Route::middleware('auth')->group(function () {
     Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
     Route::get('verify-email', [EmailVerificationController::class, 'show'])->name('verification.notice');
     Route::post('email/verification-notification', [EmailVerificationController::class, 'store'])->name('verification.send');
-    Route::get('verify-email/{id}/{hash}', [EmailVerificationController::class, 'verify'])
-        ->middleware(['signed'])
-        ->name('verification.verify');
     Route::get('confirm-password', [ConfirmPasswordController::class, 'show'])->name('password.confirm');
     Route::post('confirm-password', [ConfirmPasswordController::class, 'store'])->name('password.confirm.store');
 });

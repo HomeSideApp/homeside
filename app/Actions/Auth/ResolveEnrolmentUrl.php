@@ -25,12 +25,17 @@ final class ResolveEnrolmentUrl
      * Resolve the redirect target for a freshly completed account.
      *
      * @param  User  $user  The account that just completed registration.
+     * @param  string|null  $loginUrl  The target to use instead of `login` when
+     *                                 the account already has a second factor.
+     *                                 Transports append their own marker
+     *                                 (`?verified=1`) so the URL keeps living
+     *                                 here, in one place.
      * @return string The redirect target.
      */
-    public function execute(User $user): string
+    public function execute(User $user, ?string $loginUrl = null): string
     {
         if ($user->hasEnabledTwoFactorAuthentication()) {
-            return route('login');
+            return $loginUrl ?? route('login');
         }
 
         $token = $this->bootstraps->execute($user);
