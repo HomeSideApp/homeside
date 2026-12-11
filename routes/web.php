@@ -60,10 +60,25 @@ Route::get('/', function () {
     return redirect()->route('dashboard');
 })->name('home');
 
-// === Enlaces de invitación públicos (registro vía enlace) ===
+// === Enlaces de invitación públicos (registro vía enlace reutilizable) ===
+//
+// Contrato del enlace permanente: la página pide SÓLO el correo, el correo
+// enviado prueba la dirección y la página firmada de confirmación es la que
+// recoge nombre y contraseña. Ningún enlace de email abre sesión: nace al
+// confirmar el OTP, o cuando vuelve Google. La política de invitaciones
+// (`InvitationPolicy::Disabled` → 404) cubre las seis rutas por igual.
 Route::middleware(EnsureRegistrationInvitationsEnabled::class.':'.RegistrationChannel::HouseholdInvitation->value)->group(function (): void {
     Route::get('invite/{token}', [InviteLinkController::class, 'show'])->name('invite-links.show');
     Route::post('invite/{token}', [InviteLinkController::class, 'store'])->middleware('throttle:registration')->name('invite-links.store');
+    // The mailed confirmation. The signature (validated by the form request, so
+    // the refusal carries the flow's own message) binds the link AND the
+    // address, and it never creates a session.
+    Route::get('invite/{token}/confirm', [InviteLinkController::class, 'showConfirmation'])->middleware('guest')->name('invite-links.confirm.show');
+    Route::post('invite/{token}/confirm', [InviteLinkController::class, 'confirm'])->middleware(['guest', 'throttle:registration'])->name('invite-links.confirm.store');
+    // Google branch: the start route records the pending link in the session,
+    // because Google's redirect carries no signature of its own.
+    Route::get('invite/{token}/google', [InviteLinkController::class, 'googleRedirect'])->middleware(['guest', 'throttle:10,1'])->name('invite-links.google.redirect');
+    Route::get('invite/{token}/google/callback', [InviteLinkController::class, 'googleCallback'])->middleware('guest')->name('invite-links.google.callback');
 });
 
 Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
