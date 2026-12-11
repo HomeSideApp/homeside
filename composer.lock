@@ -2440,12 +2440,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/HomeSideApp/laravel-sync-server.git",
-                "reference": "95d1a621cd6201d328b2593dcf47ff0f18382b7f"
+                "reference": "e8318f1efbd0dc7bf11749c7b1df2f8cc1b7ed3c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/HomeSideApp/laravel-sync-server/zipball/95d1a621cd6201d328b2593dcf47ff0f18382b7f",
-                "reference": "95d1a621cd6201d328b2593dcf47ff0f18382b7f",
+                "url": "https://api.github.com/repos/HomeSideApp/laravel-sync-server/zipball/e8318f1efbd0dc7bf11749c7b1df2f8cc1b7ed3c",
+                "reference": "e8318f1efbd0dc7bf11749c7b1df2f8cc1b7ed3c",
                 "shasum": ""
             },
             "require": {
@@ -2514,7 +2514,7 @@
                 "issues": "https://github.com/HomeSideApp/laravel-sync-server/issues",
                 "source": "https://github.com/HomeSideApp/laravel-sync-server"
             },
-            "time": "2026-12-11T07:24:09+00:00"
+            "time": "2026-12-11T11:11:57+00:00"
         },
         {
             "name": "homeside/recipe-formats",

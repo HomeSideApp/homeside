@@ -8,6 +8,7 @@ use App\Services\Sync\Streams\EconomicTransactionStream;
 use App\Services\Sync\Streams\HouseholdStream;
 use App\Services\Sync\Streams\ListItemStream;
 use App\Services\Sync\Streams\ShoppingListStream;
+use App\Support\Sync\ReplayActorResolver;
 
 return [
 
@@ -203,6 +204,31 @@ return [
         'enabled' => (bool) env('SYNC_TELEMETRY_ENABLED', true),
         'ttl_days' => (int) env('SYNC_TELEMETRY_TTL_DAYS', 7),
         'bucket_minutes' => (int) env('SYNC_TELEMETRY_BUCKET_MINUTES', 5),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Replay de operaciones capturadas
+    |--------------------------------------------------------------------------
+    |
+    | `capture` guarda cada operación del lote (cuerpo incluido) para poder
+    | reproducirla después. Es opt-in porque guarda datos del usuario.
+    |
+    | `enabled` habilita `sync:replay --apply`: un replay escribe de verdad. El
+    | comando corre en consola, sin el token del dispositivo, así que hay que
+    | decir como quién corre (`--as=`): lo resuelve el authenticator de abajo y
+    | se coloca en el guard el tiempo del dispatch. Sin identidad, una ruta
+    | protegida responde 401 — sólo sirve para rutas públicas.
+    |
+    */
+
+    'replay' => [
+        'capture' => (bool) env('SYNC_REPLAY_CAPTURE', true),
+        'enabled' => (bool) env('SYNC_REPLAY_ENABLED', false),
+        'ttl_days' => (int) env('SYNC_REPLAY_TTL_DAYS', 7),
+        'max_bytes' => (int) env('SYNC_REPLAY_MAX_BYTES', 16384),
+        'authenticator' => ReplayActorResolver::class,
+        'guard' => 'sanctum',
     ],
 
 ];
