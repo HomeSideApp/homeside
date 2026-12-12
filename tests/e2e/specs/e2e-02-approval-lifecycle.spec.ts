@@ -143,6 +143,11 @@ test.describe('E2E-02 approval lifecycle across two real browser contexts', () =
                 // account is approved, so confirming the second factor is what
                 // finally opens the session.
                 await setup.submitGeneratedCode(enrolmentSecret);
+
+                // Enrolment succeeds by rendering the recovery codes on the
+                // enrolment page (it does not redirect), so reaching the
+                // dashboard is an explicit navigation that proves the session.
+                await pageA.goto('/dashboard');
                 await new DashboardPage(pageA).expectAuthenticated();
 
                 const enrolled = registrationState(applicantEmail);
