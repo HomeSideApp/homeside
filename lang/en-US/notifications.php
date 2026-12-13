@@ -20,6 +20,13 @@ return [
         'instructions' => 'Create an account to access the application and join the household.',
         'action' => 'Create account',
     ],
+    'invite_link_confirmation' => [
+        'subject' => 'Confirm your email to join :app',
+        'line' => 'You asked to join the household ":household" on :app with this email address.',
+        'instructions' => 'Select the button to confirm your address. You will choose your name and password there.',
+        'action' => 'Confirm my email',
+        'expires' => 'The link expires in :minutes minutes.',
+    ],
     'user_invitation' => [
         'subject' => 'Invitation to :app',
         'line' => 'You have been invited to join :app.',

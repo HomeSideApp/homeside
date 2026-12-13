@@ -20,6 +20,13 @@ return [
         'instructions' => 'Crea una cuenta para acceder a la aplicación y unirte al hogar.',
         'action' => 'Crear cuenta',
     ],
+    'invite_link_confirmation' => [
+        'subject' => 'Confirma tu correo para unirte a :app',
+        'line' => 'Has pedido unirte al hogar ":household" en :app con esta dirección de correo.',
+        'instructions' => 'Pulsa el botón para confirmar tu dirección. Ahí elegirás tu nombre y tu contraseña.',
+        'action' => 'Confirmar mi correo',
+        'expires' => 'El enlace caduca en :minutes minutos.',
+    ],
     'user_invitation' => [
         'subject' => 'Invitación a :app',
         'line' => 'Te han invitado a unirte a :app.',

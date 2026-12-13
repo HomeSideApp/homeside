@@ -24,6 +24,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Tests\Concerns\InteractsWithInviteLinks;
 use Tests\Concerns\WithHousehold;
 use Tests\TestCase;
 
@@ -34,7 +35,7 @@ use Tests\TestCase;
  */
 class RegistrationApprovalLifecycleTest extends TestCase
 {
-    use RefreshDatabase, WithHousehold;
+    use InteractsWithInviteLinks, RefreshDatabase, WithHousehold;
 
     protected function setUp(): void
     {
@@ -161,13 +162,16 @@ class RegistrationApprovalLifecycleTest extends TestCase
             'token' => 'rejected-token',
         ]);
 
-        $this->post(route('invite-links.store', $link->token), [
-            'token' => $link->token,
+        // The block is enforced where the account would be created: the
+        // confirmation page the mailed link opens.
+        $this->post($this->requestInviteLinkConfirmation($link, $email), [
             'name' => 'Rejected Person',
             'email' => $email,
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ])->assertSessionHasErrors('email');
+        $this->assertDatabaseMissing('users', ['email' => $email]);
+        $this->assertSame(0, $link->fresh()->uses_count);
     }
 
     public function test_a_rejected_registration_cannot_be_approved_without_releasing_first(): void

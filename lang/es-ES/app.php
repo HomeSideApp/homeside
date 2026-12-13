@@ -9,6 +9,8 @@ return [
     ],
     'auth' => [
         'account_without_otp' => 'Tu cuenta no tiene configurada la autenticación de dos factores. Contacta con un administrador.',
+        'two_factor_enrolment_required' => 'La verificación en dos pasos es obligatoria para entrar. Configúrala aquí para terminar.',
+        'verify_email_to_continue' => 'Verifica tu correo antes de entrar. Te hemos enviado un nuevo enlace de verificación.',
         'invalid_otp' => 'El código OTP no es válido. Compruébalo e inténtalo de nuevo.',
         'otp_not_configured' => 'Este usuario no tiene OTP configurado.',
         'otp_reset_link_sent' => 'Si existe una cuenta con ese correo, se ha enviado un enlace para restablecer el OTP.',
@@ -21,6 +23,8 @@ return [
         'two_factor_recovery_code_invalid' => 'El código de recuperación no es válido.',
         'registration_pending' => 'Tu cuenta se ha creado y está pendiente de aprobación por un administrador.',
         'registration_verify_email' => 'Tu cuenta se ha creado. Revisa tu correo para verificar tu dirección.',
+        'invite_link_confirmation_sent' => 'Revisa tu correo: te hemos enviado el enlace para terminar de unirte al hogar.',
+        'approval_rejected' => 'Tu solicitud de acceso ha sido rechazada.',
     ],
     'permissions' => [
         'owner_transfer_required' => 'Transfiere la titularidad o elimina los hogares afectados antes de continuar.',
@@ -231,6 +235,9 @@ return [
         'invitation_google_refused' => 'No se pudo completar la invitación con Google. Vuelve a abrir el enlace de invitación para continuar.',
         'invitation_no_permission_cancel' => 'No tienes permiso para cancelar esta invitación.',
         'invite_link_unusable' => 'Este enlace de invitación ya no es válido.',
+        'registration_identity_exists' => 'Ya existe una cuenta con este correo. Inicia sesión para continuar.',
+        'registration_unavailable' => 'Este registro no se puede completar ahora mismo.',
+        'google_link_required' => 'Ya existe una cuenta con este correo. Entra con tu contraseña y vincula Google en tu perfil.',
         'invitation_not_pending' => 'Esta invitación ya no está pendiente.',
         'cannot_remove_only_admin' => 'No puedes eliminar al único administrador del hogar.',
         'otp_not_configured_short' => 'La autenticación OTP no está configurada.',

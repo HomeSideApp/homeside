@@ -1,7 +1,6 @@
 import { expect, monitorPage, test } from '../fixtures/test';
 import { clearMailbox, waitForBootstrapLink, waitForEmailConfirmationLink } from '../fixtures/mail';
 import { registrationState, seedE2EState, setRegistrationPolicy } from '../fixtures/setup';
-import { generateTotp } from '../fixtures/totp';
 import { FIXTURE, user } from '../fixtures/users';
 import { ApprovalPanelPage } from '../pages/ApprovalPanelPage';
 import { DashboardPage } from '../pages/DashboardPage';
@@ -18,24 +17,24 @@ import { ResendEnrolmentPage } from '../pages/ResendEnrolmentPage';
  *      state, and is refused the dashboard;
  *   B. an administrator signs in with a real password and a real TOTP code,
  *      finds the request in the approval panel and approves it;
- *   A. the applicant requests a fresh enrolment link (an approval-required
- *      registration is never handed one), enrols a second factor, proves the
- *      address from the real Mailpit message and reaches the dashboard, then
- *      logs out and signs back in with password + TOTP.
+ *   A. the applicant proves the address from the real Mailpit confirmation
+ *      link (which opens no session), then — once approved — requests a fresh
+ *      enrolment link (an approval-required registration is never handed one),
+ *      enrols a second factor and reaches the dashboard, then logs out and
+ *      signs back in with password + TOTP.
  *
  * Two rules of the shipped product shape the flow and are asserted as such:
  *
  *  - the confirmation mail is proof of ownership, NOT a signed-in session: the
- *    verification route requires the visitor to be authenticated as the very
- *    user the link belongs to, so a pending account cannot verify its address
- *    with the link alone;
+ *    link authorises itself (signature plus the hash of the address), so it
+ *    works with no session at all, it verifies the address, and it still opens
+ *    no session; a pending account gets no way in either;
  *  - login always demands a second factor, so an approved account that has none
  *    gets back in through the token-free `auth/enrolment/resend` page.
  *
  * The approval is performed through the panel, never with a database update.
  */
 const LINK_SENT_MESSAGE = 'If an account is waiting for two-factor enrolment, we have sent it a new link.';
-const NOT_READY_MESSAGE = 'Your account is not ready yet. Sign in to continue.';
 
 test.describe('E2E-02 approval lifecycle across two real browser contexts', () => {
     test.beforeEach(async () => {
@@ -59,7 +58,6 @@ test.describe('E2E-02 approval lifecycle across two real browser contexts', () =
         const pageB = await contextB.newPage();
         const monitorB = monitorPage(pageB);
 
-        let confirmationLink = '';
         let enrolmentSecret = '';
 
         try {
@@ -79,18 +77,26 @@ test.describe('E2E-02 approval lifecycle across two real browser contexts', () =
                 expect(pending.email_verified).toBe(false);
             });
 
-            await test.step('the confirmation mail link alone cannot verify a pending account', async () => {
-                confirmationLink = await waitForEmailConfirmationLink(applicantEmail);
+            await test.step('the confirmation link proves the address without opening a session', async () => {
+                const confirmationLink = await waitForEmailConfirmationLink(applicantEmail);
 
                 await pageA.goto(confirmationLink);
 
-                // Verifying an address needs BOTH the signature and the session
-                // of that same user. A pending account has no session at all, so
-                // the link lands on the login page and the address stays unproven.
-                await expect(pageA).toHaveURL(/\/login/);
+                // The signature over the link IS the proof of ownership, so the
+                // click works with no session at all: it verifies the address
+                // and nothing else. A pending account can lose nothing by
+                // proving its mailbox, but it still gets no enrolment path, so
+                // it lands on the login page with the usual marker.
+                await expect(pageA).toHaveURL(/\/login\?verified=1/);
                 await expect(pageA.getByRole('button', { name: 'Log in' })).toBeVisible();
 
-                expect(registrationState(applicantEmail).email_verified).toBe(false);
+                expect(registrationState(applicantEmail).email_verified).toBe(true);
+
+                // And the click itself authenticated nobody: `/verify-email` is
+                // the signed-in notice page, so a session would render it and no
+                // session bounces to the login page.
+                await pageA.goto('/verify-email');
+                await expect(pageA).toHaveURL(/\/login/);
             });
 
             await test.step('browser A is refused the dashboard while still pending', async () => {
@@ -133,38 +139,20 @@ test.describe('E2E-02 approval lifecycle across two real browser contexts', () =
                 enrolmentSecret = await setup.secret();
                 expect(enrolmentSecret.length).toBeGreaterThan(10);
 
-                // The address is still unproven, so the enrolment completes but
-                // the session is withheld: the visitor is sent to log in.
-                const status = await setup.attemptCode(generateTotp(enrolmentSecret));
-                expect(status).toBeLessThan(500);
+                // The address was proven by the confirmation link and the
+                // account is approved, so confirming the second factor is what
+                // finally opens the session.
+                await setup.submitGeneratedCode(enrolmentSecret);
 
-                await expect(pageA).toHaveURL(/\/login/);
-                await new LoginPage(pageA).expectStatus(NOT_READY_MESSAGE);
+                // Enrolment succeeds by rendering the recovery codes on the
+                // enrolment page (it does not redirect), so reaching the
+                // dashboard is an explicit navigation that proves the session.
+                await pageA.goto('/dashboard');
+                await new DashboardPage(pageA).expectAuthenticated();
 
                 const enrolled = registrationState(applicantEmail);
                 expect(enrolled.two_factor_enabled).toBe(true);
-                expect(enrolled.email_verified).toBe(false);
-            });
-
-            await test.step('browser A signs in with password + TOTP and is sent to verify the address', async () => {
-                const login = new LoginPage(pageA);
-                await login.goto();
-                await login.completeChallenge(applicantEmail, applicantPassword, enrolmentSecret);
-
-                // The application gates the dashboard on a proven address.
-                await pageA.waitForURL(/\/verify-email/);
-                await expect(
-                    pageA.getByRole('button', { name: 'Resend verification email' }),
-                ).toBeVisible();
-            });
-
-            await test.step('browser A proves the address from the mail while signed in and lands on the dashboard', async () => {
-                await pageA.goto(confirmationLink);
-
-                const dashboard = new DashboardPage(pageA);
-                await dashboard.expectAuthenticated();
-
-                expect(registrationState(applicantEmail).email_verified).toBe(true);
+                expect(enrolled.email_verified).toBe(true);
             });
 
             await test.step('browser A logs out and back in with password + TOTP', async () => {

@@ -12,7 +12,9 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use PragmaRX\Google2FA\Google2FA;
+use Tests\Concerns\InteractsWithInviteLinks;
 use Tests\Concerns\WithHousehold;
 use Tests\TestCase;
 
@@ -22,7 +24,7 @@ use Tests\TestCase;
  */
 class RegistrationRegressionTest extends TestCase
 {
-    use RefreshDatabase, WithHousehold;
+    use InteractsWithInviteLinks, RefreshDatabase, WithHousehold;
 
     private User $admin;
 
@@ -42,27 +44,24 @@ class RegistrationRegressionTest extends TestCase
 
     public function test_household_invitation_registration_still_succeeds_end_to_end(): void
     {
+        Notification::fake();
+
         $link = HouseholdInviteLink::create([
             'household_id' => $this->household->id,
             'created_by' => $this->admin->id,
             'token' => 'regression-token',
         ]);
 
-        $response = $this->post(route('invite-links.store', $link->token), [
-            'token' => $link->token,
-            'name' => 'Invited Person',
-            'email' => 'invited@example.com',
-            'password' => 'secret-password',
-            'password_confirmation' => 'secret-password',
-        ]);
+        $response = $this->completeInviteLinkConfirmation($link, 'invited@example.com', 'Invited Person');
 
         $response->assertRedirect();
         $this->assertStringContainsString('auth/bootstrap', (string) $response->headers->get('Location'));
 
         $user = User::where('email', 'invited@example.com')->firstOrFail();
-        // A generic, reusable invite link never proves ownership of the typed
-        // address, so it must NOT auto-verify the email.
-        $this->assertNull($user->email_verified_at);
+        // The mailed confirmation link proves ownership of the address, so the
+        // permanent link creates an already-verified account. What the link
+        // itself cannot do is prove it: the address step only asks for it.
+        $this->assertNotNull($user->email_verified_at);
         $this->assertTrue($user->hasRole('user'));
         $this->assertDatabaseHas('household_members', [
             'household_id' => $this->household->id,

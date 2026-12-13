@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/test';
 import { postWeb } from '../fixtures/http';
-import { clearMailbox, waitForEmailConfirmationLink } from '../fixtures/mail';
+import { clearMailbox, waitForInviteLinkConfirmation } from '../fixtures/mail';
 import { registrationState, seedE2EState } from '../fixtures/setup';
 import { FIXTURE, householdId, householdName, user } from '../fixtures/users';
 import { HouseholdIndexPage } from '../pages/HouseholdIndexPage';
@@ -99,17 +99,18 @@ test.describe('E2E-06 household invitation across all four access profiles', () 
                 const page = await inviteeContext.newPage();
                 const setPassword = new SetPasswordPage(page);
 
-                await test.step('the invitee opens the link in a fresh context and sets up access', async () => {
+                await test.step('the invitee leaves the address the link was sent to', async () => {
                     await page.goto(inviteLink);
-                    await setPassword.completeLink(inviteeName, inviteeEmail, inviteePassword);
-                    await page.waitForURL(/\/auth\/bootstrap\//);
+                    await page.getByLabel('Email address').fill(inviteeEmail);
+                    await page.getByRole('button', { name: 'Send me the link' }).click();
+                    await expect(page.getByText(/check your email/i)).toBeVisible();
                 });
 
-                await test.step('the invitee proves the address from the captured message', async () => {
-                    const verificationLink = await waitForEmailConfirmationLink(inviteeEmail);
+                await test.step('the confirmation link sets the password over the proved address', async () => {
+                    const confirmationLink = await waitForInviteLinkConfirmation(inviteeEmail);
 
-                    const response = await page.goto(verificationLink);
-                    expect(response?.status(), `invitation link: ${verificationLink}`).toBe(200);
+                    const response = await page.goto(confirmationLink);
+                    expect(response?.status(), `confirmation link: ${confirmationLink}`).toBe(200);
                     await setPassword.complete(inviteeName, inviteePassword);
                     await page.waitForURL(/\/auth\/bootstrap\//);
                 });

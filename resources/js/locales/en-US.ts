@@ -105,6 +105,14 @@ export default {
             namePlaceholder: 'What should we call you?',
             submit: 'Set password',
         },
+        inviteLink: {
+            title: 'Join a household',
+            description:
+                'Enter your email and we will send you the link to finish joining.',
+            greeting: 'Join {household}',
+            submit: 'Send me the link',
+            google: 'Continue with Google',
+        },
         otp: {
             setupTitle: 'Configure OTP',
             setupDescription: 'Scan the QR code with your authenticator app',

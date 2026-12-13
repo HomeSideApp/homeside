@@ -12,10 +12,14 @@ const props = defineProps<{
     email: string;
     name: string;
     storeUrl: string;
-    /** 'invitation' = single email invite, 'link' = reusable household invite link. */
-    mode?: 'invitation' | 'link';
+    /**
+     * 'invitation' = single email invite, 'link' = reusable household invite
+     * link (address step), 'link-confirm' = the page the mailed confirmation
+     * link opens: the address is already proven, so it is read-only here.
+     */
+    mode?: 'invitation' | 'link' | 'link-confirm';
     householdName?: string;
-    /** Signed Google start URL; absent on the invite link surface and when Google is off. */
+    /** Signed Google start URL; absent on the invite link surfaces and when Google is off. */
     googleUrl?: string | null;
 }>();
 
@@ -30,6 +34,14 @@ const displayName = ref(props.name);
 const email = ref(props.email);
 
 const isLinkMode = computed(() => props.mode === 'link');
+
+/**
+ * The mailed-confirmation page: the address was proven by the link, so it is
+ * shown (and submitted) as-is and only the name and the password are typed.
+ */
+const isConfirmMode = computed(() => props.mode === 'link-confirm');
+
+const isHouseholdMode = computed(() => isLinkMode.value || isConfirmMode.value);
 
 const { t } = useI18n();
 watchEffect(() => {
@@ -50,10 +62,18 @@ watchEffect(() => {
         class="flex flex-col gap-6"
     >
         <input type="hidden" name="token" :value="token" />
+        <!-- The signed page continues to own the address: it is submitted, but
+             it can never be edited into a different one. -->
+        <input
+            v-if="isConfirmMode"
+            type="hidden"
+            name="email"
+            :value="email"
+        />
 
         <div class="text-center">
             <p class="text-sm text-muted-foreground">
-                <template v-if="isLinkMode">
+                <template v-if="isHouseholdMode">
                     {{
                         t('auth.setPassword.linkGreeting', {
                             household: householdName ?? '',
@@ -86,7 +106,8 @@ watchEffect(() => {
                 id="email"
                 type="email"
                 :model-value="email"
-                disabled
+                :readonly="isConfirmMode"
+                :disabled="!isConfirmMode"
                 class="bg-muted"
             />
             <InputError :message="errors.email" />
@@ -99,8 +120,8 @@ watchEffect(() => {
                 name="name"
                 type="text"
                 v-model="displayName"
-                :required="isLinkMode"
-                :autocomplete="isLinkMode ? 'name' : 'off'"
+                :required="isHouseholdMode"
+                :autocomplete="isHouseholdMode ? 'name' : 'off'"
                 :placeholder="t('auth.setPassword.namePlaceholder')"
             />
             <InputError :message="errors.name" />

@@ -263,9 +263,12 @@ final class RegisterAccount
     /**
      * Determine whether the identity's email was proven during registration.
      *
-     * Only a reliable external verification claim or a TARGETED invitation
-     * (which proves possession of the address) verifies an email. A generic
-     * reusable invite link never does: the registrant typed the address.
+     * Only a reliable external verification claim or a targeted invitation
+     * verifies an email. "Targeted" means the invitation named ONE address —
+     * an invitation mailed to that address, including the signed confirmation a
+     * reusable invite link mails before it registers anybody. A generic
+     * reusable invite link on its own never does: there the registrant merely
+     * typed the address.
      *
      * @param  RegisterAccountData  $data  The registration input.
      * @return bool True when the email may be marked verified.

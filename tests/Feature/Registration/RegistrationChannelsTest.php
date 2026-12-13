@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
+use Tests\Concerns\InteractsWithInviteLinks;
 use Tests\Concerns\WithHousehold;
 use Tests\TestCase;
 
@@ -43,7 +44,7 @@ use Tests\TestCase;
  */
 class RegistrationChannelsTest extends TestCase
 {
-    use RefreshDatabase, WithHousehold;
+    use InteractsWithInviteLinks, RefreshDatabase, WithHousehold;
 
     private User $owner;
 
@@ -198,12 +199,11 @@ class RegistrationChannelsTest extends TestCase
 
     public function test_household_invitation_registration_records_the_channel_and_respects_the_policy(): void
     {
+        Notification::fake();
+
         $link = $this->link();
 
-        $this->post(route('invite-links.store', $link->token), [
-            ...$this->webPayload('invite-open@example.com'),
-            'token' => $link->token,
-        ])->assertRedirect();
+        $this->completeInviteLinkConfirmation($link, 'invite-open@example.com')->assertRedirect();
 
         $user = User::where('email', 'invite-open@example.com')->firstOrFail();
         $this->assertDatabaseHas('registration_audits', [
@@ -217,8 +217,7 @@ class RegistrationChannelsTest extends TestCase
 
         $disabledLink = $this->link('disabled-token');
         $this->post(route('invite-links.store', $disabledLink->token), [
-            ...$this->webPayload('invite-disabled@example.com'),
-            'token' => $disabledLink->token,
+            'email' => 'invite-disabled@example.com',
         ])->assertNotFound();
         $this->assertDatabaseMissing('users', ['email' => 'invite-disabled@example.com']);
     }
@@ -261,6 +260,8 @@ class RegistrationChannelsTest extends TestCase
 
     public function test_a_blocked_identity_is_refused_on_every_channel(): void
     {
+        Notification::fake();
+
         $email = 'blocked-everywhere@example.com';
         $this->block($email);
 
@@ -273,11 +274,17 @@ class RegistrationChannelsTest extends TestCase
             ->assertJson(['code' => 'identity_blocked']);
 
         $link = $this->link('blocked-token');
-        $this->post(route('invite-links.store', $link->token), [
-            ...$this->webPayload($email),
-            'token' => $link->token,
+
+        // The address step reveals nothing about a block. The block is
+        // enforced where the account would be created: the confirmation page.
+        $this->post($this->requestInviteLinkConfirmation($link, $email), [
+            'name' => 'Blocked Person',
+            'email' => $email,
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
         ])->assertSessionHasErrors('email');
         $this->assertSame(0, $link->fresh()->uses_count);
+        $this->assertDatabaseMissing('users', ['email' => $email]);
 
         $invited = User::factory()->unverified()->create(['email' => $email]);
         $url = URL::temporarySignedRoute('invitation.store', now()->addMinutes(30));
@@ -300,13 +307,9 @@ class RegistrationChannelsTest extends TestCase
         $originalName = $existing->name;
 
         $link = $this->link('existing-token');
-        $this->post(route('invite-links.store', $link->token), [
-            'token' => $link->token,
-            'name' => 'Impostor',
-            'email' => 'taken@example.com',
-            'password' => 'attacker-password',
-            'password_confirmation' => 'attacker-password',
-        ])->assertSessionHasErrors('email');
+
+        $this->post(route('invite-links.store', $link->token), ['email' => 'taken@example.com'])
+            ->assertSessionHasErrors('email');
 
         $existing->refresh();
         $this->assertTrue(Hash::check('original-password', $existing->password));

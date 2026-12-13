@@ -108,6 +108,14 @@ export default {
             namePlaceholder: 'Cómo quieres que te llamemos',
             submit: 'Establecer contraseña',
         },
+        inviteLink: {
+            title: 'Únete a un hogar',
+            description:
+                'Escribe tu correo y te enviaremos el enlace para terminar de unirte.',
+            greeting: 'Únete a {household}',
+            submit: 'Envíame el enlace',
+            google: 'Continuar con Google',
+        },
         otp: {
             setupTitle: 'Configurar OTP',
             setupDescription:

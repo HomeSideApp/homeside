@@ -190,10 +190,7 @@ class RegistrationSettingsAdminTest extends TestCase
 
         $this->get(route('invite-links.show', $link->token))->assertNotFound();
         $this->post(route('invite-links.store', $link->token), [
-            'token' => $link->token,
             'email' => 'blocked@example.com',
-            'password' => 'secret-password',
-            'password_confirmation' => 'secret-password',
         ])->assertNotFound();
 
         $this->assertDatabaseMissing('users', ['email' => 'blocked@example.com']);

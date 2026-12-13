@@ -84,7 +84,7 @@ final class InvitationShowGoogleUrlTest extends TestCase
                 ->where('googleUrl', null));
     }
 
-    public function test_invite_link_page_still_renders_without_the_google_prop(): void
+    public function test_invite_link_page_exposes_its_own_google_start_route(): void
     {
         config(['services.google.client_id' => 'configured-client-id']);
         $owner = User::factory()->create();
@@ -95,12 +95,14 @@ final class InvitationShowGoogleUrlTest extends TestCase
             'token' => 'token-'.str()->random(40),
         ]);
 
+        // The permanent link has its own Google branch: the button must point at
+        // the link's route (which records the pending link in the session), not
+        // at the login screen's redirect.
         $this->get(route('invite-links.show', $link->token))
             ->assertOk()
             ->assertInertia(fn (Assert $page): Assert => $page
-                ->component('auth/SetPassword')
-                ->where('mode', 'link')
-                ->missing('googleUrl'));
+                ->component('auth/InviteLinkEmail')
+                ->where('googleUrl', route('invite-links.google.redirect', $link->token)));
     }
 
     /**

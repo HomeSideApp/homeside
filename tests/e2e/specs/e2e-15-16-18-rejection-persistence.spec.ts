@@ -1,7 +1,7 @@
 import { request } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 import { E2E_BASE_URL } from '../fixtures/env';
-import { clearMailbox } from '../fixtures/mail';
+import { clearMailbox, waitForInviteLinkConfirmation } from '../fixtures/mail';
 import {
     deleteUser,
     inviteLinkState,
@@ -147,11 +147,21 @@ test.describe('E2E-15/16/18 a rejection persists across every channel @critical'
             const inviteePage = await inviteeContext.newPage();
             await inviteePage.goto(inviteLink);
 
+            // The permanent link is email-first and the address step reveals
+            // nothing about a block: the link is mailed and the refusal happens
+            // when the signed confirmation is completed. Either way, no account
+            // is created and the link is not consumed.
+            await inviteePage.getByLabel('Email address').fill(applicantEmail);
+            await inviteePage.getByRole('button', { name: 'Send me the link' }).click();
+            await expect(inviteePage.getByText(/check your email/i)).toBeVisible();
+
+            await inviteePage.goto(await waitForInviteLinkConfirmation(applicantEmail));
+
             const setPassword = new SetPasswordPage(inviteePage);
-            await setPassword.completeLink(applicantName, applicantEmail, password);
+            await setPassword.complete(applicantName, password);
 
             await expect(
-                inviteePage.getByText('An account already exists for this email. Sign in to continue.'),
+                inviteePage.getByText('This registration cannot be completed right now.'),
             ).toBeVisible();
 
             expect(registrationState(applicantEmail).exists).toBe(false);

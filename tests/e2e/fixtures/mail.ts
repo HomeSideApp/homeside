@@ -195,6 +195,16 @@ export function waitForEmailConfirmationLink(recipient: string, timeout = 30_000
 }
 
 /**
+ * The signed confirmation link of a reusable household invite link.
+ *
+ * The permanent link is email-first: the invitee gives an address and receives
+ * this link, which carries the signed address and opens the password step.
+ */
+export function waitForInviteLinkConfirmation(recipient: string, timeout = 30_000): Promise<string> {
+    return waitForLinkTo(recipient, /\/invite\/[^/]+\/confirm/, { timeout });
+}
+
+/**
  * The single-use two-factor enrolment (bootstrap) link.
  */
 export function waitForBootstrapLink(recipient: string, timeout = 30_000): Promise<string> {

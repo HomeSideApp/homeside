@@ -9,6 +9,8 @@ return [
     ],
     'auth' => [
         'account_without_otp' => 'Your account does not have two-factor authentication configured. Contact an administrator.',
+        'two_factor_enrolment_required' => 'Two-factor authentication is required to sign in. Set it up here to finish entering.',
+        'verify_email_to_continue' => 'Verify your email address before signing in. We have sent you a new verification link.',
         'invalid_otp' => 'The OTP code is invalid. Check it and try again.',
         'otp_not_configured' => 'This user does not have OTP configured.',
         'otp_reset_link_sent' => 'If an account matching your email exists, an OTP reset link has been sent.',
@@ -21,6 +23,8 @@ return [
         'two_factor_recovery_code_invalid' => 'The provided recovery code was invalid.',
         'registration_pending' => 'Your account was created and is pending administrator approval.',
         'registration_verify_email' => 'Your account was created. Check your email to verify your address.',
+        'invite_link_confirmation_sent' => 'Check your email: we sent you the link to finish joining the household.',
+        'approval_rejected' => 'Your access request was rejected.',
     ],
     'permissions' => [
         'owner_transfer_required' => 'Transfer ownership or delete the affected households before continuing.',
@@ -232,6 +236,7 @@ return [
         'invitation_no_permission_cancel' => 'You do not have permission to cancel this invitation.',
         'invite_link_unusable' => 'This invitation link is no longer valid.',
         'registration_identity_exists' => 'An account already exists for this email. Sign in to continue.',
+        'google_link_required' => 'An account already exists with this email. Sign in with your password and link Google from your profile.',
         'registration_unavailable' => 'This registration cannot be completed right now.',
         'registration_blocked' => 'This identity is not allowed to register.',
         'invitation_not_pending' => 'This invitation is no longer pending.',

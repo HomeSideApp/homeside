@@ -7,6 +7,8 @@ use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Tests\Concerns\InteractsWithInviteLinks;
 use Tests\Concerns\WithHousehold;
 use Tests\TestCase;
 
@@ -21,7 +23,7 @@ use Tests\TestCase;
  */
 class InviteLinkConcurrencyTest extends TestCase
 {
-    use RefreshDatabase, WithHousehold;
+    use InteractsWithInviteLinks, RefreshDatabase, WithHousehold;
 
     private User $owner;
 
@@ -49,10 +51,16 @@ class InviteLinkConcurrencyTest extends TestCase
 
     public function test_two_acceptances_of_the_last_available_use_yield_exactly_one_member(): void
     {
+        Notification::fake();
+
         $link = $this->makeLink('race-token', 1);
 
-        $first = $this->post(route('invite-links.store', $link->token), [
-            'token' => $link->token,
+        // Both visitors receive their own confirmation while one use is still
+        // available; the race happens when they confirm.
+        $firstUrl = $this->requestInviteLinkConfirmation($link, 'first-racer@example.com');
+        $secondUrl = $this->requestInviteLinkConfirmation($link, 'second-racer@example.com');
+
+        $first = $this->post($firstUrl, [
             'name' => 'First',
             'email' => 'first-racer@example.com',
             'password' => 'password123',
@@ -60,14 +68,13 @@ class InviteLinkConcurrencyTest extends TestCase
         ]);
         $first->assertRedirect();
 
-        $second = $this->post(route('invite-links.store', $link->token), [
-            'token' => $link->token,
+        $second = $this->post($secondUrl, [
             'name' => 'Second',
             'email' => 'second-racer@example.com',
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ]);
-        $second->assertStatus(422);
+        $second->assertNotFound();
 
         $this->assertSame(1, $link->fresh()->uses_count);
         $this->assertDatabaseHas('users', ['email' => 'first-racer@example.com']);
