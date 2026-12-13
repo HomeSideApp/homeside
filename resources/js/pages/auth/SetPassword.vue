@@ -64,12 +64,7 @@ watchEffect(() => {
         <input type="hidden" name="token" :value="token" />
         <!-- The signed page continues to own the address: it is submitted, but
              it can never be edited into a different one. -->
-        <input
-            v-if="isConfirmMode"
-            type="hidden"
-            name="email"
-            :value="email"
-        />
+        <input v-if="isConfirmMode" type="hidden" name="email" :value="email" />
 
         <div class="text-center">
             <p class="text-sm text-muted-foreground">
