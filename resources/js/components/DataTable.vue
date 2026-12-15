@@ -196,7 +196,7 @@ const pageNumbers = computed(() => {
             <slot name="filters" />
         </div>
 
-        <div class="rounded-md border">
+        <div class="overflow-hidden rounded-lg border bg-card">
             <Table>
                 <TableHeader>
                     <TableRow
@@ -204,7 +204,6 @@ const pageNumbers = computed(() => {
                         :key="headerGroup.id"
                     >
                         <TableHead
-                            class="px-6 py-4"
                             v-for="header in headerGroup.headers"
                             :key="header.id"
                         >
@@ -224,7 +223,6 @@ const pageNumbers = computed(() => {
                             :class="rowClass?.(row.original)"
                         >
                             <TableCell
-                                class="px-6 py-4"
                                 v-for="cell in row.getVisibleCells()"
                                 :key="cell.id"
                             >
@@ -250,7 +248,7 @@ const pageNumbers = computed(() => {
         </div>
 
         <div class="flex items-center justify-between px-2">
-            <div class="text-sm text-muted-foreground">
+            <div class="text-body-sm text-muted-foreground">
                 {{
                     $t('common.pagination.showing', {
                         from: pagination.from,
@@ -261,7 +259,7 @@ const pageNumbers = computed(() => {
             </div>
             <div class="flex items-center gap-6">
                 <div class="flex items-center gap-2">
-                    <p class="text-sm font-medium">
+                    <p class="font-label text-label-md">
                         {{ $t('common.pagination.rowsPerPage') }}
                     </p>
                     <Select
@@ -285,7 +283,7 @@ const pageNumbers = computed(() => {
                     </Select>
                 </div>
                 <div
-                    class="flex w-[100px] items-center justify-center text-sm font-medium"
+                    class="flex w-[100px] items-center justify-center font-label text-label-md"
                 >
                     {{
                         $t('common.pagination.page', {
@@ -323,7 +321,7 @@ const pageNumbers = computed(() => {
                     >
                         <span
                             v-if="pageNum === '...'"
-                            class="px-2 text-sm text-muted-foreground"
+                            class="px-2 text-body-sm text-muted-foreground"
                             >...</span
                         >
                         <Button
@@ -331,7 +329,7 @@ const pageNumbers = computed(() => {
                             variant="outline"
                             class="size-8 p-0"
                             :class="{
-                                'bg-primary text-primary-foreground hover:bg-primary/90':
+                                'bg-primary text-primary-foreground hover:bg-primary-hover':
                                     pageNum === pagination.current_page,
                             }"
                             @click="goToPage(pageNum as number)"
