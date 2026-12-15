@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
 import type { ButtonVariants } from '@/components/ui/button';
 import {
@@ -10,7 +11,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useAuthorization } from '@/composables/useAuthorization';
 
-withDefaults(
+const props = withDefaults(
     defineProps<{
         label: string;
         href?: string;
@@ -27,13 +28,35 @@ withDefaults(
 
 const emit = defineEmits<{ click: [] }>();
 const { can } = useAuthorization();
+
+const buttonVariant = computed<ButtonVariants['variant']>(() =>
+    props.variant === 'destructive' ? 'ghost' : props.variant,
+);
+
+const buttonClass = computed<string>(() => {
+    if (props.variant === 'destructive') {
+        return 'text-muted-foreground hover:bg-secondary hover:text-destructive';
+    }
+
+    if (props.variant === 'ghost') {
+        return 'text-muted-foreground hover:bg-secondary hover:text-foreground';
+    }
+
+    return '';
+});
 </script>
 
 <template>
     <TooltipProvider v-if="!permission || can(permission)">
         <Tooltip>
             <TooltipTrigger as-child>
-                <Button v-if="href" :variant="variant" size="icon-sm" as-child>
+                <Button
+                    v-if="href"
+                    :variant="buttonVariant"
+                    :class="buttonClass"
+                    size="icon-sm"
+                    as-child
+                >
                     <a v-if="external" :href="href" :aria-label="label"
                         ><slot
                     /></a>
@@ -44,11 +67,14 @@ const { can } = useAuthorization();
                 <Button
                     v-else
                     type="button"
-                    :variant="variant"
+                    :variant="buttonVariant"
+                    :class="[
+                        buttonClass,
+                        'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+                    ]"
                     size="icon-sm"
                     :aria-disabled="disabled"
                     :aria-label="label"
-                    class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                     @click="!disabled && emit('click')"
                 >
                     <slot />

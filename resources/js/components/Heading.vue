@@ -15,13 +15,16 @@ withDefaults(defineProps<Props>(), {
         <h2
             :class="
                 variant === 'small'
-                    ? 'mb-0.5 text-base font-medium'
-                    : 'text-xl font-semibold tracking-tight'
+                    ? 'mb-0.5 font-title text-title-md text-foreground'
+                    : 'font-headline text-headline-lg text-foreground'
             "
         >
             {{ title }}
         </h2>
-        <p v-if="description" class="text-sm text-muted-foreground">
+        <p
+            v-if="description"
+            class="font-body text-body-sm text-muted-foreground"
+        >
             {{ description }}
         </p>
     </header>

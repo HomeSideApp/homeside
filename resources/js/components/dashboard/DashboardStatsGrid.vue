@@ -87,23 +87,35 @@ const cards = computed<StatCard[]>(() => {
 
 <template>
     <section v-if="cards.length" class="flex flex-col gap-3">
-        <h3 class="text-lg font-medium">{{ t('dashboard.thisMonth') }}</h3>
+        <h3 class="font-title text-title-md text-foreground">
+            {{ t('dashboard.thisMonth') }}
+        </h3>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card v-for="card in cards" :key="card.key">
+            <Card v-for="card in cards" :key="card.key" class="gap-3 p-4">
                 <CardHeader
-                    class="flex flex-row items-center justify-between space-y-0 pb-2"
+                    class="flex flex-row items-center justify-between space-y-0 px-0"
                 >
-                    <CardTitle class="text-sm font-medium">
+                    <CardTitle
+                        class="font-label text-label-md text-muted-foreground"
+                    >
                         {{ card.label }}
                     </CardTitle>
-                    <component
-                        :is="card.icon"
-                        class="size-4 text-muted-foreground"
-                    />
+                    <span
+                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground"
+                    >
+                        <component :is="card.icon" class="size-4" />
+                    </span>
                 </CardHeader>
-                <CardContent class="flex flex-col gap-1">
-                    <p class="text-2xl font-semibold">{{ card.value }}</p>
-                    <p v-if="card.detail" class="text-xs text-muted-foreground">
+                <CardContent class="flex flex-col gap-1 px-0">
+                    <p
+                        class="font-headline text-headline-sm text-foreground tabular-nums"
+                    >
+                        {{ card.value }}
+                    </p>
+                    <p
+                        v-if="card.detail"
+                        class="font-body text-caption text-muted-foreground"
+                    >
                         {{ card.detail }}
                     </p>
                 </CardContent>
