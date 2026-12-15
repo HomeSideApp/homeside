@@ -52,11 +52,11 @@ S16 — Verification: `npm run lint:check`, `npm run types:check`, `npm run buil
 
 ## Tasks
 
-- T1 (S1-S4) tokens in `resources/css/app.css` + `DESIGN.md` sync — route: inline — commit: —
-- T2 (S5,S9-S14) shadcn-vue primitives restyle: button, card, input, textarea, select, label, field, switch, checkbox, badge, tabs, empty, dialog, sheet, alert-dialog — route: inline — commit: —
-- T3 (S6) table primitives + `DataTable.vue` — route: inline — commit: —
-- T4 (S7,S8) `ConfirmDialog.vue`, `DeleteUser.vue`, `ProfileDeleteRequest`, PHP tests — route: inline + verify (high risk: security) — commit: —
-- T5 (S9,S5) reusable body components: `Heading.vue`, `SearchInput.vue`, `admin/IconAction.vue`, `dashboard/DashboardStatsGrid.vue`, `ModuleTiles.vue` — route: inline — commit: —
+- T1 (S1-S4) tokens in `resources/css/app.css` + `DESIGN.md` sync — route: inline — commit: 5e788eb
+- T2 (S5,S9-S14) shadcn-vue primitives restyle: button, card, input, textarea, select, label, field, switch, checkbox, badge, tabs, empty, dialog, sheet, alert-dialog — route: inline — commit: 772b88d
+- T3 (S6) table primitives + `DataTable.vue` — route: inline — commit: 772b88d
+- T4 (S7,S8) `ConfirmDialog.vue`, `DeleteUser.vue`, `ProfileDeleteRequest`, PHP tests — route: inline + verify (high risk: security) — commit: bbae06b
+- T5 (S9,S5) reusable body components: `Heading.vue`, `SearchInput.vue`, `admin/IconAction.vue`, `dashboard/DashboardStatsGrid.vue`, `ModuleTiles.vue` — route: inline — commit: c95a611
 - T6 (S16) checks and docs — route: inline — commit: —
 
 ## Log
@@ -68,3 +68,7 @@ L4: Decisiones de tokens/alcance: warning/info = "Usar los hex de los diseños";
 L5: Evidence — `routes/settings.php:22` → `app/Http/Requests/Settings/ProfileDeleteRequest.php:25` valida `'password' => $this->currentPasswordRules()` (`app/Concerns/PasswordValidationRules.php:30` = `['required', 'string', 'current_password']`); tests en `tests/Feature/Settings/ProfileUpdateTest.php:261-295`; `DeleteUser.vue` se usa en `pages/settings/Profile.vue:287`.
 L6: Evidence — tokens actuales: `resources/css/app.css` 258 líneas, `--radius: 0.5rem` en L136, radios derivados L21-23, sin tokens xl/2xl, `.dark` L147-180 sin overrides warning/info; `DESIGN.md` ya declara la escala nombrada y el radio objetivo en frontmatter (L58-119) pero warning #FFF2C7 / info #E9F2FF.
 L7: Evidence — inventario tipográfico: 731 líneas `text-*` y 327 `font-*` en 399 archivos; `font-brand` 0 usos; ningún test fija clases Tailwind; sin `.ai/rules` ni `design/`.
+L8: T4 delegated to gentle-ai-worker; T5 delegated to gentle-ai-worker (context backstop at 151k). Locale copy `settings.deleteAccount.confirmationDescription` reworded in `en-US.ts`/`es-ES.ts` to drop the password mention.
+L9: Implemented dark overrides not present in designs: `--primary-hover: #6db28f`, `--primary-active: #5a9a7b` in `.dark` (designs use `hover:opacity-90` in dark); dark `warning`/`info` inherit the light hexes per "Hex del diseño tal cual".
+L10: Checks — `vendor/bin/sail npm run build` exit 0 (twice); `types:check` passed; prettier `--check` passed on changed files; eslint as root in container: 0 errors (36 ignored-file warnings for ignored `ui/**`); `vendor/bin/sail artisan test --compact tests/Feature/Settings/ProfileUpdateTest.php`: 13 passed / 69 assertions; Pint passed. `npm run lint:check` blocked by container-only `EACCES` on root-owned `storage/app/private/households/01a2128c-18fb-72de-a71f-c474aa009111` (unrelated runtime dir).
+L11: Slice boundary — 618 authored changed lines across 4 commits on `feat/new-branding-components` (past the ~400-line single-slice guide; delivered as chained work-unit commits, nothing pushed).
