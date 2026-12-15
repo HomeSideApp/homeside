@@ -505,7 +505,7 @@ export default {
             caution: 'Proceed with caution. This action cannot be undone.',
             confirmationTitle: 'Are you sure you want to delete your account?',
             confirmationDescription:
-                'Once your account is deleted, all of its resources and data will be permanently deleted. Enter your password to confirm.',
+                'Once your account is deleted, all of its resources and data will be permanently deleted. This action cannot be undone.',
         },
         profile: {
             title: 'Profile settings',

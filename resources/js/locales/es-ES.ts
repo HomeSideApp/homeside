@@ -516,7 +516,7 @@ export default {
                 'Continúa con precaución. Esta acción no se puede deshacer.',
             confirmationTitle: '¿Seguro que quieres eliminar tu cuenta?',
             confirmationDescription:
-                'Al eliminar tu cuenta, todos sus recursos y datos se borrarán permanentemente. Introduce tu contraseña para confirmar.',
+                'Al eliminar tu cuenta, todos sus recursos y datos se borrarán permanentemente. Esta acción no se puede deshacer.',
         },
         profile: {
             title: 'Configuración del perfil',
