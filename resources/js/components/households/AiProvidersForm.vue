@@ -1,29 +1,20 @@
 <script setup lang="ts">
 import { useForm, useHttp } from '@inertiajs/vue3';
 import {
+    Cpu,
     Loader2,
-    Pencil,
     Plus,
+    Search,
     Star,
     TestTube2,
     Trash2,
-    Sparkles,
 } from '@lucide/vue';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import AiProviderFields from '@/components/households/AiProviderFields.vue';
 import CatalogModelPicker from '@/components/households/CatalogModelPicker.vue';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -60,10 +51,14 @@ const props = withDefaults(
         providers: AiProvider[];
         /** Optional section title. */
         title?: string;
+        /** Optional section description. */
+        description?: string;
         /** Optional empty-state text. */
         emptyText?: string;
         /** Whether to show the global badge on each provider. */
         showGlobalBadge?: boolean;
+        /** Remove the card framing when embedded in another section. */
+        embedded?: boolean;
         /** Paginated catalog providers from Inertia partial reload. */
         catalogProviders?: PaginatedData<CatalogProvider> | null;
         /** Paginated catalog models from Inertia partial reload. */
@@ -75,6 +70,7 @@ const props = withDefaults(
     }>(),
     {
         showGlobalBadge: false,
+        embedded: false,
         catalogProviders: null,
         catalogModels: null,
         catalogPrefill: null,
@@ -90,6 +86,7 @@ const testResults = ref<Record<string, any>>({});
 const testingId = ref<string | null>(null);
 const showNewProviderForm = ref(false);
 const editingId = ref<string | null>(null);
+const deletingProvider = ref<AiProvider | null>(null);
 const testingNewProvider = ref(false);
 const testingEditProvider = ref(false);
 const newProviderTestResult = ref<any>(null);
@@ -200,6 +197,7 @@ function applyCatalogPrefill(prefill: CatalogPrefillData) {
     newProvider.cost_cache_read = prefill.cost_cache_read;
     newProvider.cost_cache_write = prefill.cost_cache_write;
     showCatalogPicker.value = false;
+    showNewProviderForm.value = true;
 
     // Reset browser URL to base without triggering Inertia navigation.
     // The catalog search left stale query params (model_id, provider_slug, q)
@@ -390,6 +388,9 @@ async function testEditProvider() {
 function deleteProvider(providerId: string) {
     useForm({}).delete(`${props.baseUrl}/${providerId}`, {
         onSuccess: () => emit('refresh'),
+        onFinish: () => {
+            deletingProvider.value = null;
+        },
     });
 }
 
@@ -417,37 +418,60 @@ async function testProvider(providerId: string) {
         testingId.value = null;
     }
 }
+
+function privacyLabel(level: string | null | undefined): string {
+    const keys: Record<string, string> = {
+        local: 'local',
+        self_hosted: 'selfHosted',
+        cloud: 'cloud',
+        unknown: 'unknown',
+    };
+
+    return t(`households.aiProviders.${keys[level ?? 'unknown'] ?? 'unknown'}`);
+}
 </script>
 
 <template>
     <TooltipProvider>
-        <Card>
-            <CardHeader>
-                <div class="flex items-center justify-between">
-                    <CardTitle class="text-base">{{
-                        title ?? t('households.aiProviders.title')
-                    }}</CardTitle>
-                    <Tooltip>
-                        <TooltipTrigger as-child>
-                            <Button
-                                variant="outline"
-                                size="icon-sm"
-                                :aria-label="t('households.aiProviders.add')"
-                                :aria-expanded="showNewProviderForm"
-                                @click="
-                                    showNewProviderForm = !showNewProviderForm
-                                "
-                            >
-                                <Plus aria-hidden="true" />
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>{{
-                            t('households.aiProviders.add')
-                        }}</TooltipContent>
-                    </Tooltip>
+        <Card
+            :class="
+                embedded ? 'gap-5 border-0 bg-transparent py-0 shadow-none' : ''
+            "
+        >
+            <CardHeader :class="embedded ? 'px-0' : ''">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex min-w-0 flex-col gap-1">
+                        <CardTitle class="font-title text-title-md">
+                            {{ title ?? t('households.aiProviders.title') }}
+                        </CardTitle>
+                        <p
+                            v-if="description"
+                            class="max-w-prose font-body text-body-sm text-muted-foreground"
+                        >
+                            {{ description }}
+                        </p>
+                    </div>
+                    <div class="flex shrink-0 flex-wrap items-center gap-2">
+                        <Button
+                            v-if="catalogSearchUrl"
+                            variant="outline"
+                            type="button"
+                            @click="showCatalogPicker = true"
+                        >
+                            <Search class="size-4" aria-hidden="true" />
+                            {{ t('catalog.explore') }}
+                        </Button>
+                        <Button
+                            type="button"
+                            @click="showNewProviderForm = true"
+                        >
+                            <Plus class="size-4" aria-hidden="true" />
+                            {{ t('households.aiProviders.newProvider') }}
+                        </Button>
+                    </div>
                 </div>
             </CardHeader>
-            <CardContent class="space-y-4">
+            <CardContent :class="embedded ? 'space-y-4 px-0' : 'space-y-4'">
                 <Dialog v-model:open="showCatalogPicker">
                     <DialogContent
                         class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
@@ -470,335 +494,217 @@ async function testProvider(providerId: string) {
                     </DialogContent>
                 </Dialog>
 
-                <!-- New provider form. -->
-                <div
-                    v-if="showNewProviderForm"
-                    class="space-y-3 rounded-lg border border-dashed p-4"
+                <!-- New provider modal. -->
+                <Dialog
+                    :open="showNewProviderForm"
+                    @update:open="showNewProviderForm = $event"
                 >
-                    <div class="flex items-center justify-between">
-                        <h4 class="text-sm font-medium">
-                            {{ t('households.aiProviders.newProvider') }}
-                        </h4>
-                        <Tooltip v-if="catalogSearchUrl">
-                            <TooltipTrigger as-child>
-                                <Button
-                                    variant="outline"
-                                    size="icon-sm"
-                                    :aria-label="t('catalog.browse')"
-                                    @click="
-                                        showCatalogPicker = !showCatalogPicker
-                                    "
-                                >
-                                    <Sparkles aria-hidden="true" />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>{{
-                                t('catalog.browse')
-                            }}</TooltipContent>
-                        </Tooltip>
-                    </div>
-                    <AiProviderFields v-model="newProviderFields" />
-                    <div
-                        v-if="newProvider.hasErrors"
-                        class="space-y-1 text-sm text-destructive"
-                        role="alert"
+                    <DialogContent
+                        class="flex max-h-[90vh] flex-col gap-5 sm:max-w-2xl"
                     >
-                        <p
-                            v-for="(message, field) in newProvider.errors"
-                            :key="field"
-                        >
-                            {{ message }}
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <Switch
-                            :checked="newProvider.enabled"
-                            @update:checked="
-                                (v: boolean) => (newProvider.enabled = v)
-                            "
-                        />
-                        <Label>{{ t('households.aiProviders.active') }}</Label>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            @click="testNewProvider"
-                            :disabled="
-                                testingNewProvider ||
-                                !newProvider.base_url ||
-                                !newProvider.model ||
-                                !newProvider.api_key
-                            "
-                        >
-                            <Loader2
-                                v-if="testingNewProvider"
-                                class="mr-2 size-4 animate-spin"
-                            />
-                            <TestTube2 v-else class="mr-2 size-4" />
-                            {{ t('households.aiProviders.testConnection') }}
-                        </Button>
-                        <Button
-                            size="sm"
-                            @click="submitCreate"
-                            :disabled="newProvider.processing"
-                        >
-                            <Loader2
-                                v-if="newProvider.processing"
-                                class="mr-2 size-4 animate-spin"
-                            />
-                            {{ t('households.aiProviders.save') }}
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            @click="showNewProviderForm = false"
-                            >{{ t('households.aiProviders.cancel') }}</Button
-                        >
-                    </div>
-                    <div
-                        v-if="newProviderTestResult"
-                        class="rounded-lg border p-3 text-sm"
-                        :class="
-                            newProviderTestResult.status === 'ok'
-                                ? 'border-green-200 bg-green-50'
-                                : 'border-red-200 bg-red-50'
-                        "
-                    >
-                        <template v-if="newProviderTestResult.status === 'ok'">
-                            ✅ {{ t('households.aiProviders.connected') }} ({{
-                                newProviderTestResult.latency_ms
-                            }}ms)
-                            <p
-                                class="mt-1 text-xs text-muted-foreground italic"
+                        <DialogHeader>
+                            <DialogTitle
+                                class="font-title text-title-md text-foreground"
                             >
-                                "{{ newProviderTestResult.reply }}"
-                            </p>
-                        </template>
-                        <template v-else>
-                            ❌ {{ newProviderTestResult.message }}
-                        </template>
-                    </div>
-                </div>
-
-                <!-- Provider list. -->
-                <div
-                    v-for="provider in providers"
-                    :key="provider.id"
-                    class="space-y-3 rounded-lg border p-4"
-                >
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-3">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <span class="text-sm font-medium">{{
-                                        provider.name
-                                    }}</span>
-                                    <span
-                                        class="rounded-full bg-secondary px-2 py-0.5 text-xs"
-                                        >{{
-                                            provider.driver ?? provider.type
-                                        }}</span
-                                    >
-                                    <span
-                                        v-for="module in provider.modules ?? [
-                                            provider.module,
-                                        ]"
-                                        :key="module"
-                                        class="rounded-full bg-secondary px-2 py-0.5 text-xs"
-                                    >
-                                        {{
-                                            t(
-                                                `households.aiProviders.modules.${module}`,
-                                            )
-                                        }}
-                                        <button
-                                            type="button"
-                                            class="ml-1"
-                                            :aria-label="`${t('households.aiProviders.markDefault')}: ${provider.name}, ${t(`households.aiProviders.modules.${module}`)}`"
-                                            :aria-pressed="
-                                                (
-                                                    provider.default_modules ??
-                                                    []
-                                                ).includes(module)
-                                            "
-                                            :title="
-                                                t(
-                                                    'households.aiProviders.markDefault',
-                                                )
-                                            "
-                                            @click="
-                                                markDefault(provider.id, module)
-                                            "
-                                        >
-                                            <Star
-                                                class="inline size-3"
-                                                aria-hidden="true"
-                                                :class="
-                                                    (
-                                                        provider.default_modules ??
-                                                        []
-                                                    ).includes(module)
-                                                        ? 'fill-primary text-primary'
-                                                        : ''
-                                                "
-                                            />
-                                        </button>
-                                    </span>
-                                    <span
-                                        v-if="showGlobalBadge"
-                                        class="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-700"
-                                        >{{
-                                            t('households.aiProviders.global')
-                                        }}</span
-                                    >
-                                    <span
-                                        v-if="provider.is_default"
-                                        class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
-                                        >{{
-                                            t('households.aiProviders.default')
-                                        }}</span
-                                    >
-                                </div>
-                                <p class="mt-0.5 text-xs text-muted-foreground">
-                                    {{ provider.base_url }} ·
-                                    {{ provider.model }}
+                                {{ t('households.aiProviders.newProvider') }}
+                            </DialogTitle>
+                        </DialogHeader>
+                        <div
+                            class="flex min-h-0 flex-col gap-5 overflow-y-auto pr-1"
+                        >
+                            <AiProviderFields
+                                v-model="newProviderFields"
+                                :can-browse="Boolean(catalogSearchUrl)"
+                                @browse="showCatalogPicker = true"
+                            />
+                            <div
+                                v-if="newProvider.hasErrors"
+                                class="space-y-1 text-sm text-destructive"
+                                role="alert"
+                            >
+                                <p
+                                    v-for="(
+                                        message, field
+                                    ) in newProvider.errors"
+                                    :key="field"
+                                >
+                                    {{ message }}
                                 </p>
                             </div>
-                        </div>
-                        <div class="flex shrink-0 items-center gap-1">
-                            <Tooltip>
-                                <TooltipTrigger as-child>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        :aria-label="`${t('households.aiProviders.editTitle')}: ${provider.name}`"
-                                        @click="startEdit(provider)"
-                                    >
-                                        <Pencil aria-hidden="true" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>{{
-                                    t('households.aiProviders.editTitle')
-                                }}</TooltipContent>
-                            </Tooltip>
-                            <Tooltip>
-                                <TooltipTrigger as-child>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        :aria-label="`${t('households.aiProviders.testConnection')}: ${provider.name}`"
-                                        :aria-disabled="
-                                            testingId === provider.id
-                                        "
-                                        class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-                                        @click="
-                                            testingId !== provider.id &&
-                                            testProvider(provider.id)
-                                        "
-                                    >
-                                        <Loader2
-                                            v-if="testingId === provider.id"
-                                            class="animate-spin"
-                                            aria-hidden="true"
-                                        />
-                                        <TestTube2 v-else aria-hidden="true" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>{{
-                                    t('households.aiProviders.testConnection')
-                                }}</TooltipContent>
-                            </Tooltip>
-                            <AlertDialog>
-                                <Tooltip>
-                                    <TooltipTrigger as-child>
-                                        <AlertDialogTrigger as-child>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                :aria-label="`${t('households.aiProviders.delete')}: ${provider.name}`"
-                                            >
-                                                <Trash2
-                                                    class="text-destructive"
-                                                    aria-hidden="true"
-                                                />
-                                            </Button>
-                                        </AlertDialogTrigger>
-                                    </TooltipTrigger>
-                                    <TooltipContent>{{
-                                        t('households.aiProviders.delete')
-                                    }}</TooltipContent>
-                                </Tooltip>
-                                <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                        <AlertDialogTitle>{{
-                                            t(
-                                                'households.aiProviders.deleteTitle',
-                                            )
-                                        }}</AlertDialogTitle>
-                                        <AlertDialogDescription>{{
-                                            t(
-                                                'households.aiProviders.deleteDescription',
-                                            )
-                                        }}</AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                        <AlertDialogCancel>{{
-                                            t('households.aiProviders.cancel')
-                                        }}</AlertDialogCancel>
-                                        <AlertDialogAction
-                                            @click="deleteProvider(provider.id)"
-                                            >{{
-                                                t(
-                                                    'households.aiProviders.delete',
-                                                )
-                                            }}</AlertDialogAction
-                                        >
-                                    </AlertDialogFooter>
-                                </AlertDialogContent>
-                            </AlertDialog>
-                        </div>
-                    </div>
-
-                    <!-- Inline edit form. -->
-                    <div
-                        v-if="editingId === provider.id"
-                        class="space-y-3 rounded-lg border border-dashed p-4"
-                    >
-                        <h4 class="text-sm font-medium">
-                            {{ t('households.aiProviders.editProvider') }}
-                        </h4>
-                        <AiProviderFields
-                            v-model="editProviderFields"
-                            editing
-                        />
-                        <div
-                            v-if="editProvider.hasErrors"
-                            class="space-y-1 text-sm text-destructive"
-                            role="alert"
-                        >
-                            <p
-                                v-for="(message, field) in editProvider.errors"
-                                :key="field"
-                            >
-                                {{ message }}
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <Switch
-                                :checked="editProvider.enabled"
-                                @update:checked="
-                                    (v: boolean) => (editProvider.enabled = v)
+                            <div class="flex items-center gap-2">
+                                <Switch
+                                    :checked="newProvider.enabled"
+                                    @update:checked="
+                                        (v: boolean) =>
+                                            (newProvider.enabled = v)
+                                    "
+                                />
+                                <Label>{{
+                                    t('households.aiProviders.active')
+                                }}</Label>
+                            </div>
+                            <div
+                                v-if="newProviderTestResult"
+                                class="rounded-lg border p-3 text-sm"
+                                :class="
+                                    newProviderTestResult.status === 'ok'
+                                        ? 'border-primary/30 bg-accent/40'
+                                        : 'border-destructive/30 bg-destructive/10'
                                 "
-                            />
-                            <Label>{{
-                                t('households.aiProviders.active')
-                            }}</Label>
+                            >
+                                <template
+                                    v-if="newProviderTestResult.status === 'ok'"
+                                >
+                                    ✅
+                                    {{ t('households.aiProviders.connected') }}
+                                    ({{ newProviderTestResult.latency_ms }}ms)
+                                    <p
+                                        class="mt-1 text-xs text-muted-foreground italic"
+                                    >
+                                        "{{ newProviderTestResult.reply }}"
+                                    </p>
+                                </template>
+                                <template v-else>
+                                    ❌ {{ newProviderTestResult.message }}
+                                </template>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3"
+                        >
                             <Button
-                                variant="outline"
-                                size="sm"
+                                variant="secondary"
+                                type="button"
+                                @click="testNewProvider"
+                                :disabled="
+                                    testingNewProvider ||
+                                    !newProvider.base_url ||
+                                    !newProvider.model ||
+                                    !newProvider.api_key
+                                "
+                            >
+                                <Loader2
+                                    v-if="testingNewProvider"
+                                    class="mr-2 size-4 animate-spin"
+                                />
+                                <TestTube2
+                                    v-else
+                                    class="mr-2 size-4"
+                                    aria-hidden="true"
+                                />
+                                {{ t('households.aiProviders.testConnection') }}
+                            </Button>
+                            <div class="flex items-center gap-2">
+                                <Button
+                                    variant="outline"
+                                    type="button"
+                                    @click="showNewProviderForm = false"
+                                    >{{
+                                        t('households.aiProviders.cancel')
+                                    }}</Button
+                                >
+                                <Button
+                                    type="button"
+                                    @click="submitCreate"
+                                    :disabled="newProvider.processing"
+                                >
+                                    <Loader2
+                                        v-if="newProvider.processing"
+                                        class="mr-2 size-4 animate-spin"
+                                    />
+                                    {{ t('households.aiProviders.save') }}
+                                </Button>
+                            </div>
+                        </div>
+                    </DialogContent>
+                </Dialog>
+
+                <!-- Edit provider modal. -->
+                <Dialog
+                    :open="editingId !== null"
+                    @update:open="
+                        (open) => {
+                            if (!open) cancelEdit();
+                        }
+                    "
+                >
+                    <DialogContent
+                        class="flex max-h-[90vh] flex-col gap-5 sm:max-w-2xl"
+                    >
+                        <DialogHeader>
+                            <DialogTitle
+                                class="font-title text-title-md text-foreground"
+                            >
+                                {{ t('households.aiProviders.editProvider') }}
+                            </DialogTitle>
+                        </DialogHeader>
+                        <div
+                            class="flex min-h-0 flex-col gap-5 overflow-y-auto pr-1"
+                        >
+                            <AiProviderFields
+                                v-model="editProviderFields"
+                                editing
+                            />
+                            <div
+                                v-if="editProvider.hasErrors"
+                                class="space-y-1 text-sm text-destructive"
+                                role="alert"
+                            >
+                                <p
+                                    v-for="(
+                                        message, field
+                                    ) in editProvider.errors"
+                                    :key="field"
+                                >
+                                    {{ message }}
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <Switch
+                                    :checked="editProvider.enabled"
+                                    @update:checked="
+                                        (v: boolean) =>
+                                            (editProvider.enabled = v)
+                                    "
+                                />
+                                <Label>{{
+                                    t('households.aiProviders.active')
+                                }}</Label>
+                            </div>
+                            <div
+                                v-if="editProviderTestResult"
+                                class="rounded-lg border p-3 text-sm"
+                                :class="
+                                    editProviderTestResult.status === 'ok'
+                                        ? 'border-primary/30 bg-accent/40'
+                                        : 'border-destructive/30 bg-destructive/10'
+                                "
+                            >
+                                <template
+                                    v-if="
+                                        editProviderTestResult.status === 'ok'
+                                    "
+                                >
+                                    ✅
+                                    {{ t('households.aiProviders.connected') }}
+                                    ({{ editProviderTestResult.latency_ms }}ms)
+                                    <p
+                                        class="mt-1 text-xs text-muted-foreground italic"
+                                    >
+                                        "{{ editProviderTestResult.reply }}"
+                                    </p>
+                                </template>
+                                <template v-else>
+                                    ❌ {{ editProviderTestResult.message }}
+                                </template>
+                            </div>
+                        </div>
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3"
+                        >
+                            <Button
+                                variant="secondary"
+                                type="button"
                                 @click="testEditProvider"
                                 :disabled="
                                     testingEditProvider ||
@@ -810,93 +716,284 @@ async function testProvider(providerId: string) {
                                     v-if="testingEditProvider"
                                     class="mr-2 size-4 animate-spin"
                                 />
-                                <TestTube2 v-else class="mr-2 size-4" />
+                                <TestTube2
+                                    v-else
+                                    class="mr-2 size-4"
+                                    aria-hidden="true"
+                                />
                                 {{ t('households.aiProviders.testConnection') }}
                             </Button>
-                            <Button
-                                size="sm"
-                                @click="submitUpdate(provider.id)"
-                                :disabled="editProvider.processing"
-                            >
-                                <Loader2
-                                    v-if="editProvider.processing"
-                                    class="mr-2 size-4 animate-spin"
-                                />
-                                {{ t('households.aiProviders.save') }}
-                            </Button>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                @click="cancelEdit"
-                                >{{
-                                    t('households.aiProviders.cancel')
-                                }}</Button
-                            >
+                            <div class="flex items-center gap-2">
+                                <Button
+                                    variant="outline"
+                                    type="button"
+                                    @click="cancelEdit"
+                                    >{{
+                                        t('households.aiProviders.cancel')
+                                    }}</Button
+                                >
+                                <Button
+                                    type="button"
+                                    @click="
+                                        editingId && submitUpdate(editingId)
+                                    "
+                                    :disabled="editProvider.processing"
+                                >
+                                    <Loader2
+                                        v-if="editProvider.processing"
+                                        class="mr-2 size-4 animate-spin"
+                                    />
+                                    {{ t('households.aiProviders.save') }}
+                                </Button>
+                            </div>
                         </div>
+                    </DialogContent>
+                </Dialog>
+
+                <!-- Provider list. -->
+                <div class="flex flex-col gap-3">
+                    <div
+                        v-for="provider in providers"
+                        :key="provider.id"
+                        class="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
+                    >
                         <div
-                            v-if="editProviderTestResult"
+                            class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                        >
+                            <div class="flex min-w-0 items-center gap-3">
+                                <div
+                                    class="flex size-10 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground"
+                                >
+                                    <Cpu class="size-5" aria-hidden="true" />
+                                </div>
+                                <div class="flex min-w-0 flex-col gap-1">
+                                    <div
+                                        class="flex flex-wrap items-center gap-2"
+                                    >
+                                        <span
+                                            class="font-label text-label-md text-foreground"
+                                        >
+                                            {{ provider.name }} ·
+                                            {{ provider.model }}
+                                        </span>
+                                        <Badge
+                                            v-if="provider.enabled"
+                                            class="bg-accent text-accent-foreground hover:bg-accent"
+                                            >{{
+                                                t(
+                                                    'households.aiProviders.active',
+                                                )
+                                            }}</Badge
+                                        >
+                                        <Badge v-else variant="secondary">{{
+                                            t('households.aiProviders.inactive')
+                                        }}</Badge>
+                                        <Badge
+                                            v-if="showGlobalBadge"
+                                            variant="secondary"
+                                            >{{
+                                                t(
+                                                    'households.aiProviders.global',
+                                                )
+                                            }}</Badge
+                                        >
+                                        <Badge
+                                            v-if="provider.is_default"
+                                            variant="secondary"
+                                            >{{
+                                                t(
+                                                    'households.aiProviders.default',
+                                                )
+                                            }}</Badge
+                                        >
+                                    </div>
+                                    <p
+                                        class="truncate font-caption text-caption text-muted-foreground"
+                                    >
+                                        {{ provider.base_url }} ·
+                                        {{
+                                            privacyLabel(provider.privacy_level)
+                                        }}
+                                    </p>
+                                    <div
+                                        class="flex flex-wrap items-center gap-1.5"
+                                    >
+                                        <span
+                                            class="font-caption text-caption text-muted-foreground"
+                                        >
+                                            {{
+                                                t(
+                                                    'households.aiProviders.modulesLabel',
+                                                )
+                                            }}:
+                                        </span>
+                                        <span
+                                            v-for="module in provider.modules ?? [
+                                                provider.module,
+                                            ]"
+                                            :key="module"
+                                            class="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 font-caption text-caption text-secondary-foreground"
+                                        >
+                                            {{
+                                                t(
+                                                    `households.aiProviders.modules.${module}`,
+                                                )
+                                            }}
+                                            <button
+                                                type="button"
+                                                class="rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                :aria-label="`${t('households.aiProviders.markDefault')}: ${provider.name}, ${t(`households.aiProviders.modules.${module}`)}`"
+                                                :aria-pressed="
+                                                    (
+                                                        provider.default_modules ??
+                                                        []
+                                                    ).includes(module)
+                                                "
+                                                :title="
+                                                    t(
+                                                        'households.aiProviders.markDefault',
+                                                    )
+                                                "
+                                                @click="
+                                                    markDefault(
+                                                        provider.id,
+                                                        module,
+                                                    )
+                                                "
+                                            >
+                                                <Star
+                                                    class="inline size-3"
+                                                    aria-hidden="true"
+                                                    :class="
+                                                        (
+                                                            provider.default_modules ??
+                                                            []
+                                                        ).includes(module)
+                                                            ? 'fill-primary text-primary'
+                                                            : ''
+                                                    "
+                                                />
+                                            </button>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex shrink-0 items-center gap-1">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    type="button"
+                                    @click="startEdit(provider)"
+                                >
+                                    {{ t('households.aiProviders.configure') }}
+                                </Button>
+                                <Tooltip>
+                                    <TooltipTrigger as-child>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            type="button"
+                                            :aria-label="`${t('households.aiProviders.testConnection')}: ${provider.name}`"
+                                            :aria-disabled="
+                                                testingId === provider.id
+                                            "
+                                            class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                                            @click="
+                                                testingId !== provider.id &&
+                                                testProvider(provider.id)
+                                            "
+                                        >
+                                            <Loader2
+                                                v-if="testingId === provider.id"
+                                                class="animate-spin"
+                                                aria-hidden="true"
+                                            />
+                                            <TestTube2
+                                                v-else
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{{
+                                        t(
+                                            'households.aiProviders.testConnection',
+                                        )
+                                    }}</TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                    <TooltipTrigger as-child>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            type="button"
+                                            :aria-label="`${t('households.aiProviders.delete')}: ${provider.name}`"
+                                            @click="deletingProvider = provider"
+                                        >
+                                            <Trash2
+                                                class="text-destructive"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{{
+                                        t('households.aiProviders.delete')
+                                    }}</TooltipContent>
+                                </Tooltip>
+                            </div>
+                        </div>
+
+                        <!-- Connection test result. -->
+                        <div
+                            v-if="testResults[provider.id]"
                             class="rounded-lg border p-3 text-sm"
                             :class="
-                                editProviderTestResult.status === 'ok'
-                                    ? 'border-green-200 bg-green-50'
-                                    : 'border-red-200 bg-red-50'
+                                testResults[provider.id].status === 'ok'
+                                    ? 'border-primary/30 bg-accent/40'
+                                    : 'border-destructive/30 bg-destructive/10'
                             "
                         >
                             <template
-                                v-if="editProviderTestResult.status === 'ok'"
+                                v-if="testResults[provider.id].status === 'ok'"
                             >
                                 ✅
                                 {{ t('households.aiProviders.connected') }} ({{
-                                    editProviderTestResult.latency_ms
+                                    testResults[provider.id].latency_ms
                                 }}ms)
                                 <p
                                     class="mt-1 text-xs text-muted-foreground italic"
                                 >
-                                    "{{ editProviderTestResult.reply }}"
+                                    "{{ testResults[provider.id].reply }}"
                                 </p>
                             </template>
                             <template v-else>
-                                ❌ {{ editProviderTestResult.message }}
+                                ❌ {{ testResults[provider.id].message }}
                             </template>
                         </div>
-                    </div>
-
-                    <!-- Connection test result. -->
-                    <div
-                        v-if="testResults[provider.id]"
-                        class="rounded-lg border p-3 text-sm"
-                        :class="
-                            testResults[provider.id].status === 'ok'
-                                ? 'border-green-200 bg-green-50'
-                                : 'border-red-200 bg-red-50'
-                        "
-                    >
-                        <template
-                            v-if="testResults[provider.id].status === 'ok'"
-                        >
-                            ✅ {{ t('households.aiProviders.connected') }} ({{
-                                testResults[provider.id].latency_ms
-                            }}ms)
-                            <p
-                                class="mt-1 text-xs text-muted-foreground italic"
-                            >
-                                "{{ testResults[provider.id].reply }}"
-                            </p>
-                        </template>
-                        <template v-else>
-                            ❌ {{ testResults[provider.id].message }}
-                        </template>
                     </div>
                 </div>
 
                 <div
-                    v-if="providers.length === 0 && !showNewProviderForm"
-                    class="rounded-lg border border-dashed p-6 text-center"
+                    v-if="providers.length === 0"
+                    class="rounded-lg border border-dashed border-border p-6 text-center"
                 >
-                    <p class="text-sm text-muted-foreground">
+                    <p class="font-body text-body-sm text-muted-foreground">
                         {{ emptyText ?? t('households.aiProviders.empty') }}
                     </p>
                 </div>
+
+                <ConfirmDialog
+                    :open="deletingProvider !== null"
+                    :title="t('households.aiProviders.deleteTitle')"
+                    :description="t('households.aiProviders.deleteDescription')"
+                    @update:open="
+                        (open) => {
+                            if (!open) deletingProvider = null;
+                        }
+                    "
+                    @confirm="
+                        deletingProvider && deleteProvider(deletingProvider.id)
+                    "
+                />
             </CardContent>
         </Card>
     </TooltipProvider>

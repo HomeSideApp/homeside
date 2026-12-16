@@ -7,9 +7,7 @@ use App\Http\Requests\Settings\PasswordUpdateRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
-use Inertia\Response;
 use PragmaRX\Google2FA\Google2FA;
 
 /**
@@ -17,23 +15,6 @@ use PragmaRX\Google2FA\Google2FA;
  */
 class SecurityController extends Controller
 {
-    /**
-     * Show the user's security settings page.
-     *
-     * @param  Request  $request  The incoming HTTP request.
-     * @return Response The HTTP response.
-     */
-    public function edit(Request $request): Response
-    {
-        $user = $this->authenticatedUser($request);
-        $props = [
-            'twoFactorEnabled' => $user->hasEnabledTwoFactorAuthentication(),
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-        ];
-
-        return Inertia::render('settings/Security', $props);
-    }
-
     /**
      * Update the user's password.
      *
@@ -55,7 +36,7 @@ class SecurityController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('app.security.password_updated')]);
 
-        return back();
+        return to_route('profile.edit');
     }
 
     /**

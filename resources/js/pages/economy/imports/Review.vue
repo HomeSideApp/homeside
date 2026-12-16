@@ -66,7 +66,7 @@ import {
     reprocess as householdReprocess,
     retry as householdRetry,
 } from '@/routes/households/economy/imports';
-import { index as userAiProvidersIndex } from '@/routes/settings/ai-providers';
+import { edit as profileEdit } from '@/routes/profile';
 
 interface ExtractedData {
     title?: string | null;
@@ -251,7 +251,7 @@ const isRetryableFailure = computed(() =>
 const providerSettingsUrl = computed(() =>
     props.household
         ? householdAiProvidersIndex.url(props.household.id)
-        : userAiProvidersIndex.url(),
+        : profileEdit.url(),
 );
 const documentImageUrl = computed(() =>
     props.importData.document &&

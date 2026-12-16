@@ -1,6 +1,23 @@
 <script setup lang="ts">
-import { Brain, FileJson, Info, Lock, Paperclip, Wrench } from '@lucide/vue';
+import {
+    Brain,
+    Braces,
+    Check,
+    Cloud,
+    Eye,
+    FileJson,
+    HelpCircle,
+    Info,
+    Laptop,
+    Lock,
+    Paperclip,
+    Search,
+    Server,
+    ShieldCheck,
+    Wrench,
+} from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
+import PasswordInput from '@/components/PasswordInput.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -22,8 +39,19 @@ import type { AiProviderFormFields } from '@/types';
 
 const provider = defineModel<AiProviderFormFields>({ required: true });
 
-defineProps<{
-    editing?: boolean;
+withDefaults(
+    defineProps<{
+        editing?: boolean;
+        canBrowse?: boolean;
+    }>(),
+    {
+        editing: false,
+        canBrowse: false,
+    },
+);
+
+const emit = defineEmits<{
+    browse: [];
 }>();
 
 const { t } = useI18n();
@@ -34,6 +62,23 @@ const availableModules = [
     'assistant',
     'image_generation',
     'translations',
+];
+
+const privacyOptions = [
+    { value: 'local', key: 'local', icon: Laptop },
+    { value: 'self_hosted', key: 'selfHosted', icon: Server },
+    { value: 'cloud', key: 'cloud', icon: Cloud },
+    { value: 'unknown', key: 'unknown', icon: HelpCircle },
+];
+
+const fallbackOptions = [
+    { value: 'local_only', key: 'localOnly', icon: Laptop },
+    {
+        value: 'same_privacy_level',
+        key: 'samePrivacy',
+        icon: ShieldCheck,
+    },
+    { value: 'allow_cloud', key: 'allowCloud', icon: Cloud },
 ];
 
 function setReasoning(enabled: boolean) {
@@ -55,69 +100,67 @@ function setTemperature(value: string | number) {
 function setOutputLimit(value: string | number) {
     provider.value.max_output_tokens = value === '' ? null : Number(value);
 }
+
+function toggleModule(module: string) {
+    const index = provider.value.modules.indexOf(module);
+
+    if (index >= 0) {
+        provider.value.modules.splice(index, 1);
+
+        return;
+    }
+
+    provider.value.modules.push(module);
+}
 </script>
 
 <template>
-    <div class="space-y-6">
-        <section class="space-y-3">
-            <h5 class="text-sm font-semibold">
-                {{ t('households.aiProviders.connectionSection') }}
-            </h5>
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <Field :label="t('households.aiProviders.name')">
-                    <Input
-                        v-model="provider.name"
-                        :placeholder="
-                            t('households.aiProviders.namePlaceholder')
-                        "
-                    />
-                </Field>
-                <Field :label="t('households.aiProviders.driver')">
-                    <Select v-model="provider.driver">
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="openai">OpenAI</SelectItem>
-                            <SelectItem value="anthropic">Anthropic</SelectItem>
-                            <SelectItem value="gemini"
-                                >Google Gemini</SelectItem
-                            >
-                            <SelectItem value="ollama">
-                                Ollama ({{
-                                    t(
-                                        'households.aiProviders.local',
-                                    ).toLocaleLowerCase()
-                                }})
-                            </SelectItem>
-                            <SelectItem value="openai-compatible"
-                                >OpenAI Compatible</SelectItem
-                            >
-                            <SelectItem value="openrouter"
-                                >OpenRouter</SelectItem
-                            >
-                            <SelectItem value="xai">xAI (Grok)</SelectItem>
-                            <SelectItem value="groq">Groq</SelectItem>
-                            <SelectItem value="deepseek">DeepSeek</SelectItem>
-                            <SelectItem value="mistral">Mistral</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </Field>
-                <Field :label="t('households.aiProviders.baseUrl')">
-                    <Input
-                        v-model="provider.base_url"
-                        placeholder="https://api.example.com/v1"
-                    />
-                </Field>
-                <div class="space-y-2">
+    <div class="flex flex-col gap-5">
+        <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field :label="t('households.aiProviders.name')">
+                <Input
+                    v-model="provider.name"
+                    :placeholder="t('households.aiProviders.namePlaceholder')"
+                />
+            </Field>
+            <Field :label="t('households.aiProviders.driver')">
+                <Select v-model="provider.driver">
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="openai">OpenAI</SelectItem>
+                        <SelectItem value="anthropic">Anthropic</SelectItem>
+                        <SelectItem value="gemini">Google Gemini</SelectItem>
+                        <SelectItem value="ollama">
+                            Ollama ({{
+                                t(
+                                    'households.aiProviders.local',
+                                ).toLocaleLowerCase()
+                            }})
+                        </SelectItem>
+                        <SelectItem value="openai-compatible"
+                            >OpenAI Compatible</SelectItem
+                        >
+                        <SelectItem value="openrouter">OpenRouter</SelectItem>
+                        <SelectItem value="xai">xAI (Grok)</SelectItem>
+                        <SelectItem value="groq">Groq</SelectItem>
+                        <SelectItem value="deepseek">DeepSeek</SelectItem>
+                        <SelectItem value="mistral">Mistral</SelectItem>
+                    </SelectContent>
+                </Select>
+            </Field>
+            <Field>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-label text-label-md text-foreground">
+                        {{ t('households.aiProviders.model') }}
+                    </span>
                     <div class="flex items-center gap-1">
-                        <span class="text-sm font-medium">
-                            {{ t('households.aiProviders.model') }}
-                        </span>
                         <Popover>
                             <PopoverTrigger as-child>
                                 <Button
                                     variant="ghost"
-                                    size="icon"
+                                    size="icon-sm"
                                     class="size-6"
+                                    type="button"
                                     :disabled="
                                         !provider.family &&
                                         !provider.description
@@ -181,36 +224,113 @@ function setOutputLimit(value: string | number) {
                                 </div>
                             </PopoverContent>
                         </Popover>
+                        <Button
+                            v-if="canBrowse"
+                            variant="link"
+                            size="sm"
+                            type="button"
+                            class="h-auto px-1 font-caption text-caption text-primary"
+                            @click="emit('browse')"
+                        >
+                            <Search class="size-3" aria-hidden="true" />
+                            {{ t('catalog.browseModels') }}
+                        </Button>
                     </div>
-                    <Input v-model="provider.model" placeholder="gpt-4o" />
                 </div>
-                <Field
-                    class="md:col-span-2"
-                    :label="
-                        editing
-                            ? t('households.aiProviders.apiKey')
-                            : t('households.aiProviders.apiKeyShort')
+                <Input
+                    v-model="provider.model"
+                    class="font-code text-code"
+                    placeholder="gpt-4o"
+                />
+            </Field>
+            <Field :label="t('households.aiProviders.baseUrl')">
+                <Input
+                    v-model="provider.base_url"
+                    class="font-code text-code"
+                    placeholder="https://api.example.com/v1"
+                />
+            </Field>
+            <Field
+                class="md:col-span-2"
+                :label="
+                    editing
+                        ? t('households.aiProviders.apiKey')
+                        : t('households.aiProviders.apiKeyShort')
+                "
+            >
+                <PasswordInput
+                    :model-value="provider.api_key"
+                    class="font-code text-code"
+                    placeholder="sk-..."
+                    @update:model-value="
+                        (value: string | number) =>
+                            (provider.api_key = String(value))
                     "
-                >
+                />
+            </Field>
+        </section>
+
+        <section
+            class="flex flex-col gap-4 rounded-md border border-border bg-background p-4"
+        >
+            <span class="font-label text-label-md text-foreground">
+                {{ t('households.aiProviders.modelConfigurationSection') }}
+            </span>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Field :label="t('catalog.temperature')">
                     <Input
-                        v-model="provider.api_key"
-                        type="password"
-                        placeholder="sk-..."
+                        :model-value="provider.configuration.temperature ?? ''"
+                        type="number"
+                        min="0"
+                        max="2"
+                        step="0.1"
+                        placeholder="0.7"
+                        class="font-code text-code"
+                        @update:model-value="setTemperature"
+                    />
+                </Field>
+                <Field :label="t('catalog.context')">
+                    <Input
+                        :model-value="provider.context_window ?? ''"
+                        type="number"
+                        min="1024"
+                        :placeholder="t('catalog.contextWindowHint')"
+                        class="font-code text-code"
+                        @update:model-value="setContext"
+                    />
+                </Field>
+                <Field :label="t('catalog.outputLimit')">
+                    <Input
+                        :model-value="provider.max_output_tokens ?? ''"
+                        type="number"
+                        min="1"
+                        :placeholder="t('catalog.outputLimitHint')"
+                        class="font-code text-code"
+                        @update:model-value="setOutputLimit"
                     />
                 </Field>
             </div>
-        </section>
 
-        <section class="space-y-3 border-t pt-5">
-            <h5 class="text-sm font-semibold">
-                {{ t('households.aiProviders.modelConfigurationSection') }}
-            </h5>
-            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Field
-                    class="rounded-md border p-3"
-                    :label="t('households.aiProviders.reasoningMode')"
-                >
-                    <div class="flex items-center">
+            <div class="flex flex-col gap-2 border-t border-border pt-3">
+                <span class="font-caption text-caption text-muted-foreground">
+                    {{ t('households.aiProviders.capabilities') }}
+                </span>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div
+                        class="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2.5"
+                    >
+                        <span
+                            class="flex min-w-0 items-center gap-2 font-label text-caption text-foreground"
+                        >
+                            <Brain
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <span class="truncate">{{
+                                t('households.aiProviders.reasoningMode')
+                            }}</span>
+                        </span>
                         <Switch
                             :checked="
                                 provider.configuration.model_capabilities
@@ -222,12 +342,20 @@ function setOutputLimit(value: string | number) {
                             @update:checked="setReasoning"
                         />
                     </div>
-                </Field>
-                <Field
-                    class="rounded-md border p-3"
-                    :label="t('catalog.vision')"
-                >
-                    <div class="flex items-center">
+                    <div
+                        class="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2.5"
+                    >
+                        <span
+                            class="flex min-w-0 items-center gap-2 font-label text-caption text-foreground"
+                        >
+                            <Eye
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <span class="truncate">{{
+                                t('catalog.vision')
+                            }}</span>
+                        </span>
                         <Switch
                             :checked="provider.attachment"
                             :aria-label="t('catalog.vision')"
@@ -237,12 +365,20 @@ function setOutputLimit(value: string | number) {
                             "
                         />
                     </div>
-                </Field>
-                <Field
-                    class="rounded-md border p-3"
-                    :label="t('catalog.tools')"
-                >
-                    <div class="flex items-center">
+                    <div
+                        class="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2.5"
+                    >
+                        <span
+                            class="flex min-w-0 items-center gap-2 font-label text-caption text-foreground"
+                        >
+                            <Wrench
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <span class="truncate">{{
+                                t('catalog.tools')
+                            }}</span>
+                        </span>
                         <Switch
                             :checked="provider.tool_call"
                             :aria-label="t('catalog.tools')"
@@ -252,9 +388,20 @@ function setOutputLimit(value: string | number) {
                             "
                         />
                     </div>
-                </Field>
-                <Field class="rounded-md border p-3" :label="t('catalog.json')">
-                    <div class="flex items-center">
+                    <div
+                        class="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2.5"
+                    >
+                        <span
+                            class="flex min-w-0 items-center gap-2 font-label text-caption text-foreground"
+                        >
+                            <Braces
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <span class="truncate">{{
+                                t('catalog.json')
+                            }}</span>
+                        </span>
                         <Switch
                             :checked="provider.structured_output"
                             :aria-label="t('catalog.json')"
@@ -264,12 +411,10 @@ function setOutputLimit(value: string | number) {
                             "
                         />
                     </div>
-                </Field>
+                </div>
             </div>
-            <p class="text-xs text-muted-foreground">
-                {{ t('households.aiProviders.reasoningHint') }}
-            </p>
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field :label="t('households.aiProviders.reasoningEffort')">
                     <Select
                         v-model="
@@ -280,14 +425,15 @@ function setOutputLimit(value: string | number) {
                             !provider.configuration.model_capabilities.reasoning
                         "
                     >
-                        <SelectTrigger
-                            ><SelectValue
+                        <SelectTrigger>
+                            <SelectValue
                                 :placeholder="
                                     t(
                                         'households.aiProviders.selectReasoningEffort',
                                     )
                                 "
-                        /></SelectTrigger>
+                            />
+                        </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="low">{{
                                 t('households.aiProviders.reasoningEffortLow')
@@ -303,98 +449,115 @@ function setOutputLimit(value: string | number) {
                         </SelectContent>
                     </Select>
                 </Field>
-                <Field :label="t('catalog.temperature')">
-                    <Input
-                        :model-value="provider.configuration.temperature ?? ''"
-                        type="number"
-                        min="0"
-                        max="2"
-                        step="0.1"
-                        placeholder="0.7"
-                        @update:model-value="setTemperature"
-                    />
-                </Field>
-                <Field :label="t('catalog.context')">
-                    <Input
-                        :model-value="provider.context_window ?? ''"
-                        type="number"
-                        min="1024"
-                        :placeholder="t('catalog.contextWindowHint')"
-                        @update:model-value="setContext"
-                    />
-                </Field>
-                <Field :label="t('catalog.outputLimit')">
-                    <Input
-                        :model-value="provider.max_output_tokens ?? ''"
-                        type="number"
-                        min="1"
-                        :placeholder="t('catalog.outputLimitHint')"
-                        @update:model-value="setOutputLimit"
-                    />
-                </Field>
+                <p
+                    class="self-end font-caption text-caption text-muted-foreground"
+                >
+                    {{ t('households.aiProviders.reasoningHint') }}
+                </p>
             </div>
         </section>
 
-        <section class="space-y-3 border-t pt-5">
-            <h5 class="text-sm font-semibold">
+        <section class="flex flex-col gap-2">
+            <span class="font-label text-label-md text-foreground">
                 {{ t('households.aiProviders.privacySection') }}
-            </h5>
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <Field :label="t('households.aiProviders.privacyLevel')">
-                    <Select v-model="provider.privacy_level">
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="local">{{
-                                t('households.aiProviders.local')
-                            }}</SelectItem>
-                            <SelectItem value="self_hosted">{{
-                                t('households.aiProviders.selfHosted')
-                            }}</SelectItem>
-                            <SelectItem value="cloud">{{
-                                t('households.aiProviders.cloud')
-                            }}</SelectItem>
-                            <SelectItem value="unknown">{{
-                                t('households.aiProviders.unknown')
-                            }}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </Field>
-                <Field :label="t('households.aiProviders.fallbackPolicy')">
-                    <Select v-model="provider.fallback_policy">
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="local_only">{{
-                                t('households.aiProviders.localOnly')
-                            }}</SelectItem>
-                            <SelectItem value="same_privacy_level">{{
-                                t('households.aiProviders.samePrivacy')
-                            }}</SelectItem>
-                            <SelectItem value="allow_cloud">{{
-                                t('households.aiProviders.allowCloud')
-                            }}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </Field>
+            </span>
+            <div
+                class="grid grid-cols-2 gap-2"
+                role="radiogroup"
+                :aria-label="t('households.aiProviders.privacyLevel')"
+            >
+                <button
+                    v-for="option in privacyOptions"
+                    :key="option.value"
+                    type="button"
+                    role="radio"
+                    :aria-checked="provider.privacy_level === option.value"
+                    :class="[
+                        'flex items-center gap-2 rounded-md border px-3 py-2.5 text-left font-label text-caption text-foreground transition-colors',
+                        provider.privacy_level === option.value
+                            ? 'border-primary bg-secondary'
+                            : 'border-border bg-card hover:bg-secondary/50',
+                    ]"
+                    @click="provider.privacy_level = option.value"
+                >
+                    <component
+                        :is="option.icon"
+                        class="size-4 shrink-0"
+                        :class="
+                            provider.privacy_level === option.value
+                                ? 'text-primary'
+                                : 'text-muted-foreground'
+                        "
+                        aria-hidden="true"
+                    />
+                    {{ t(`households.aiProviders.${option.key}`) }}
+                </button>
             </div>
         </section>
 
-        <section class="space-y-3 border-t pt-5">
-            <h5 class="text-sm font-semibold">
+        <section class="flex flex-col gap-2">
+            <span class="font-label text-label-md text-foreground">
+                {{ t('households.aiProviders.fallbackPolicy') }}
+            </span>
+            <div
+                class="grid grid-cols-1 gap-2 sm:grid-cols-3"
+                role="radiogroup"
+                :aria-label="t('households.aiProviders.fallbackPolicy')"
+            >
+                <button
+                    v-for="option in fallbackOptions"
+                    :key="option.value"
+                    type="button"
+                    role="radio"
+                    :aria-checked="provider.fallback_policy === option.value"
+                    :class="[
+                        'flex items-center gap-2 rounded-md border px-3 py-2.5 text-left font-label text-caption text-foreground transition-colors',
+                        provider.fallback_policy === option.value
+                            ? 'border-primary bg-secondary'
+                            : 'border-border bg-card hover:bg-secondary/50',
+                    ]"
+                    @click="provider.fallback_policy = option.value"
+                >
+                    <component
+                        :is="option.icon"
+                        class="size-4 shrink-0"
+                        :class="
+                            provider.fallback_policy === option.value
+                                ? 'text-primary'
+                                : 'text-muted-foreground'
+                        "
+                        aria-hidden="true"
+                    />
+                    {{ t(`households.aiProviders.${option.key}`) }}
+                </button>
+            </div>
+        </section>
+
+        <section class="flex flex-col gap-2">
+            <span class="font-label text-label-md text-foreground">
                 {{ t('households.aiProviders.modulesSection') }}
-            </h5>
-            <div class="flex flex-wrap gap-x-5 gap-y-3">
-                <label
+            </span>
+            <div class="flex flex-wrap gap-2">
+                <button
                     v-for="module in availableModules"
                     :key="module"
-                    class="flex items-center gap-2 text-sm"
+                    type="button"
+                    :aria-pressed="provider.modules.includes(module)"
+                    :class="[
+                        'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 font-label text-caption transition-colors',
+                        provider.modules.includes(module)
+                            ? 'border-primary bg-accent text-accent-foreground'
+                            : 'border-border bg-card text-foreground hover:bg-secondary',
+                    ]"
+                    @click="toggleModule(module)"
                 >
-                    <input
-                        v-model="provider.modules"
-                        type="checkbox"
-                        :value="module"
+                    <Check
+                        v-if="provider.modules.includes(module)"
+                        class="size-3.5"
+                        aria-hidden="true"
                     />
                     {{ t(`households.aiProviders.modules.${module}`) }}
-                </label>
+                </button>
             </div>
         </section>
     </div>

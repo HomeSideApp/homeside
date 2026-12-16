@@ -1,5 +1,9 @@
 import { expect, test } from '../fixtures/test';
-import { clearMailbox, messageCountTo, waitForBootstrapLink } from '../fixtures/mail';
+import {
+    clearMailbox,
+    messageCountTo,
+    waitForBootstrapLink,
+} from '../fixtures/mail';
 import {
     consumeBootstraps,
     expireBootstraps,
@@ -25,9 +29,11 @@ import { ResendEnrolmentPage } from '../pages/ResendEnrolmentPage';
  * the redemption itself is always exercised in the browser.
  */
 
-const INVALID_MESSAGE = 'This enrolment link is invalid, expired or already used. Sign in to continue.';
+const INVALID_MESSAGE =
+    'This enrolment link is invalid, expired or already used. Sign in to continue.';
 const NOT_READY_MESSAGE = 'Your account is not ready yet. Sign in to continue.';
-const LINK_SENT_MESSAGE = 'If an account is waiting for two-factor enrolment, we have sent it a new link.';
+const LINK_SENT_MESSAGE =
+    'If an account is waiting for two-factor enrolment, we have sent it a new link.';
 
 test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
     test.beforeEach(async () => {
@@ -35,7 +41,9 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
         await clearMailbox();
     });
 
-    test('a valid bootstrap with the correct TOTP enrols and authenticates', async ({ page }) => {
+    test('a valid bootstrap with the correct TOTP enrols and authenticates', async ({
+        page,
+    }) => {
         const grant = issueBootstrap(FIXTURE.enrolReady);
 
         await page.goto(grant.url);
@@ -50,7 +58,9 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
         expect(state.two_factor_enabled).toBe(true);
     });
 
-    test('an expired bootstrap cannot enrol and offers a resend instead', async ({ page }) => {
+    test('an expired bootstrap cannot enrol and offers a resend instead', async ({
+        page,
+    }) => {
         const grant = issueBootstrap(FIXTURE.enrolReady);
         expect(expireBootstraps(FIXTURE.enrolReady)).toBeGreaterThan(0);
 
@@ -101,7 +111,7 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
         await expect(page).toHaveURL(/\/login/);
     });
 
-    test('another user\'s bootstrap inside a session is refused and does not change identity', async ({
+    test("another user's bootstrap inside a session is refused and does not change identity", async ({
         browser,
     }) => {
         const grant = issueBootstrap(FIXTURE.enrolReady);
@@ -124,20 +134,27 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
             await panel.goto();
 
             // The grant's owner was never enrolled by the other session.
-            expect(registrationState(FIXTURE.enrolReady).two_factor_enabled).toBe(false);
+            expect(
+                registrationState(FIXTURE.enrolReady).two_factor_enabled,
+            ).toBe(false);
         } finally {
             await context.close();
         }
     });
 
-    test('a wrong TOTP is refused and the grant survives the retry', async ({ page }) => {
+    test('a wrong TOTP is refused and the grant survives the retry', async ({
+        page,
+    }) => {
         const grant = issueBootstrap(FIXTURE.enrolReady);
 
         await page.goto(grant.url);
         const setup = new OtpSetupPage(page);
         const secret = await setup.secret();
         const correct = generateTotp(secret);
-        const wrong = String((Number(correct) + 1) % 1_000_000).padStart(6, '0');
+        const wrong = String((Number(correct) + 1) % 1_000_000).padStart(
+            6,
+            '0',
+        );
 
         const status = await setup.attemptCode(wrong);
         expect(status).toBeLessThan(500);
@@ -167,7 +184,9 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
         await expect(page).toHaveURL(/\/login/);
     });
 
-    test('a pending account completes enrolment but never reaches the dashboard', async ({ page }) => {
+    test('a pending account completes enrolment but never reaches the dashboard', async ({
+        page,
+    }) => {
         const grant = issueBootstrap(FIXTURE.googlePending);
 
         await page.goto(grant.url);
@@ -183,7 +202,9 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
         await expect(page).toHaveURL(/\/login/);
     });
 
-    test('a rejected account completes enrolment but never reaches the dashboard', async ({ page }) => {
+    test('a rejected account completes enrolment but never reaches the dashboard', async ({
+        page,
+    }) => {
         const grant = issueBootstrap(FIXTURE.rejectedNoFactor);
 
         await page.goto(grant.url);
@@ -199,12 +220,16 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
         await expect(page).toHaveURL(/\/login/);
     });
 
-    test('a GET bootstrap for an account that already has 2FA never authenticates', async ({ page }) => {
+    test('a GET bootstrap for an account that already has 2FA never authenticates', async ({
+        page,
+    }) => {
         const grant = issueBootstrap(FIXTURE.member);
 
         await page.goto(grant.url);
         await expect(page).toHaveURL(/\/login/);
-        await new LoginPage(page).expectStatus('Two-factor authentication is already enabled.');
+        await new LoginPage(page).expectStatus(
+            'Two-factor authentication is already enabled.',
+        );
 
         // The token never lingers in the URL of the follow-up navigation.
         expect(page.url()).not.toContain('/auth/bootstrap/');
@@ -213,7 +238,9 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
         await expect(page).toHaveURL(/\/login/);
     });
 
-    test('reusing the setup link after completion does not authenticate', async ({ browser }) => {
+    test('reusing the setup link after completion does not authenticate', async ({
+        browser,
+    }) => {
         const grant = issueBootstrap(FIXTURE.enrolReady);
 
         const first = await browser.newContext();
@@ -241,11 +268,15 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
         }
     });
 
-    test('a recovery bootstrap cannot skip approval nor be replayed as enrolment', async ({ page }) => {
+    test('a recovery bootstrap cannot skip approval nor be replayed as enrolment', async ({
+        page,
+    }) => {
         const grant = issueBootstrap(FIXTURE.pending, 'account_recovery');
 
         // The recovery token is purpose-bound: the enrolment endpoint refuses it.
-        await page.goto(`${grant.url.replace('/reset-otp/', '/auth/bootstrap/')}/2fa`);
+        await page.goto(
+            `${grant.url.replace('/reset-otp/', '/auth/bootstrap/')}/2fa`,
+        );
         await expect(page).toHaveURL(/\/login/);
         await new LoginPage(page).expectStatus(INVALID_MESSAGE);
 
@@ -257,10 +288,14 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
         await page.goto('/dashboard');
         await expect(page).toHaveURL(/\/login/);
 
-        expect(registrationState(FIXTURE.pending).approval_status).toBe('pending');
+        expect(registrationState(FIXTURE.pending).approval_status).toBe(
+            'pending',
+        );
     });
 
-    test('regenerating a bootstrap invalidates the previous one', async ({ page }) => {
+    test('regenerating a bootstrap invalidates the previous one', async ({
+        page,
+    }) => {
         const first = issueBootstrap(FIXTURE.enrolReady);
         const second = issueBootstrap(FIXTURE.enrolReady);
 
@@ -272,7 +307,9 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
         await new OtpSetupPage(page).expectLoaded();
     });
 
-    test('no TOTP secret or bootstrap token leaks into normal pages', async ({ page }) => {
+    test('no TOTP secret or bootstrap token leaks into normal pages', async ({
+        page,
+    }) => {
         const grant = issueBootstrap(FIXTURE.enrolReady);
 
         await page.goto(grant.url);
@@ -283,12 +320,16 @@ test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
         await page.goto('/dashboard');
         await expect(page).toHaveURL(/\/dashboard/);
 
-        for (const path of ['/dashboard', '/settings/security', '/households']) {
+        for (const path of ['/dashboard', '/settings/profile', '/households']) {
             const response = await page.request.get(path);
             const body = await response.text();
 
-            expect(body, `${path} leaked the TOTP secret`).not.toContain(secret);
-            expect(body, `${path} leaked the bootstrap token`).not.toContain(grant.token);
+            expect(body, `${path} leaked the TOTP secret`).not.toContain(
+                secret,
+            );
+            expect(body, `${path} leaked the bootstrap token`).not.toContain(
+                grant.token,
+            );
         }
 
         expect(page.url()).not.toContain('/auth/bootstrap/');

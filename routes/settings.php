@@ -23,10 +23,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::redirect('settings/appearance', '/settings/profile');
 
-    Route::get('settings/security', [SecurityController::class, 'edit'])
-        ->middleware(RequirePassword::class)
-        ->name('security.edit');
-
     Route::post('settings/security/reset-otp', [SecurityController::class, 'resetOtp'])
         ->middleware(RequirePassword::class)
         ->name('security.otp.reset');
@@ -36,7 +32,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::prefix('settings/ai-providers')->name('settings.ai-providers.')->controller(UserAiProviderController::class)->group(function () {
-        Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::post('test-config', 'testConfig')->name('test-config');
         Route::put('{provider}', 'update')->name('update');

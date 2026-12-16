@@ -1,18 +1,9 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import {
-    Paperclip,
-    Brain,
-    Wrench,
-    FileJson,
-    Scale,
-    Globe,
-    Cpu,
-} from '@lucide/vue';
+import { Paperclip, Brain, Wrench, FileJson, Cpu } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import SearchInput from '@/components/SearchInput.vue';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import type {
     CatalogProvider,
@@ -152,7 +143,7 @@ const hasResults = (
 </script>
 
 <template>
-    <div class="space-y-4">
+    <div class="space-y-5">
         <!-- Unified search -->
         <SearchInput
             v-model="searchQuery"
@@ -165,9 +156,9 @@ const hasResults = (
         <!-- Loading skeleton -->
         <div
             v-if="searchQuery && !catalogProviders && !catalogModels"
-            class="space-y-2"
+            class="flex flex-col gap-2"
         >
-            <Skeleton v-for="i in 4" :key="i" class="h-14 w-full" />
+            <Skeleton v-for="i in 4" :key="i" class="h-16 w-full" />
         </div>
 
         <!-- Results -->
@@ -175,140 +166,163 @@ const hasResults = (
             v-else-if="
                 searchQuery && hasResults(catalogProviders, catalogModels)
             "
-            class="space-y-4"
+            class="flex flex-col gap-5"
         >
             <!-- Providers section -->
             <div
                 v-if="
                     catalogProviders?.data && catalogProviders.data.length > 0
                 "
-                class="space-y-2"
+                class="flex flex-col gap-2.5"
             >
                 <p
-                    class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                    class="font-label text-caption tracking-wider text-muted-foreground uppercase"
                 >
                     {{ t('catalog.providers') }}
                 </p>
-                <button
-                    v-for="provider in catalogProviders.data"
-                    :key="provider.slug"
-                    class="flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-muted"
-                    @click="selectProvider(provider.slug)"
-                >
-                    <img
-                        v-if="provider.logo_url"
-                        :src="provider.logo_url"
-                        :alt="provider.name"
-                        class="size-8 rounded"
-                    />
-                    <Cpu v-else class="size-8 text-muted-foreground" />
-                    <div class="flex-1">
-                        <span class="text-sm font-medium">{{
-                            provider.name
-                        }}</span>
-                        <p class="text-xs text-muted-foreground">
-                            {{ provider.models_count }}
-                            {{ t('catalog.models') }}
-                        </p>
-                    </div>
-                </button>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <button
+                        v-for="provider in catalogProviders.data"
+                        :key="provider.slug"
+                        type="button"
+                        class="flex items-center gap-3 rounded-md border border-border bg-background p-3 text-left transition-colors hover:border-primary hover:bg-secondary/50"
+                        @click="selectProvider(provider.slug)"
+                    >
+                        <img
+                            v-if="provider.logo_url"
+                            :src="provider.logo_url"
+                            :alt="provider.name"
+                            class="size-9 shrink-0 rounded-md"
+                        />
+                        <div
+                            v-else
+                            class="flex size-9 shrink-0 items-center justify-center rounded-md bg-secondary text-foreground"
+                        >
+                            <Cpu class="size-4" aria-hidden="true" />
+                        </div>
+                        <div class="min-w-0">
+                            <p
+                                class="truncate font-label text-label-md text-foreground"
+                            >
+                                {{ provider.name }}
+                            </p>
+                            <p
+                                class="font-caption text-caption text-muted-foreground"
+                            >
+                                {{ provider.models_count }}
+                                {{ t('catalog.models') }}
+                            </p>
+                        </div>
+                    </button>
+                </div>
             </div>
 
             <!-- Models section -->
             <div
                 v-if="catalogModels?.data && catalogModels.data.length > 0"
-                class="space-y-2"
+                class="flex flex-col gap-2.5"
             >
                 <p
-                    class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                    class="font-label text-caption tracking-wider text-muted-foreground uppercase"
                 >
                     {{ t('catalog.models') }}
                 </p>
-                <button
-                    v-for="model in catalogModels.data"
-                    :key="model.id"
-                    class="flex w-full flex-col gap-1 rounded-lg border p-3 text-left transition-colors hover:bg-muted"
-                    :disabled="loadingPrefill"
-                    @click="selectModel(model)"
-                >
-                    <div class="flex items-center gap-2">
-                        <img
-                            v-if="model.provider?.logo_url"
-                            :src="model.provider.logo_url"
-                            :alt="model.provider?.name"
-                            class="size-6 rounded"
-                        />
-                        <Cpu v-else class="size-6 text-muted-foreground" />
-                        <div class="flex-1">
-                            <span class="text-sm font-medium">{{
-                                model.name
-                            }}</span>
-                            <span class="ml-2 text-xs text-muted-foreground">{{
-                                model.provider?.name
-                            }}</span>
-                        </div>
-                        <div class="flex flex-wrap gap-1">
-                            <Badge
-                                v-if="model.reasoning"
-                                variant="secondary"
-                                class="text-xs"
-                            >
-                                <Brain class="mr-1 size-3" />
-                            </Badge>
-                            <Badge
-                                v-if="model.attachment"
-                                variant="secondary"
-                                class="text-xs"
-                            >
-                                <Paperclip class="mr-1 size-3" />
-                            </Badge>
-                            <Badge
-                                v-if="model.tool_call"
-                                variant="secondary"
-                                class="text-xs"
-                            >
-                                <Wrench class="mr-1 size-3" />
-                            </Badge>
-                            <Badge
-                                v-if="model.structured_output"
-                                variant="secondary"
-                                class="text-xs"
-                            >
-                                <FileJson class="mr-1 size-3" />
-                            </Badge>
-                        </div>
-                    </div>
-                    <div
-                        class="ml-8 flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
+                <div class="flex flex-col gap-2">
+                    <button
+                        v-for="model in catalogModels.data"
+                        :key="model.id"
+                        type="button"
+                        class="flex items-center justify-between gap-4 rounded-md border border-border bg-background p-3.5 text-left transition-colors hover:border-primary hover:bg-secondary/40 disabled:cursor-wait disabled:opacity-60"
+                        :disabled="loadingPrefill"
+                        @click="selectModel(model)"
                     >
-                        <span class="font-mono">{{ model.model_id }}</span>
-                        <span
-                            v-if="model.context_window"
-                            class="flex items-center gap-1"
-                        >
-                            <Scale class="size-3" />
-                            {{ formatTokens(model.context_window) }}
-                        </span>
-                        <span v-if="model.family">
-                            {{ model.family }}
-                        </span>
-                        <span
-                            v-if="model.cost_input"
-                            class="flex items-center gap-1"
-                        >
-                            <Globe class="size-3" />
-                            {{ formatCost(model.cost_input) }} in /
-                            {{ formatCost(model.cost_output) }} out
-                        </span>
-                    </div>
-                </button>
+                        <div class="flex min-w-0 items-start gap-3">
+                            <img
+                                v-if="model.provider?.logo_url"
+                                :src="model.provider.logo_url"
+                                :alt="model.provider?.name"
+                                class="mt-0.5 size-9 shrink-0 rounded-md"
+                            />
+                            <div
+                                v-else
+                                class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-secondary text-foreground"
+                            >
+                                <Cpu class="size-4" aria-hidden="true" />
+                            </div>
+                            <div class="flex min-w-0 flex-col gap-0.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span
+                                        class="font-label text-label-md text-foreground"
+                                        >{{ model.name }}</span
+                                    >
+                                    <span
+                                        v-if="model.provider?.name"
+                                        class="font-caption text-caption text-muted-foreground"
+                                        >{{ model.provider.name }}</span
+                                    >
+                                </div>
+                                <span
+                                    class="truncate font-code text-caption text-muted-foreground"
+                                    >{{ model.model_id }}</span
+                                >
+                                <div
+                                    class="mt-1 flex flex-wrap items-center gap-3 font-caption text-caption text-muted-foreground"
+                                >
+                                    <span v-if="model.context_window">{{
+                                        formatTokens(model.context_window)
+                                    }}</span>
+                                    <span v-if="model.cost_input">
+                                        {{ formatCost(model.cost_input) }} in /
+                                        {{ formatCost(model.cost_output) }} out
+                                    </span>
+                                    <span v-if="model.family">{{
+                                        model.family
+                                    }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-1.5">
+                            <span
+                                v-if="model.reasoning"
+                                :title="t('catalog.reasoning')"
+                                class="flex size-7 items-center justify-center rounded-md border border-border bg-card text-foreground"
+                            >
+                                <Brain class="size-3.5" aria-hidden="true" />
+                            </span>
+                            <span
+                                v-if="model.attachment"
+                                :title="t('catalog.vision')"
+                                class="flex size-7 items-center justify-center rounded-md border border-border bg-card text-foreground"
+                            >
+                                <Paperclip
+                                    class="size-3.5"
+                                    aria-hidden="true"
+                                />
+                            </span>
+                            <span
+                                v-if="model.tool_call"
+                                :title="t('catalog.tools')"
+                                class="flex size-7 items-center justify-center rounded-md border border-border bg-card text-foreground"
+                            >
+                                <Wrench class="size-3.5" aria-hidden="true" />
+                            </span>
+                            <span
+                                v-if="model.structured_output"
+                                :title="t('catalog.json')"
+                                class="flex size-7 items-center justify-center rounded-md border border-border bg-card text-foreground"
+                            >
+                                <FileJson class="size-3.5" aria-hidden="true" />
+                            </span>
+                        </div>
+                    </button>
+                </div>
             </div>
         </div>
 
         <!-- Empty state -->
         <div
             v-else-if="searchQuery"
-            class="py-4 text-center text-sm text-muted-foreground"
+            class="py-6 text-center font-body text-body-sm text-muted-foreground"
         >
             {{ t('catalog.noResults') }}
         </div>

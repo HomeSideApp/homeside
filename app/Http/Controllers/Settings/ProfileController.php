@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use HomeSide\AiAgents\Models\AiGlobalSetting;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,6 +30,7 @@ class ProfileController extends Controller
     public function edit(Request $request): Response
     {
         $user = $this->authenticatedUser($request);
+        $permissionRouteNames = $user->getPermissionRouteNames();
 
         return Inertia::render('settings/Profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
@@ -36,6 +39,15 @@ class ProfileController extends Controller
             // no corre en este servidor. Se revoca desde el mismo interruptor.
             'allowCloudAi' => $user->ai_receipt_consent_at !== null,
             'status' => $request->session()->get('status'),
+            'twoFactorEnabled' => $user->hasEnabledTwoFactorAuthentication(),
+            'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'providers' => app(UserAiProviderController::class)->personalProviders($user),
+            'globalSettings' => AiGlobalSetting::all(),
+            'canManageGlobalPrompts' => $permissionRouteNames->contains('admin.ai-settings.global-prompt')
+                && $permissionRouteNames->contains('admin.ai-settings.module-prompt'),
+            'catalogProviders' => null,
+            'catalogModels' => null,
+            'catalogPrefill' => null,
         ]);
     }
 

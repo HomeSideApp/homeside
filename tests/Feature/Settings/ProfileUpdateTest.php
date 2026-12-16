@@ -25,7 +25,13 @@ class ProfileUpdateTest extends TestCase
             ->actingAs($user)
             ->get(route('profile.edit'));
 
-        $response->assertOk();
+        $response
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('settings/Profile')
+                ->where('twoFactorEnabled', false)
+                ->has('providers', 0)
+            );
     }
 
     public function test_appearance_settings_live_in_the_profile_page(): void

@@ -108,67 +108,80 @@ const handleConfigure = () => {
 </script>
 
 <template>
-    <div class="space-y-6">
-        <Heading
-            variant="small"
-            :title="t('settings.securityPage.twoFactorTitle')"
-            :description="t('settings.securityPage.twoFactorDescription')"
-        />
+    <div class="flex flex-col gap-4">
+        <div
+            class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+        >
+            <Heading
+                variant="small"
+                class="min-w-0"
+                :title="t('settings.securityPage.twoFactorTitle')"
+                :description="t('settings.securityPage.twoFactorDescription')"
+            />
 
-        <div class="flex flex-col items-start justify-start space-y-4">
-            <div v-if="!twoFactorEnabled" class="flex items-center gap-3">
-                <div
-                    class="flex size-8 items-center justify-center rounded-full bg-muted"
+            <div class="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                <div v-if="!twoFactorEnabled" class="flex items-center gap-2">
+                    <ShieldOff
+                        class="size-4 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <div>
+                        <p class="font-label text-label-md text-foreground">
+                            {{ t('settings.twoFactorStatus.notConfigured') }}
+                        </p>
+                        <p
+                            class="font-caption text-caption text-muted-foreground"
+                        >
+                            {{ t('settings.twoFactorStatus.notActive') }}
+                        </p>
+                    </div>
+                </div>
+
+                <div v-else class="flex items-center gap-2">
+                    <ShieldCheck
+                        class="size-4 text-primary"
+                        aria-hidden="true"
+                    />
+                    <div>
+                        <p class="font-label text-label-md text-foreground">
+                            {{ t('settings.twoFactorStatus.active') }}
+                        </p>
+                        <p
+                            class="font-caption text-caption text-muted-foreground"
+                        >
+                            {{
+                                t('settings.twoFactorStatus.activeDescription')
+                            }}
+                        </p>
+                    </div>
+                </div>
+
+                <Button
+                    v-if="!twoFactorEnabled"
+                    type="button"
+                    size="sm"
+                    @click="handleConfigure"
+                    data-test="configure-otp-button"
                 >
-                    <ShieldOff class="size-4 text-muted-foreground" />
-                </div>
-                <div>
-                    <p class="text-sm font-medium">
-                        {{ t('settings.twoFactorStatus.notConfigured') }}
-                    </p>
-                    <p class="text-xs text-muted-foreground">
-                        {{ t('settings.twoFactorStatus.notActive') }}
-                    </p>
-                </div>
-            </div>
+                    {{ t('settings.twoFactorStatus.configure') }}
+                </Button>
 
-            <div v-else class="flex items-center gap-3">
-                <div
-                    class="flex size-8 items-center justify-center rounded-full bg-success/10"
+                <Button
+                    v-else
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    @click="handleResetOtp"
+                    :disabled="loading"
+                    data-test="reset-otp-button"
                 >
-                    <ShieldCheck class="size-4 text-success" />
-                </div>
-                <div>
-                    <p class="text-sm font-medium">
-                        {{ t('settings.twoFactorStatus.active') }}
-                    </p>
-                    <p class="text-xs text-muted-foreground">
-                        {{ t('settings.twoFactorStatus.activeDescription') }}
-                    </p>
-                </div>
+                    {{
+                        loading
+                            ? t('settings.twoFactorStatus.generating')
+                            : t('settings.twoFactorStatus.reset')
+                    }}
+                </Button>
             </div>
-
-            <Button
-                v-if="!twoFactorEnabled"
-                @click="handleConfigure"
-                data-test="configure-otp-button"
-            >
-                {{ t('settings.twoFactorStatus.configure') }}
-            </Button>
-
-            <Button
-                v-else
-                variant="secondary"
-                @click="handleResetOtp"
-                :disabled="loading"
-                data-test="reset-otp-button"
-            >
-                {{
-                    loading
-                        ? t('settings.twoFactorStatus.generating')
-                        : t('settings.twoFactorStatus.reset')
-                }}
-            </Button>
         </div>
 
         <div
