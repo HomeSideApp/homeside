@@ -1148,6 +1148,7 @@ export default {
         categories: 'Categories',
         globalAi: 'Global AI',
         aiUsage: 'AI Usage',
+        planes: 'Plans',
         translations: 'Translations',
         registrationSettings: 'Registration',
         registrations: 'Registration & Access',
@@ -1726,6 +1727,14 @@ export default {
                 unpublish: 'Unpublish',
                 delete: 'Delete translation',
             },
+        },
+        planes: {
+            title: 'Plans',
+            description:
+                'Subscription plans and billing for this installation.',
+            emptyTitle: 'Plans are not available in this installation',
+            emptyDescription:
+                'Billing and subscription plans are coming soon. There is nothing to configure here yet.',
         },
     },
     recipes: {

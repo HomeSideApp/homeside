@@ -47,6 +47,7 @@ import { dashboard as dashboardRoute } from '@/routes';
 import {
     users as adminUsersIndex,
     roles as adminRolesIndex,
+    planes as adminPlanesIndex,
 } from '@/routes/admin';
 import { translations as adminTranslationsIndex } from '@/routes/admin';
 import {
@@ -438,6 +439,12 @@ const mainNavItems = computed<NavItem[]>(() => [
                 href: '/admin/ai-usage',
                 icon: FileText,
                 permission: 'admin.ai-usage',
+            },
+            {
+                title: t('sidebar.planes'),
+                href: adminPlanesIndex(),
+                icon: CreditCard,
+                permission: 'admin.users',
             },
         ],
     },

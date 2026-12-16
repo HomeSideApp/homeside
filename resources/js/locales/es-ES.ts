@@ -1169,6 +1169,7 @@ export default {
         categories: 'Categorías',
         globalAi: 'IA Global',
         aiUsage: 'Uso IA',
+        planes: 'Planes',
         translations: 'Traducciones',
         registrationSettings: 'Registro',
         registrations: 'Registro y acceso',
@@ -1748,6 +1749,14 @@ export default {
             generalLabel: 'Prompt extra - General',
             generalPlaceholder: 'Instrucciones adicionales para uso general...',
             save: 'Guardar',
+        },
+        planes: {
+            title: 'Planes',
+            description:
+                'Planes de suscripción y facturación de esta instalación.',
+            emptyTitle: 'Los planes no están disponibles en esta instalación',
+            emptyDescription:
+                'La facturación y los planes de suscripción llegarán pronto. Todavía no hay nada que configurar aquí.',
         },
     },
     recipes: {

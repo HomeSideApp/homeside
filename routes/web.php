@@ -53,6 +53,7 @@ use App\Http\Controllers\Web\RecipeShoppingListController;
 use App\Http\Controllers\Web\ShoppingListController;
 use App\Http\Middleware\EnsureRegistrationInvitationsEnabled;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::get('/', function () {
     /**
@@ -273,6 +274,13 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
 
         // Catálogo models.dev (búsqueda parcial via Inertia)
         Route::get('ai-providers/catalog/search', [CatalogController::class, 'searchProvidersAdmin'])->middleware('permission:admin.ai-providers')->name('ai-providers.catalog.search');
+    });
+
+    // Admin: Planes (placeholder de diseño, sin backend de facturación)
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('planes', fn () => Inertia::render('admin/Planes/Index'))
+            ->middleware('permission:admin.users')
+            ->name('planes');
     });
 
     // === Cookbook personal (fuera de household context) ===
