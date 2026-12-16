@@ -57,7 +57,7 @@ const listRoutes = useShoppingListRoutes(
                     variant="outline"
                     size="sm"
                 >
-                    <Link :href="listRoutes.create()">
+                    <Link :href="listRoutes.index()">
                         <Plus class="mr-2 size-4" />
                         {{ t('dashboard.createList') }}
                     </Link>

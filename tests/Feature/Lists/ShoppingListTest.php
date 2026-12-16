@@ -165,9 +165,12 @@ class ShoppingListTest extends TestCase
         $household = $this->createHouseholdForUser($user);
         $household->members()->where('user_id', $user->id)->firstOrFail()->update(['role' => 'member', 'access_profile' => 'reader', 'module_access' => HouseholdAccessProfile::Reader->permissions()]);
 
-        $response = $this->actingAs($user)->get(route('households.lists.create', $household));
+        $response = $this->actingAs($user)->post(route('households.lists.store', $household), [
+            'name' => 'Blocked list',
+        ]);
 
         $this->assertContains($response->status(), [403, 404]);
+        $this->assertDatabaseMissing('shopping_lists', ['name' => 'Blocked list']);
     }
 
     public function test_user_can_create_a_private_list_without_a_household(): void

@@ -32,8 +32,6 @@ class PrivateShoppingListAccessTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('lists/Index')
                 ->has('households', 0)->where('activeHouseholdId', null)
                 ->where('can.createPersonalList', true));
-        $this->get(route('lists.create'))->assertOk();
-
         $this->post(route('lists.store'), ['name' => 'Private web list'])->assertRedirect();
         $this->postJson(route('api.v1.lists.store'), ['name' => 'Private API list'], ['Idempotency-Key' => 'private-api-list'])->assertCreated();
 

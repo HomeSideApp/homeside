@@ -352,7 +352,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // === Listas privadas del usuario (fuera del contexto de hogar) ===
     Route::prefix('lists')->name('lists.')->group(function () {
         Route::get('/', [PersonalShoppingListController::class, 'index'])->middleware('permission:households.lists.index')->name('index');
-        Route::get('create', [PersonalShoppingListController::class, 'create'])->middleware('permission:households.lists.create')->name('create');
         Route::post('/', [PersonalShoppingListController::class, 'store'])->middleware('permission:households.lists.store')->name('store');
         Route::get('{list}', [PersonalShoppingListController::class, 'show'])->middleware('permission:households.lists.show')->name('show');
         Route::get('{list}/edit', [PersonalShoppingListController::class, 'edit'])->middleware('permission:households.lists.edit')->name('edit');
@@ -420,7 +419,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
             // Listas (requiere módulo shopping_lists activo)
             Route::middleware('module:shopping_lists')->group(function () {
                 Route::get('lists', [ShoppingListController::class, 'index'])->middleware('permission:lists.index')->name('lists.index');
-                Route::get('lists/create', [ShoppingListController::class, 'create'])->middleware('permission:lists.create')->name('lists.create');
                 Route::post('lists', [ShoppingListController::class, 'store'])->middleware('permission:lists.store')->name('lists.store');
                 Route::get('lists/{list}', [ShoppingListController::class, 'show'])->middleware('permission:lists.show')->scopeBindings()->name('lists.show');
                 Route::get('lists/{list}/edit', [ShoppingListController::class, 'edit'])->middleware('permission:lists.edit')->scopeBindings()->name('lists.edit');

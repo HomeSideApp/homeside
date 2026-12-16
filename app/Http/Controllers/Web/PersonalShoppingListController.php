@@ -56,13 +56,6 @@ final class PersonalShoppingListController extends Controller
         ]);
     }
 
-    public function create(): Response
-    {
-        return Inertia::render('lists/Create', [
-            'household' => null,
-        ]);
-    }
-
     public function store(StoreListRequest $request, CreateShoppingList $action): RedirectResponse
     {
         $data = CreateShoppingListData::fromArray($request->validated());

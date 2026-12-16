@@ -55,19 +55,6 @@ final class ShoppingListController extends Controller
     }
 
     /**
-     * Show the shopping list creation form.
-     *
-     * @param  Household  $household  The household model instance.
-     * @return Response The HTTP response.
-     */
-    public function create(Household $household): Response
-    {
-        return Inertia::render('lists/Create', [
-            'household' => $household,
-        ]);
-    }
-
-    /**
      * Create a new shopping list.
      *
      * @param  StoreListRequest  $request  The incoming HTTP request.
