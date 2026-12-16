@@ -4,9 +4,16 @@ namespace App\Http\Controllers\Web;
 
 use App\Actions\Economy\GetPersonalTotalsStats;
 use App\Actions\Economy\ListEconomicTransactions;
+use App\Enums\TransactionScope;
+use App\Enums\TransactionType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Economy\EconomicTransactionResource;
+use App\Models\EconomicTransaction;
+use App\Models\EconomicTransactionParticipant;
+use App\Models\User;
+use App\Support\HouseholdAccess;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,6 +35,101 @@ final class PersonalEconomyOverviewController extends Controller
             ),
             'totals' => $totals->execute($request->user(), $request->input('period')),
             'filters' => $request->only(['type', 'from', 'to', 'search', 'perPage']),
+            'summary' => $this->economySummary($this->authenticatedUser($request)),
         ]);
+    }
+
+    /**
+     * Build the current month balance summary and category distribution for the personal scope.
+     *
+     * Expenses include the user's own expenses and their participation in shared expenses created
+     * by others. Transactions have no category column, so the distribution groups expenses by
+     * their place, leaving movements without a place uncategorized.
+     *
+     * @return array{period: string, expenses_minor: int, income_minor: int, balance_minor: int, categories: list<array{name: string|null, total_minor: int, percentage: float}>}
+     */
+    private function economySummary(User $user): array
+    {
+        $start = Carbon::now()->startOfMonth();
+        $end = Carbon::now()->endOfMonth();
+        $access = app(HouseholdAccess::class);
+        $memberships = $access->memberships($user)->whereIn('household_id', $access->householdIds($user, 'economy'));
+        $membershipIds = $memberships->pluck('id');
+        $householdIds = $memberships->pluck('household_id');
+
+        $ownTransactions = EconomicTransaction::query()
+            ->where('created_by', $user->id)
+            ->where(function ($query) use ($householdIds): void {
+                $query->whereNull('household_id')
+                    ->orWhereIn('household_id', $householdIds);
+            })
+            ->effectiveOccurredBetween($start, $end)
+            ->get(['type', 'place', 'amount_minor', 'currency']);
+
+        $participations = EconomicTransactionParticipant::query()
+            ->whereIn('household_member_id', $membershipIds)
+            ->whereHas('transaction', function ($query) use ($user, $householdIds, $start, $end): void {
+                $query->where('created_by', '!=', $user->id)
+                    ->where('type', TransactionType::Expense)
+                    ->where('scope', TransactionScope::Shared)
+                    ->whereIn('household_id', $householdIds)
+                    ->effectiveOccurredBetween($start, $end);
+            })
+            ->with('transaction:id,place,amount_minor,currency')
+            ->get(['transaction_id', 'amount_minor']);
+
+        $ownExpenses = $ownTransactions->where('type', TransactionType::Expense);
+        $expensesMinor = (int) $ownExpenses->sum('amount_minor')
+            + (int) $participations->sum('amount_minor');
+        $incomeMinor = (int) $ownTransactions->where('type', TransactionType::Income)->sum('amount_minor');
+        $categoryTotals = [];
+
+        foreach ($ownExpenses as $transaction) {
+            $place = trim((string) ($transaction->place ?? ''));
+            $key = $place === '' ? '__uncategorized__' : 'place:'.$place;
+            $categoryTotals[$key] = ($categoryTotals[$key] ?? 0) + (int) $transaction->amount_minor;
+        }
+
+        foreach ($participations as $participation) {
+            $place = trim((string) ($participation->transaction?->place ?? ''));
+            $key = $place === '' ? '__uncategorized__' : 'place:'.$place;
+            $categoryTotals[$key] = ($categoryTotals[$key] ?? 0) + (int) $participation->amount_minor;
+        }
+
+        return [
+            'period' => Carbon::now()->format('Y-m'),
+            'expenses_minor' => $expensesMinor,
+            'income_minor' => $incomeMinor,
+            'balance_minor' => $incomeMinor - $expensesMinor,
+            'categories' => $this->categoryDistribution($categoryTotals, $expensesMinor),
+        ];
+    }
+
+    /**
+     * Turn category totals into a sorted percentage distribution.
+     *
+     * @param  array<string, int>  $totals  The accumulated expense totals keyed by category token.
+     * @param  int  $expensesMinor  The total expenses used to compute each percentage.
+     * @return list<array{name: string|null, total_minor: int, percentage: float}>
+     */
+    private function categoryDistribution(array $totals, int $expensesMinor): array
+    {
+        if ($expensesMinor <= 0) {
+            return [];
+        }
+
+        $categories = [];
+
+        foreach ($totals as $key => $totalMinor) {
+            $categories[] = [
+                'name' => str_starts_with((string) $key, 'place:') ? substr((string) $key, 6) : null,
+                'total_minor' => $totalMinor,
+                'percentage' => round($totalMinor / $expensesMinor * 100, 1),
+            ];
+        }
+
+        usort($categories, fn (array $left, array $right): int => $right['total_minor'] <=> $left['total_minor']);
+
+        return $categories;
     }
 }

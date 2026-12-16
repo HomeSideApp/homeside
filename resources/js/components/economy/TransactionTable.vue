@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Eye, Pencil, Trash2 } from '@lucide/vue';
+import { Eye, Pencil, Receipt, Trash2 } from '@lucide/vue';
 import { createColumnHelper } from '@tanstack/vue-table';
 import type { ColumnDef } from '@tanstack/vue-table';
 import { h, ref } from 'vue';
@@ -18,6 +18,22 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+    Empty,
+    EmptyDescription,
+    EmptyHeader,
+    EmptyMedia,
+    EmptyTitle,
+} from '@/components/ui/empty';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import {
     destroy as privateDestroy,
     edit as privateEdit,
@@ -33,14 +49,20 @@ import {
 import type { PaginationMeta } from '@/types';
 import type { EconomyTransaction } from './types';
 
-const props = defineProps<{
-    transactions: EconomyTransaction[];
-    pagination: PaginationMeta;
-    filters: Record<string, string | number | undefined>;
-    householdId?: string | null;
-    showOrigin?: boolean;
-}>();
-const { t } = useI18n();
+const props = withDefaults(
+    defineProps<{
+        transactions: EconomyTransaction[];
+        pagination: PaginationMeta;
+        filters: Record<string, string | number | undefined>;
+        householdId?: string | null;
+        showOrigin?: boolean;
+        mode?: 'default' | 'recent';
+    }>(),
+    {
+        mode: 'default',
+    },
+);
+const { t, locale } = useI18n();
 const page = usePage();
 
 const selected = ref<EconomyTransaction | null>(null);
@@ -199,6 +221,83 @@ const columns: ColumnDef<any, EconomyTransaction, any>[] = [
     }),
 ];
 
+function formatTransactionDate(transaction: EconomyTransaction): string {
+    if (!transaction.occurred_at) {
+        return '—';
+    }
+
+    return new Intl.DateTimeFormat(String(locale.value), {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    }).format(new Date(transaction.occurred_at));
+}
+
+function transactionBadge(
+    transaction: EconomyTransaction,
+): { label: string; variant: 'secondary' | 'accent' } | null {
+    if (transaction.recurrence_frequency) {
+        return {
+            label: t('economy.recurrence.sourceBadge'),
+            variant: 'secondary',
+        };
+    }
+
+    if (transaction.recurrence_parent_id) {
+        return {
+            label: t('economy.recurrence.occurrenceBadge'),
+            variant: 'secondary',
+        };
+    }
+
+    if (transaction.type === 'income') {
+        return {
+            label: t('economy.transaction.typeIncome'),
+            variant: 'accent',
+        };
+    }
+
+    return null;
+}
+
+function placeContext(transaction: EconomyTransaction): string {
+    if (props.showOrigin) {
+        return (
+            transaction.origin ??
+            (transaction.place
+                ? `${transaction.place} · ${t('economy.ui.private')}`
+                : t('economy.ui.private'))
+        );
+    }
+
+    const context =
+        transaction.scope === 'shared'
+            ? t('economy.index.joint')
+            : t('economy.transaction.personal');
+
+    return transaction.place ? `${transaction.place} · ${context}` : context;
+}
+
+function splitContactLabel(transaction: EconomyTransaction): string {
+    return transaction.contact?.display_name ?? transaction.created_by.name;
+}
+
+function amountLabel(transaction: EconomyTransaction): string {
+    return `${transaction.type === 'income' ? '+' : '−'}${transaction.amount} ${transaction.currency}`;
+}
+
+function goToPage(page: number): void {
+    if (page < 1 || page > props.pagination.last_page) {
+        return;
+    }
+
+    router.get(
+        indexUrl,
+        { page },
+        { preserveState: true, preserveScroll: true },
+    );
+}
+
 function destroyTransaction(): void {
     if (!selected.value) {
         return;
@@ -220,38 +319,177 @@ function destroyTransaction(): void {
 </script>
 
 <template>
-    <DataTable
-        :columns="columns"
-        :data="transactions"
-        :pagination="pagination"
-        :filters="filters"
-        :search-placeholder="t('economy.ui.search')"
-        :route-url="indexUrl"
-    >
-        <template #filters><slot name="filters" /></template>
-    </DataTable>
-    <AlertDialog
-        :open="selected !== null"
-        @update:open="!$event && (selected = null)"
-    >
-        <AlertDialogContent
-            ><AlertDialogHeader
-                ><AlertDialogTitle>{{
-                    t('economy.ui.deleteTransactionTitle')
-                }}</AlertDialogTitle
-                ><AlertDialogDescription>{{
-                    t('economy.ui.deleteTransactionDescription', {
-                        title: selected?.title,
-                    })
-                }}</AlertDialogDescription></AlertDialogHeader
-            ><AlertDialogFooter
-                ><AlertDialogCancel>{{
-                    t('economy.ui.cancel')
-                }}</AlertDialogCancel
-                ><AlertDialogAction @click="destroyTransaction">{{
-                    t('economy.ui.delete')
-                }}</AlertDialogAction></AlertDialogFooter
-            ></AlertDialogContent
+    <template v-if="mode !== 'recent'">
+        <DataTable
+            :columns="columns"
+            :data="transactions"
+            :pagination="pagination"
+            :filters="filters"
+            :search-placeholder="t('economy.ui.search')"
+            :route-url="indexUrl"
         >
-    </AlertDialog>
+            <template #filters><slot name="filters" /></template>
+        </DataTable>
+        <AlertDialog
+            :open="selected !== null"
+            @update:open="!$event && (selected = null)"
+        >
+            <AlertDialogContent
+                ><AlertDialogHeader
+                    ><AlertDialogTitle>{{
+                        t('economy.ui.deleteTransactionTitle')
+                    }}</AlertDialogTitle
+                    ><AlertDialogDescription>{{
+                        t('economy.ui.deleteTransactionDescription', {
+                            title: selected?.title,
+                        })
+                    }}</AlertDialogDescription></AlertDialogHeader
+                ><AlertDialogFooter
+                    ><AlertDialogCancel>{{
+                        t('economy.ui.cancel')
+                    }}</AlertDialogCancel
+                    ><AlertDialogAction @click="destroyTransaction">{{
+                        t('economy.ui.delete')
+                    }}</AlertDialogAction></AlertDialogFooter
+                ></AlertDialogContent
+            >
+        </AlertDialog>
+    </template>
+
+    <Card v-else class="gap-0 overflow-hidden py-0">
+        <div class="border-b border-border px-5 py-4">
+            <h2 class="font-title text-title-md text-foreground">
+                {{ t('economy.index.recentMovements') }}
+            </h2>
+        </div>
+
+        <Empty v-if="transactions.length === 0" variant="inset" class="m-5">
+            <EmptyHeader>
+                <EmptyMedia variant="icon">
+                    <Receipt aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>{{ t('economy.transaction.none') }}</EmptyTitle>
+                <EmptyDescription>
+                    {{ t('economy.index.noMovementsHint') }}
+                </EmptyDescription>
+            </EmptyHeader>
+        </Empty>
+
+        <template v-else>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>{{ t('economy.index.movement') }}</TableHead>
+                        <TableHead>{{
+                            t('economy.index.placeAccount')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('economy.index.splitContact')
+                        }}</TableHead>
+                        <TableHead>{{ t('economy.ui.date') }}</TableHead>
+                        <TableHead class="text-right">{{
+                            t('economy.transaction.amount')
+                        }}</TableHead>
+                        <TableHead class="text-right">{{
+                            t('economy.ui.actions')
+                        }}</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
+                        v-for="transaction in transactions"
+                        :key="transaction.id"
+                    >
+                        <TableCell>
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="font-label text-label-md text-foreground"
+                                >
+                                    {{ transaction.title }}
+                                </span>
+                                <Badge
+                                    v-if="transactionBadge(transaction)"
+                                    :variant="
+                                        transactionBadge(transaction)?.variant
+                                    "
+                                >
+                                    {{ transactionBadge(transaction)?.label }}
+                                </Badge>
+                            </div>
+                        </TableCell>
+                        <TableCell
+                            class="font-body text-body-sm text-muted-foreground"
+                        >
+                            {{ placeContext(transaction) }}
+                        </TableCell>
+                        <TableCell
+                            class="font-body text-body-sm text-foreground"
+                        >
+                            {{ splitContactLabel(transaction) }}
+                        </TableCell>
+                        <TableCell
+                            class="font-body text-body-sm text-muted-foreground tabular-nums"
+                        >
+                            {{ formatTransactionDate(transaction) }}
+                        </TableCell>
+                        <TableCell
+                            class="text-right font-label text-label-md tabular-nums"
+                            :class="
+                                transaction.type === 'income'
+                                    ? 'text-primary'
+                                    : 'text-foreground'
+                            "
+                        >
+                            {{ amountLabel(transaction) }}
+                        </TableCell>
+                        <TableCell class="text-right">
+                            <Link
+                                v-if="canModify(transaction)"
+                                :href="routeFor('edit', transaction)"
+                                class="font-label text-label-md text-primary hover:underline"
+                            >
+                                {{ t('economy.ui.edit') }}
+                            </Link>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
+
+            <div
+                v-if="pagination.last_page > 1"
+                class="flex items-center justify-between gap-3 border-t border-border px-5 py-3"
+            >
+                <span
+                    class="font-caption text-caption text-muted-foreground tabular-nums"
+                >
+                    {{
+                        t('common.pagination.page', {
+                            current: pagination.current_page,
+                            last: pagination.last_page,
+                        })
+                    }}
+                </span>
+                <div class="flex items-center gap-2">
+                    <Button
+                        variant="outline"
+                        size="xs"
+                        :disabled="pagination.current_page <= 1"
+                        @click="goToPage(pagination.current_page - 1)"
+                    >
+                        {{ t('common.pagination.previous') }}
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="xs"
+                        :disabled="
+                            pagination.current_page >= pagination.last_page
+                        "
+                        @click="goToPage(pagination.current_page + 1)"
+                    >
+                        {{ t('common.pagination.next') }}
+                    </Button>
+                </div>
+            </div>
+        </template>
+    </Card>
 </template>
