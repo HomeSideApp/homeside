@@ -225,9 +225,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // Admin: Categorías (no necesitan household)
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('categories', [AdminCategoryController::class, 'index'])->middleware('permission:admin.categories')->name('categories');
-        Route::get('categories/create', [AdminCategoryController::class, 'create'])->middleware('permission:admin.categories.create')->name('categories.create');
         Route::post('categories', [AdminCategoryController::class, 'store'])->middleware('permission:admin.categories.store')->name('categories.store');
-        Route::get('categories/{category}/edit', [AdminCategoryController::class, 'edit'])->middleware('permission:admin.categories.edit')->name('categories.edit');
         Route::put('categories/{category}', [AdminCategoryController::class, 'update'])->middleware('permission:admin.categories.update')->name('categories.update');
         Route::delete('categories/{category}', [AdminCategoryController::class, 'destroy'])->middleware('permission:admin.categories.destroy')->name('categories.destroy');
     });
