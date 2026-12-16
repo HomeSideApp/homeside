@@ -24,6 +24,7 @@ use App\Actions\Households\RemoveMember;
 use App\Actions\Households\RevokeHouseholdInviteLink;
 use App\Actions\Households\SwitchActiveHousehold;
 use App\Actions\Households\UpdateHouseholdSettings;
+use App\Actions\ShoppingLists\ListShoppingLists;
 use App\Data\Households\CreateHouseholdData;
 use App\Data\Households\CreateInviteLinkData;
 use App\Data\Households\InviteMemberData;
@@ -48,11 +49,13 @@ use App\Http\Resources\Households\HouseholdInviteLinkResource;
 use App\Http\Resources\Households\HouseholdMemberResource;
 use App\Http\Resources\Households\HouseholdResource;
 use App\Models\EconomicAccount;
+use App\Models\EconomicTransaction;
 use App\Models\Household;
 use App\Models\HouseholdInvitation;
 use App\Models\HouseholdInviteLink;
 use App\Models\HouseholdMember;
 use App\Models\ListItem;
+use App\Models\Recipe;
 use App\Models\ShoppingList;
 use App\Models\User;
 use App\Support\HouseholdAccess;
@@ -194,6 +197,7 @@ final class HouseholdController extends Controller
         $permissions = $user->getPermissionRouteNames();
         $canViewPersonalEconomy = $permissions->contains('economy.me.index');
         $canViewPersonalLists = $permissions->contains('households.lists.index');
+        $canViewPersonalRecipes = $permissions->contains('recipes.index');
 
         $props = [
             'dashboard' => null,
@@ -207,7 +211,7 @@ final class HouseholdController extends Controller
                 'importPersonalTicket' => $permissions->contains('economy.me.create'),
                 'accounts' => $permissions->contains('economy.me.accounts.index'),
                 'lists' => $canViewPersonalLists,
-                'recipes' => $permissions->contains('recipes.index'),
+                'recipes' => $canViewPersonalRecipes,
                 'contacts' => $permissions->contains('contacts.view'),
             ],
         ];
@@ -217,7 +221,17 @@ final class HouseholdController extends Controller
                 fn (): array => $this->personalListsPayload($user),
                 'lists',
             );
+            $props['shoppingToday'] = Inertia::defer(
+                fn (): array => $this->shoppingTodayPayload($user)
+            );
         }
+
+        $props['onboarding'] = Inertia::defer(
+            fn (): array => $this->onboardingPayload($user, null, $canViewPersonalLists, $canViewPersonalRecipes)
+        );
+        $props['recipeOfDay'] = Inertia::defer(
+            fn (): ?array => $this->recipeOfDayPayload($user, null, $canViewPersonalRecipes)
+        );
 
         if ($canViewPersonalEconomy) {
             $props['personalEconomy'] = Inertia::defer(
@@ -281,6 +295,154 @@ final class HouseholdController extends Controller
                     ->resolve())
                 ->values()
                 ->all(),
+        ];
+    }
+
+    /**
+     * Build the derived onboarding checklist and empty-dashboard state from real household data.
+     *
+     * @return array{is_empty: bool, completed: int, steps: array{product: bool, recipe: bool, member: bool}, members_count: int, recipes_count: int}
+     */
+    private function onboardingPayload(User $user, ?Household $household, bool $canViewLists, bool $canViewRecipes): array
+    {
+        $accessibleListIds = $canViewLists
+            ? (new ListShoppingLists)->execute($user)->pluck('id')
+            : collect();
+
+        $hasProduct = $accessibleListIds->isNotEmpty()
+            && ListItem::query()->whereIn('list_id', $accessibleListIds)->exists();
+
+        $hasRecipe = $canViewRecipes && $this->userHasRecipe($user, $household);
+        $membersCount = $household?->users()->count() ?? 0;
+        $hasMember = $household !== null && $membersCount > 1;
+
+        $householdHasActivity = false;
+        if ($household !== null) {
+            $householdListIds = $household->lists()->pluck('id');
+            $householdHasProduct = $householdListIds->isNotEmpty()
+                && ListItem::query()->whereIn('list_id', $householdListIds)->exists();
+            $householdHasRecipe = $household->recipes()->exists();
+            $householdHasTransactions = EconomicTransaction::query()
+                ->where('household_id', $household->id)
+                ->exists();
+
+            $householdHasActivity = $householdHasProduct
+                || $householdHasRecipe
+                || $householdHasTransactions
+                || $hasMember;
+        }
+
+        $recipesCount = $household !== null
+            ? ($canViewRecipes ? $household->recipes()->count() : 0)
+            : ($canViewRecipes ? Recipe::query()->visibleTo($user)->count() : 0);
+
+        $steps = [
+            'product' => $hasProduct,
+            'recipe' => $hasRecipe,
+            'member' => $hasMember,
+        ];
+
+        return [
+            'is_empty' => $household !== null && ! $householdHasActivity,
+            'completed' => count(array_filter($steps)),
+            'steps' => $steps,
+            'members_count' => $membersCount,
+            'recipes_count' => (int) $recipesCount,
+        ];
+    }
+
+    /**
+     * Determine whether the user already has a recipe of their own or shared with the household.
+     */
+    private function userHasRecipe(User $user, ?Household $household): bool
+    {
+        return Recipe::query()
+            ->where(function ($query) use ($user, $household): void {
+                $query->where('owner_id', $user->id)
+                    ->orWhere('created_by', $user->id);
+
+                if ($household !== null) {
+                    $query->orWhereHas('households', fn ($householdQuery) => $householdQuery->where('households.id', $household->id));
+                }
+            })
+            ->exists();
+    }
+
+    /**
+     * Pick the recipe of the day deterministically, seeded by the current date.
+     *
+     * @return array{id: string, name: string, description: string|null, cover_image_url: string|null, total_time_seconds: int|null, servings: int|null}|null
+     */
+    private function recipeOfDayPayload(User $user, ?Household $household, bool $canViewRecipes): ?array
+    {
+        if (! $canViewRecipes) {
+            return null;
+        }
+
+        $recipes = $household !== null
+            ? $household->recipes()->orderBy('recipes.id')->get()
+            : Recipe::query()
+                ->where(fn ($query) => $query->where('owner_id', $user->id)->orWhere('created_by', $user->id))
+                ->orderBy('id')
+                ->get();
+
+        if ($recipes->isEmpty()) {
+            return null;
+        }
+
+        $index = crc32(now()->toDateString()) % $recipes->count();
+        $recipe = $recipes->values()->get($index);
+
+        if (! $recipe instanceof Recipe) {
+            return null;
+        }
+
+        return [
+            'id' => $recipe->id,
+            'name' => $recipe->name,
+            'description' => $recipe->description,
+            'cover_image_url' => ! empty($recipe->cover_image_path)
+                ? route('images.show', ['type' => 'recipe', 'uuid' => $recipe->id])
+                : null,
+            'total_time_seconds' => $recipe->total_time_seconds,
+            'servings' => $recipe->servings,
+        ];
+    }
+
+    /**
+     * Build the short pending-items list shown in the dashboard shopping section.
+     *
+     * @return array{items: list<array{id: string, name: string, quantity: float, unit: string|null, category: string|null, list_id: string}>, total: int}
+     */
+    private function shoppingTodayPayload(User $user): array
+    {
+        $lists = (new ListShoppingLists)->execute($user);
+        $listIds = $lists->pluck('id');
+
+        $items = $listIds->isEmpty()
+            ? collect()
+            : ListItem::query()
+                ->whereIn('list_id', $listIds)
+                ->where('is_checked', false)
+                ->with(['product', 'category'])
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit(5)
+                ->get();
+
+        return [
+            'items' => $items
+                ->map(fn (ListItem $item): array => [
+                    'id' => $item->id,
+                    'name' => $item->custom_name ?: ($item->product?->name ?? ''),
+                    'quantity' => $item->quantity,
+                    'unit' => $item->unit,
+                    'category' => $item->category?->name,
+                    'list_id' => $item->list_id,
+                ])
+                ->values()
+                ->all(),
+            'total' => (int) $lists->sum('pending_items_count'),
         ];
     }
 
@@ -360,6 +522,8 @@ final class HouseholdController extends Controller
         $access = app(HouseholdAccess::class);
         $canViewHouseholdEconomy = $access->allows($user, $household, 'economy');
         $canViewPersonalEconomy = $permissions->contains('economy.me.index');
+        $canViewLists = $access->allows($user, $household, 'shopping_lists');
+        $canViewRecipes = $access->allows($user, $household, 'recipes');
 
         $props = [
             'dashboard' => Inertia::defer(
@@ -374,11 +538,24 @@ final class HouseholdController extends Controller
                 'createPersonalExpense' => $permissions->contains('economy.me.store'),
                 'importPersonalTicket' => $permissions->contains('economy.me.create'),
                 'accounts' => $permissions->contains('economy.me.accounts.index'),
-                'lists' => $access->allows($user, $household, 'shopping_lists'),
-                'recipes' => $access->allows($user, $household, 'recipes'),
+                'lists' => $canViewLists,
+                'recipes' => $canViewRecipes,
                 'contacts' => $access->allows($user, $household, 'contacts'),
             ],
         ];
+
+        $props['onboarding'] = Inertia::defer(
+            fn (): array => $this->onboardingPayload($user, $household, $canViewLists, $canViewRecipes)
+        );
+        $props['recipeOfDay'] = Inertia::defer(
+            fn (): ?array => $this->recipeOfDayPayload($user, $household, $canViewRecipes)
+        );
+
+        if ($canViewLists) {
+            $props['shoppingToday'] = Inertia::defer(
+                fn (): array => $this->shoppingTodayPayload($user)
+            );
+        }
 
         if ($canViewHouseholdEconomy) {
             $props['householdEconomy'] = Inertia::defer(

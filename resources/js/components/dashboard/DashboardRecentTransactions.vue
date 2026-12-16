@@ -4,9 +4,6 @@ import { ArrowRight, Receipt } from '@lucide/vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { EconomyTransaction } from '@/components/economy/types';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Empty,
     EmptyDescription,
@@ -21,6 +18,7 @@ import { show as householdShow } from '@/routes/households/economy';
 const props = defineProps<{
     transactions: EconomyTransaction[];
     total: number;
+    householdName?: string | null;
 }>();
 
 const { t, locale } = useI18n();
@@ -65,79 +63,100 @@ const hasMore = computed(() => props.total > props.transactions.length);
 </script>
 
 <template>
-    <Card>
-        <CardHeader
-            class="flex flex-row items-center justify-between space-y-0 pb-2"
+    <section
+        class="flex flex-col gap-4 rounded-lg border border-border bg-card p-6"
+    >
+        <div
+            class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
         >
-            <CardTitle class="text-base">
-                {{ t('dashboard.recentMovements') }}
-            </CardTitle>
-            <Button as-child variant="ghost" size="sm">
-                <Link :href="personalEconomyIndex.url()">
-                    {{ t('dashboard.viewAll') }}
-                    <ArrowRight data-icon="inline-end" />
-                </Link>
-            </Button>
-        </CardHeader>
-        <CardContent>
-            <Empty v-if="transactions.length === 0" class="border-none">
-                <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                        <Receipt />
-                    </EmptyMedia>
-                    <EmptyTitle>{{ t('dashboard.noMovements') }}</EmptyTitle>
-                    <EmptyDescription>
-                        {{ t('dashboard.noMovementsHint') }}
-                    </EmptyDescription>
-                </EmptyHeader>
-            </Empty>
+            <div>
+                <h2 class="font-title text-title-md text-foreground">
+                    {{ t('dashboard.recentMovements') }}
+                </h2>
+                <p class="font-body text-body-sm text-muted-foreground">
+                    {{
+                        t('dashboard.recentSubtitle', {
+                            name: householdName ?? t('dashboard.privateOrigin'),
+                        })
+                    }}
+                </p>
+            </div>
+            <Link
+                :href="personalEconomyIndex.url()"
+                class="inline-flex shrink-0 items-center gap-1 font-label text-label-md text-primary hover:underline"
+            >
+                {{ t('dashboard.viewAll') }}
+                <ArrowRight class="size-4" aria-hidden="true" />
+            </Link>
+        </div>
 
-            <ul v-else class="flex flex-col divide-y divide-border">
-                <li
-                    v-for="transaction in transactions"
-                    :key="transaction.id"
-                    class="flex items-center justify-between gap-3 py-3"
-                >
-                    <div class="flex min-w-0 flex-col">
+        <Empty v-if="transactions.length === 0" variant="inset">
+            <EmptyHeader>
+                <EmptyMedia variant="icon">
+                    <Receipt />
+                </EmptyMedia>
+                <EmptyTitle>{{ t('dashboard.noMovements') }}</EmptyTitle>
+                <EmptyDescription>
+                    {{ t('dashboard.noMovementsHint') }}
+                </EmptyDescription>
+            </EmptyHeader>
+        </Empty>
+
+        <ul v-else class="flex flex-col divide-y divide-border">
+            <li
+                v-for="transaction in transactions"
+                :key="transaction.id"
+                class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+            >
+                <div class="flex min-w-0 items-center gap-3">
+                    <div
+                        class="flex size-10 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground"
+                    >
+                        <Receipt class="size-4" aria-hidden="true" />
+                    </div>
+                    <div class="min-w-0">
                         <Link
                             :href="detailUrl(transaction)"
-                            class="truncate text-sm font-medium hover:underline"
+                            class="block truncate font-label text-label-md text-foreground hover:underline"
                         >
                             {{ transaction.title }}
                         </Link>
-                        <span
-                            class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+                        <p
+                            class="truncate font-caption text-caption text-muted-foreground"
                         >
-                            <span>{{ formatDate(transaction) }}</span>
-                            <Badge variant="outline" class="text-[10px]">
-                                {{
-                                    transaction.origin ??
-                                    t('dashboard.privateOrigin')
-                                }}
-                            </Badge>
-                        </span>
+                            {{ formatDate(transaction) }} ·
+                            {{
+                                transaction.origin ??
+                                t('dashboard.privateOrigin')
+                            }}
+                        </p>
                     </div>
-                    <span
-                        class="shrink-0 font-mono text-sm"
+                </div>
+                <div class="shrink-0 text-right">
+                    <p
+                        class="font-label text-label-md tabular-nums"
                         :class="
                             transaction.type === 'income'
                                 ? 'text-success'
-                                : undefined
+                                : 'text-foreground'
                         "
                     >
                         {{ transaction.type === 'income' ? '+' : '−' }}
                         {{ formatTransactionAmount(transaction) }}
-                    </span>
-                </li>
-            </ul>
+                    </p>
+                </div>
+            </li>
+        </ul>
 
-            <p v-if="hasMore" class="pt-3 text-xs text-muted-foreground">
-                {{
-                    t('dashboard.moreMovements', {
-                        count: total - transactions.length,
-                    })
-                }}
-            </p>
-        </CardContent>
-    </Card>
+        <p
+            v-if="hasMore"
+            class="font-caption text-caption text-muted-foreground"
+        >
+            {{
+                t('dashboard.moreMovements', {
+                    count: total - transactions.length,
+                })
+            }}
+        </p>
+    </section>
 </template>

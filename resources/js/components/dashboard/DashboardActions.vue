@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { FileUp, Plus } from '@lucide/vue';
+import { Plus, Receipt } from '@lucide/vue';
 import type { Component } from 'vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -20,6 +20,7 @@ type DashboardAction = {
     label: string;
     href: string;
     icon: Component;
+    variant: 'default' | 'outline';
     allowed: boolean;
 };
 
@@ -29,35 +30,37 @@ type DashboardAction = {
  * The destination is chosen inside the transaction and import forms, so these buttons only open
  * the corresponding screen: there is no longer a selector here deciding the scope.
  */
-const actions = computed<(DashboardAction & { allowed: boolean })[]>(() => [
+const actions = computed<DashboardAction[]>(() => [
+    {
+        key: 'import',
+        label: t('dashboard.importTicket'),
+        href: personalImportCreate.url(),
+        icon: Receipt,
+        variant: 'outline',
+        allowed: props.canImportTicket,
+    },
     {
         key: 'expense',
         label: t('dashboard.newExpense'),
         href: personalExpenseCreate.url(),
         icon: Plus,
+        variant: 'default',
         allowed: props.canCreateExpense,
-    },
-    {
-        key: 'import',
-        label: t('dashboard.importTicket'),
-        href: personalImportCreate.url(),
-        icon: FileUp,
-        allowed: props.canImportTicket,
     },
 ]);
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center gap-2">
-        <template v-for="(action, index) in actions" :key="action.key">
+    <div class="flex flex-wrap items-center gap-2.5">
+        <template v-for="action in actions" :key="action.key">
             <Button
                 v-if="action.allowed"
                 as-child
-                :variant="index === 0 ? 'default' : 'outline'"
-                size="sm"
+                :variant="action.variant"
+                class="shrink-0"
             >
                 <Link :href="action.href">
-                    <component :is="action.icon" data-icon="inline-start" />
+                    <component :is="action.icon" aria-hidden="true" />
                     {{ action.label }}
                 </Link>
             </Button>
