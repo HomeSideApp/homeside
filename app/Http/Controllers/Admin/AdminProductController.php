@@ -80,18 +80,6 @@ class AdminProductController extends Controller
         return to_route('admin.products');
     }
 
-    public function pending(): Response
-    {
-        $products = Product::where('needs_image', true)
-            ->where('is_approved', false)
-            ->with('images')
-            ->get();
-
-        return Inertia::render('admin/Products/Pending', [
-            'products' => $products,
-        ]);
-    }
-
     public function generateImages(Product $product, ImageGenerationService $imageService): RedirectResponse
     {
         $images = $imageService->generateForProduct($product);

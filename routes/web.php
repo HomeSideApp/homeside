@@ -250,7 +250,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::post('products', [AdminProductController::class, 'store'])->middleware('permission:admin.products.store')->name('products.store');
         Route::put('products/{product}', [AdminProductController::class, 'update'])->middleware('permission:admin.products.update')->name('products.update');
         Route::delete('products/{product}', [AdminProductController::class, 'destroy'])->middleware('permission:admin.products.destroy')->name('products.destroy');
-        Route::get('products/pending', [AdminProductController::class, 'pending'])->middleware('permission:admin.products.pending')->name('products.pending');
         Route::post('products/{product}/generate-images', [AdminProductController::class, 'generateImages'])->middleware('permission:admin.products.generate-images')->name('products.generate-images');
         Route::post('images/{image}/approve', [AdminProductController::class, 'approveImage'])->middleware('permission:admin.images.approve')->name('images.approve');
         Route::get('personal-products', [AdminPersonalProductController::class, 'index'])->middleware('permission:admin.personal-products.index')->name('personal-products');
@@ -295,10 +294,9 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::delete('collections/{recipeCollection}', [RecipeCollectionController::class, 'destroy'])->name('collections.destroy');
 
         // Importación (ANTES de {recipe} para evitar conflicto con wildcard)
-        Route::get('import', [RecipeImportController::class, 'create'])->name('import');
         Route::post('import/json-ld', [RecipeImportController::class, 'previewJsonLd'])->name('import.json-ld');
         Route::post('import/cooklang', [RecipeImportController::class, 'previewCooklang'])->name('import.cooklang');
-        Route::match(['get', 'post'], 'import/review', [RecipeImportController::class, 'review'])->name('import.review');
+        Route::post('import/review', [RecipeImportController::class, 'review'])->name('import.review');
 
         // Generación con IA (ANTES de {recipe} para evitar conflicto con wildcard)
         Route::post('ai-generate', [RecipeAiController::class, 'generate'])->name('ai-generate');
@@ -331,9 +329,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::post('payment-methods', [PaymentMethodController::class, 'store'])->middleware('permission:economy.me.payment-methods.store')->name('payment-methods.store');
         Route::put('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update'])->middleware('permission:economy.me.payment-methods.update')->name('payment-methods.update');
         Route::delete('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'destroy'])->middleware('permission:economy.me.payment-methods.destroy')->name('payment-methods.destroy');
-
-        // Ruta fija ANTES del comodín {transaction} para evitar shadowing
-        Route::get('imports', [EconomicImportController::class, 'index'])->middleware('permission:economy.me.imports.index')->name('imports.index');
 
         Route::get('create', [EconomicTransactionController::class, 'create'])->middleware('permission:economy.me.create')->name('create');
         Route::post('/', [EconomicTransactionController::class, 'store'])->middleware('permission:economy.me.store')->name('store');
@@ -458,8 +453,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
             Route::middleware('module:economy')->group(function () {
                 // Transacciones
                 Route::get('economy', [EconomicTransactionController::class, 'index'])->middleware('permission:economy.index')->name('economy.index');
-                // Ruta fija ANTES del comodín {transaction} para evitar shadowing
-                Route::get('economy/imports', [EconomicImportController::class, 'index'])->middleware('permission:economy.imports.index')->name('economy.imports.index');
 
                 Route::get('economy/create', [EconomicTransactionController::class, 'create'])->middleware('permission:economy.create')->name('economy.create');
                 Route::post('economy', [EconomicTransactionController::class, 'store'])->middleware('permission:economy.store')->name('economy.store');

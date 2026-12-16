@@ -4,32 +4,17 @@ namespace App\Http\Controllers\Web;
 
 use App\Actions\Products\CreateProduct;
 use App\Actions\Products\DeleteProduct;
-use App\Actions\Products\ListProducts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProductRequest;
 use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
-use Inertia\Response;
 
 /**
  * Handles the product CRUD.
  */
 final class ProductController extends Controller
 {
-    /**
-     * List all products.
-     *
-     * @param  ListProducts  $action  The action responsible for the operation.
-     * @return Response The HTTP response.
-     */
-    public function index(ListProducts $action): Response
-    {
-        return Inertia::render('products/Index', [
-            'products' => $action->execute(),
-        ]);
-    }
-
     /**
      * Create a new product.
      *

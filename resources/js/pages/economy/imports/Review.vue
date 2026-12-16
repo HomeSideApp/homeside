@@ -52,7 +52,6 @@ import {
     allowAi as privateAllowAi,
     confirm as privateConfirm,
     discard as privateDiscard,
-    index as privateImportsIndex,
     reprocess as privateReprocess,
     retry as privateRetry,
 } from '@/routes/economy/me/imports';
@@ -62,7 +61,6 @@ import { file as householdDocumentFile } from '@/routes/households/economy/docum
 import {
     confirm as householdConfirm,
     discard as householdDiscard,
-    index as householdImportsIndex,
     reprocess as householdReprocess,
     retry as householdRetry,
 } from '@/routes/households/economy/imports';
@@ -322,12 +320,6 @@ watchEffect(() => {
                 href: props.household
                     ? householdEconomyIndex.url(props.household.id)
                     : privateEconomyIndex.url(),
-            },
-            {
-                title: 'economy.import.index.title',
-                href: props.household
-                    ? householdImportsIndex.url(props.household.id)
-                    : privateImportsIndex.url(),
             },
             { title: 'economy.import.reviewTitle' },
         ],

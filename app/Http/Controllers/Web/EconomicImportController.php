@@ -6,19 +6,16 @@ use App\Actions\Economy\ConfirmEconomicImport;
 use App\Actions\Economy\CreateEconomicImport;
 use App\Actions\Economy\DiscardEconomicImport;
 use App\Actions\Economy\ListAvailableAccounts;
-use App\Actions\Economy\ListEconomicImports;
 use App\Actions\Economy\ReprocessEconomicImport;
 use App\Actions\Economy\RetryEconomicImport;
 use App\Actions\Economy\UploadEconomicDocument;
 use App\Data\Economy\ConfirmEconomicImportData;
 use App\Data\Economy\CreateEconomicImportData;
 use App\Data\Economy\ImageProcessingData;
-use App\Data\Economy\ImportFiltersData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConfirmEconomicImportRequest;
 use App\Http\Requests\CreateEconomicTransactionFormRequest;
 use App\Http\Requests\DiscardEconomicImportRequest;
-use App\Http\Requests\ReadEconomyRequest;
 use App\Http\Requests\ReprocessEconomicImportRequest;
 use App\Http\Requests\RetryEconomicImportRequest;
 use App\Http\Requests\StoreEconomicImportUploadRequest;
@@ -36,41 +33,6 @@ use Inertia\Response;
  */
 final class EconomicImportController extends Controller
 {
-    /**
-     * List the economic imports visible in the current scope.
-     *
-     * This index is the recovery point for analyses: leaving the review page never loses an
-     * import, because its lifecycle state lives in the database and this list links back to it.
-     *
-     * @param  ListEconomicImports  $action  The action that lists the visible imports.
-     * @return Response The Inertia import list response.
-     */
-    public function index(ReadEconomyRequest $request, ListEconomicImports $action): Response
-    {
-        $household = $this->resolveHousehold($request);
-        $user = $this->authenticatedUser($request);
-        $filters = ImportFiltersData::fromArray($request->only([
-            'status', 'created_by', 'search', 'perPage',
-        ]));
-
-        if ($household !== null) {
-            $imports = $action->executeHousehold($household, $user, $filters);
-        } else {
-            $imports = $action->executePersonal($user, $filters);
-        }
-
-        return Inertia::render('economy/imports/Index', [
-            'household' => $household,
-            'imports' => EconomicImportResource::collection($imports),
-            'filters' => [
-                ...$request->only(['status', 'created_by', 'search', 'perPage']),
-                'status' => $filters->status,
-            ],
-            'pendingCount' => $action->countPending($user, $household),
-            'members' => $household?->members->load('user') ?? [],
-        ]);
-    }
-
     /**
      * Show the import creation page.
      *
