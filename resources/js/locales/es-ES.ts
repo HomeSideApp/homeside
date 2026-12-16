@@ -38,6 +38,21 @@ export default {
             connectionError: 'Error al conectar con el servidor.',
             connection: 'Error de conexión',
         },
+        datePicker: {
+            placeholder: 'Selecciona una fecha',
+            selectDate: 'Seleccionar fecha',
+            previousMonth: 'Mes anterior',
+            nextMonth: 'Mes siguiente',
+            chooseMonth: 'Elegir mes',
+            chooseYear: 'Elegir año',
+            today: 'Hoy',
+            yesterday: 'Ayer',
+            done: 'Listo',
+        },
+        quantityStepper: {
+            decrease: 'Disminuir cantidad',
+            increase: 'Aumentar cantidad',
+        },
     },
     auth: {
         email: 'Correo electrónico',

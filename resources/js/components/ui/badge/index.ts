@@ -16,6 +16,8 @@ export const badgeVariants = cva(
          "bg-destructive text-destructive-foreground [a&]:hover:opacity-90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40",
         outline:
           "border border-border text-foreground [a&]:hover:bg-secondary",
+        accent: "bg-accent text-accent-foreground",
+        warning: "bg-warning/20 text-warning-foreground",
       },
     },
     defaultVariants: {
