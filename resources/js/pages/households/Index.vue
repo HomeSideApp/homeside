@@ -1,23 +1,30 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Plus } from '@lucide/vue';
+import { Plus, Settings } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import Heading from '@/components/Heading.vue';
+import InviteDialog from '@/components/households/InviteDialog.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { useHousehold } from '@/composables/useHousehold';
 import { getFallbackColor } from '@/lib/avatarFallbackColors';
+import { create, switchMethod } from '@/routes/households';
 
 const { t } = useI18n();
+const { activeHousehold } = useHousehold();
 
 defineProps<{
     households: Array<{
         id: string;
         name: string;
+        description: string | null;
         color: string | null;
         image_url: string | null;
         members_count: number;
         invite_code?: string;
+        can_manage?: boolean;
         created_at: string;
     }>;
 }>();
@@ -27,7 +34,7 @@ defineOptions({
 });
 
 function enterHousehold(householdId: string) {
-    router.post(`/households/switch/${householdId}`);
+    router.post(switchMethod(householdId).url);
 }
 
 function getInitial(name: string): string {
@@ -39,74 +46,163 @@ function getInitial(name: string): string {
     <Head :title="t('households.index.title')" />
 
     <div class="flex flex-col gap-6 px-8 py-6">
-        <div class="flex items-center justify-between">
-            <Heading
-                variant="small"
-                :title="t('households.index.title')"
-                :description="t('households.index.description')"
-            />
-            <Button v-can="'households.create'" as-child>
-                <Link href="/households/create">
-                    <Plus class="mr-2 size-4" />
+        <div
+            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+        >
+            <div class="flex min-w-0 items-start gap-2.5">
+                <Heading
+                    variant="default"
+                    :title="t('households.index.title')"
+                    :description="t('households.index.description')"
+                />
+                <Badge variant="secondary" class="mt-2 shrink-0 tabular-nums">
+                    {{
+                        t('households.index.count', {
+                            count: households.length,
+                        })
+                    }}
+                </Badge>
+            </div>
+
+            <Button v-can="'households.create'" as-child class="shrink-0">
+                <Link :href="create.url()">
+                    <Plus aria-hidden="true" />
                     {{ t('households.index.newHousehold') }}
                 </Link>
             </Button>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Card v-for="h in households" :key="h.id" class="overflow-hidden">
-                <!-- Image or Color + Initial -->
-                <div
-                    v-if="h.image_url"
-                    class="aspect-video w-full overflow-hidden"
-                >
-                    <img
-                        :src="h.image_url"
-                        :alt="h.name"
-                        class="h-full w-full object-cover"
-                    />
-                </div>
-                <div
-                    v-else
-                    class="flex aspect-video w-full items-center justify-center text-5xl font-bold text-white"
-                    :style="{
-                        backgroundColor: h.color || getFallbackColor(h.id),
-                    }"
-                >
-                    {{ getInitial(h.name) }}
-                </div>
-                <CardHeader class="pb-2">
-                    <CardTitle
-                        class="flex items-center justify-between text-base"
+        <section class="grid items-stretch gap-6 md:grid-cols-2">
+            <Card
+                v-for="h in households"
+                :key="h.id"
+                class="overflow-hidden"
+                :class="
+                    activeHousehold?.id === h.id
+                        ? 'border-2 border-primary'
+                        : 'border-border'
+                "
+            >
+                <div class="flex flex-col">
+                    <div
+                        class="relative h-40 w-full overflow-hidden bg-secondary"
                     >
-                        <span>{{ h.name }}</span>
-                        <Badge variant="secondary" class="ml-2 shrink-0">
-                            {{
-                                t('households.index.membersCount', {
-                                    count: h.members_count,
-                                })
-                            }}
-                        </Badge>
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div class="flex gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            class="flex-1"
-                            @click="enterHousehold(h.id)"
+                        <img
+                            v-if="h.image_url"
+                            :src="h.image_url"
+                            :alt="h.name"
+                            class="h-full w-full object-cover"
+                        />
+                        <div
+                            v-else
+                            class="flex h-full w-full items-center justify-center text-5xl font-bold text-white"
+                            :style="{
+                                backgroundColor:
+                                    h.color || getFallbackColor(h.id),
+                            }"
                         >
-                            {{ t('households.index.enter') }}
-                        </Button>
-                        <Button variant="ghost" size="sm" as-child>
-                            <Link :href="`/households/${h.id}`">{{
-                                t('households.index.details')
-                            }}</Link>
-                        </Button>
+                            {{ getInitial(h.name) }}
+                        </div>
+                        <div
+                            v-if="activeHousehold?.id === h.id"
+                            class="absolute top-3 right-3"
+                        >
+                            <Badge
+                                variant="secondary"
+                                class="gap-1.5 bg-accent text-accent-foreground"
+                            >
+                                <span
+                                    class="size-2 rounded-full bg-primary"
+                                    aria-hidden="true"
+                                />
+                                {{ t('households.index.active') }}
+                            </Badge>
+                        </div>
                     </div>
-                </CardContent>
+
+                    <div class="flex flex-col gap-4 p-6">
+                        <header class="flex flex-col gap-1">
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="size-3 shrink-0 rounded-full"
+                                    :style="{
+                                        backgroundColor:
+                                            h.color || getFallbackColor(h.id),
+                                    }"
+                                    aria-hidden="true"
+                                />
+                                <h2
+                                    class="font-title text-title-md text-foreground"
+                                >
+                                    {{ h.name }}
+                                </h2>
+                            </div>
+                            <p
+                                v-if="h.description"
+                                class="font-body text-body-sm text-muted-foreground"
+                            >
+                                {{ h.description }}
+                            </p>
+                            <p
+                                class="font-caption text-caption text-muted-foreground"
+                            >
+                                {{
+                                    t('households.index.membersCount', {
+                                        count: h.members_count,
+                                    })
+                                }}
+                            </p>
+                        </header>
+                    </div>
+                </div>
+
+                <footer
+                    class="flex items-center justify-end gap-2 border-t border-border px-6 pt-3 pb-6"
+                >
+                    <InviteDialog v-if="h.can_manage" :household-id="h.id" />
+                    <Button v-if="h.can_manage" variant="outline" as-child>
+                        <Link :href="`/households/${h.id}/settings/edit`">
+                            <Settings aria-hidden="true" />
+                            {{ t('households.index.settings') }}
+                        </Link>
+                    </Button>
+                    <Button v-else variant="outline" as-child>
+                        <Link :href="`/households/${h.id}`">
+                            {{ t('households.index.details') }}
+                        </Link>
+                    </Button>
+                    <Button
+                        v-if="activeHousehold?.id !== h.id"
+                        @click="enterHousehold(h.id)"
+                    >
+                        {{ t('households.index.activate') }}
+                    </Button>
+                </footer>
             </Card>
-        </div>
+        </section>
+
+        <section
+            class="flex flex-col gap-4 rounded-lg border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+        >
+            <div class="flex flex-col gap-1">
+                <h2 class="font-title text-title-md text-foreground">
+                    {{ t('households.index.joinTitle') }}
+                </h2>
+                <p class="font-body text-body-sm text-muted-foreground">
+                    {{ t('households.index.joinDescription') }}
+                </p>
+            </div>
+            <div class="flex w-full items-center gap-2 sm:w-80 sm:shrink-0">
+                <Input
+                    :aria-label="t('households.index.joinCodeLabel')"
+                    :placeholder="t('households.index.joinCodePlaceholder')"
+                    class="flex-1 font-code text-code uppercase"
+                    disabled
+                />
+                <Button variant="secondary" class="shrink-0" disabled>
+                    {{ t('households.index.joinSubmit') }}
+                </Button>
+            </div>
+        </section>
     </div>
 </template>

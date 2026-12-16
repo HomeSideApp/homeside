@@ -7,13 +7,12 @@ import { Button } from '@/components/ui/button';
 import {
     Card,
     CardContent,
+    CardDescription,
     CardHeader,
     CardTitle,
-    CardDescription,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 import type { HouseholdTag } from '@/types';
 
 const { t } = useI18n();
@@ -59,42 +58,39 @@ function handleTagKeydown(event: KeyboardEvent) {
     <Card>
         <CardHeader>
             <CardTitle>{{ t('households.tags.title') }}</CardTitle>
-            <CardDescription>{{
-                t('households.tags.description')
-            }}</CardDescription>
+            <CardDescription>
+                {{ t('households.tags.description') }}
+            </CardDescription>
         </CardHeader>
         <CardContent class="grid gap-4">
-            <!-- Assigned tags -->
             <div v-if="form.tags.length > 0" class="flex flex-wrap gap-2">
                 <Badge
                     v-for="(tag, index) in form.tags"
                     :key="tag"
                     variant="secondary"
-                    class="gap-1 pr-1"
+                    class="gap-1.5 px-3 py-1"
                 >
-                    <Tag class="h-3 w-3" />
+                    <Tag class="size-3.5" aria-hidden="true" />
                     {{ tag }}
                     <button
                         type="button"
+                        :aria-label="`${t('households.tags.remove')}: ${tag}`"
+                        class="ml-1 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
                         @click="removeTag(index)"
-                        class="ml-1 rounded-full p-0.5 hover:bg-muted"
                     >
-                        <X class="h-3 w-3" />
+                        <X class="size-3.5" aria-hidden="true" />
                     </button>
                 </Badge>
             </div>
 
-            <div v-else class="text-sm text-muted-foreground">
+            <div v-else class="font-body text-body-sm text-muted-foreground">
                 {{ t('households.tags.empty') }}
             </div>
 
-            <Separator />
-
-            <!-- Available predefined tags -->
             <div v-if="availableTags.length > 0">
-                <Label class="mb-2 block">{{
-                    t('households.tags.available')
-                }}</Label>
+                <Label class="mb-2 block">
+                    {{ t('households.tags.available') }}
+                </Label>
                 <div class="flex flex-wrap gap-2">
                     <Badge
                         v-for="tag in availableTags"
@@ -103,33 +99,28 @@ function handleTagKeydown(event: KeyboardEvent) {
                         class="cursor-pointer hover:bg-muted"
                         @click="addTag(tag.name)"
                     >
-                        <Check class="mr-1 h-3 w-3" />
+                        <Check class="mr-1 size-3" aria-hidden="true" />
                         {{ tag.name }}
                     </Badge>
                 </div>
             </div>
 
-            <!-- Custom tag input -->
-            <div>
-                <Label for="new-tag" class="mb-2 block">{{
-                    t('households.tags.create')
-                }}</Label>
-                <div class="flex gap-2">
-                    <Input
-                        id="new-tag"
-                        v-model="newTag"
-                        :placeholder="t('households.tags.placeholder')"
-                        @keydown="handleTagKeydown"
-                    />
-                    <Button
-                        type="button"
-                        variant="outline"
-                        @click="addTag(newTag)"
-                        :disabled="!newTag.trim()"
-                    >
-                        {{ t('households.tags.add') }}
-                    </Button>
-                </div>
+            <div class="flex items-center gap-2">
+                <Input
+                    id="new-tag"
+                    v-model="newTag"
+                    :aria-label="t('households.tags.create')"
+                    :placeholder="t('households.tags.placeholder')"
+                    @keydown="handleTagKeydown"
+                />
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="!newTag.trim()"
+                    @click="addTag(newTag)"
+                >
+                    {{ t('households.tags.add') }}
+                </Button>
             </div>
         </CardContent>
     </Card>

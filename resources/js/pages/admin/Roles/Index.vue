@@ -1,29 +1,26 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import { ArrowUpDown, Eye, Pencil, Plus, Trash2 } from '@lucide/vue';
+import { Head, Link } from '@inertiajs/vue3';
+import {
+    Activity,
+    ArrowUpDown,
+    Eye,
+    Languages,
+    Package,
+    Plus,
+    ShieldAlert,
+    User,
+} from '@lucide/vue';
 import { createColumnHelper } from '@tanstack/vue-table';
 import type { ColumnDef } from '@tanstack/vue-table';
-import { h, ref } from 'vue';
+import { h } from 'vue';
 import { useI18n } from 'vue-i18n';
 import IconAction from '@/components/admin/IconAction.vue';
 import DataTable from '@/components/DataTable.vue';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    create as createRole,
-    edit as editRole,
-    show as showRole,
-} from '@/routes/admin/roles';
+import { useAuthorization } from '@/composables/useAuthorization';
+import { create as createRole, show as showRole } from '@/routes/admin/roles';
 import type { Paginated } from '@/types';
 
 interface Role {
@@ -34,9 +31,7 @@ interface Role {
     is_system: boolean;
 }
 
-const { t } = useI18n();
-
-defineProps<{
+const props = defineProps<{
     roles: Paginated<Role>;
     filters: {
         search?: string;
@@ -47,6 +42,39 @@ defineProps<{
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Roles', href: '/admin/roles' }] },
 });
+
+const { t } = useI18n();
+const { can } = useAuthorization();
+
+function roleIcon(role: Role) {
+    const name = role.name.toLowerCase();
+
+    if (name.includes('admin') || name.includes('administrador')) {
+        return ShieldAlert;
+    }
+
+    if (
+        name.includes('catálogo') ||
+        name.includes('catalogo') ||
+        name.includes('catalog')
+    ) {
+        return Package;
+    }
+
+    if (name.includes('traduc') || name.includes('translat')) {
+        return Languages;
+    }
+
+    if (
+        name.includes('técnico') ||
+        name.includes('tecnico') ||
+        name.includes('operador')
+    ) {
+        return Activity;
+    }
+
+    return User;
+}
 
 const columnHelper = createColumnHelper<any, Role>();
 
@@ -60,22 +88,45 @@ const columns: ColumnDef<any, Role, any>[] = [
                     onClick: () =>
                         column.toggleSorting(column.getIsSorted() === 'asc'),
                 },
-                () => ['Nombre', h(ArrowUpDown, { class: 'ml-2 h-4 w-4' })],
+                () => [
+                    t('admin.roles.nameColumn'),
+                    h(ArrowUpDown, { class: 'ml-2 h-4 w-4' }),
+                ],
             ),
         cell: ({ row }) => {
             const role = row.original;
+            const icon = roleIcon(role);
 
-            return h('div', { class: 'flex items-center gap-2 font-medium' }, [
-                h('span', {}, row.getValue('name')),
-                role.is_system
-                    ? h(
-                          Badge,
-                          { variant: 'secondary', class: 'text-xs' },
-                          () => 'Sistema',
-                      )
-                    : null,
+            return h('div', { class: 'flex items-center gap-2.5' }, [
+                h(
+                    'div',
+                    {
+                        class: `flex size-8 shrink-0 items-center justify-center rounded-md ${
+                            role.is_system
+                                ? 'bg-accent text-accent-foreground'
+                                : 'bg-secondary text-secondary-foreground'
+                        }`,
+                    },
+                    [h(icon, { class: 'size-4', 'aria-hidden': 'true' })],
+                ),
+                h(
+                    'span',
+                    {
+                        class: 'font-label text-label-md text-foreground',
+                    },
+                    row.getValue('name'),
+                ),
             ]);
         },
+    }),
+    columnHelper.accessor('is_system', {
+        header: () => t('admin.roles.type.label'),
+        cell: ({ row }) =>
+            h(Badge, { variant: 'secondary', class: 'text-xs' }, () =>
+                row.original.is_system
+                    ? t('admin.roles.type.system')
+                    : t('admin.roles.type.custom'),
+            ),
     }),
     columnHelper.accessor('users_count', {
         header: ({ column }) =>
@@ -86,12 +137,15 @@ const columns: ColumnDef<any, Role, any>[] = [
                     onClick: () =>
                         column.toggleSorting(column.getIsSorted() === 'asc'),
                 },
-                () => ['Usuarios', h(ArrowUpDown, { class: 'ml-2 h-4 w-4' })],
+                () => [
+                    t('admin.roles.users'),
+                    h(ArrowUpDown, { class: 'ml-2 h-4 w-4' }),
+                ],
             ),
         cell: ({ row }) =>
             h(
-                'div',
-                { class: 'font-medium' },
+                'span',
+                { class: 'font-body text-body-sm tabular-nums' },
                 String(row.getValue('users_count')),
             ),
     }),
@@ -104,94 +158,69 @@ const columns: ColumnDef<any, Role, any>[] = [
                     onClick: () =>
                         column.toggleSorting(column.getIsSorted() === 'asc'),
                 },
-                () => ['Permisos', h(ArrowUpDown, { class: 'ml-2 h-4 w-4' })],
+                () => [
+                    t('admin.roles.permissions'),
+                    h(ArrowUpDown, { class: 'ml-2 h-4 w-4' }),
+                ],
             ),
         cell: ({ row }) =>
             h(
-                'div',
-                { class: 'font-medium' },
+                'span',
+                { class: 'font-body text-body-sm tabular-nums' },
                 String(row.getValue('permissions_count')),
             ),
     }),
     columnHelper.display({
         id: 'actions',
         enableHiding: false,
-        header: () => h('div', { class: 'text-right' }, 'Acciones'),
+        header: () =>
+            h('div', { class: 'text-right' }, t('common.actions.title')),
         cell: ({ row }) => {
             const role = row.original;
 
-            return h('div', { class: 'flex items-center justify-end gap-1' }, [
-                role.is_system
-                    ? h(
-                          IconAction,
-                          {
-                              href: showRole.url(String(role.id)),
-                              label: `${t('common.actions.view')}: ${role.name}`,
-                          },
-                          { default: () => h(Eye, { 'aria-hidden': 'true' }) },
-                      )
-                    : h(
-                          IconAction,
-                          {
-                              href: editRole.url(String(role.id)),
-                              label: `${t('common.actions.edit')}: ${role.name}`,
-                          },
-                          {
-                              default: () =>
-                                  h(Pencil, { 'aria-hidden': 'true' }),
-                          },
-                      ),
-                !role.is_system
-                    ? h(
-                          IconAction,
-                          {
-                              label: `${t('common.actions.delete')}: ${role.name}`,
-                              variant: 'destructive',
-                              onClick: () => openDeleteDialog(role),
-                          },
-                          {
-                              default: () =>
-                                  h(Trash2, { 'aria-hidden': 'true' }),
-                          },
-                      )
-                    : null,
-            ]);
+            return h(
+                'div',
+                { class: 'flex items-center justify-end gap-0.5' },
+                [
+                    h(
+                        IconAction,
+                        {
+                            href: showRole.url(String(role.id)),
+                            label: `${t('admin.roles.viewPermissions')}: ${role.name}`,
+                        },
+                        { default: () => h(Eye, { 'aria-hidden': 'true' }) },
+                    ),
+                ],
+            );
         },
     }),
 ];
-
-const showDeleteDialog = ref(false);
-const roleToDelete = ref<Role | null>(null);
-
-function openDeleteDialog(role: Role) {
-    roleToDelete.value = role;
-    showDeleteDialog.value = true;
-}
-
-function confirmDelete() {
-    if (roleToDelete.value) {
-        router.delete(`/admin/roles/${roleToDelete.value.id}`);
-    }
-
-    showDeleteDialog.value = false;
-    roleToDelete.value = null;
-}
 </script>
 
 <template>
     <Head :title="t('admin.roles.indexTitle')" />
 
     <div class="flex flex-col gap-6 px-8 py-6">
-        <div class="flex items-center justify-between gap-3">
-            <h1 class="text-2xl font-bold">Roles</h1>
-            <IconAction
-                :href="createRole.url()"
-                :label="t('admin.roles.create')"
-                permission="admin.roles"
-                variant="default"
-            >
-                <Plus aria-hidden="true" />
-            </IconAction>
+        <div
+            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+        >
+            <div class="flex min-w-0 items-start gap-2.5">
+                <Heading
+                    variant="default"
+                    :title="t('admin.roles.heading')"
+                    :description="t('admin.roles.description')"
+                />
+                <Badge variant="secondary" class="mt-2 shrink-0 tabular-nums">
+                    {{ t('admin.roles.count', { count: props.roles.total }) }}
+                </Badge>
+            </div>
+
+            <Button v-if="can('admin.roles')" as-child class="shrink-0">
+                <Link :href="createRole.url()">
+                    <Plus aria-hidden="true" />
+                    {{ t('admin.roles.create') }}
+                </Link>
+            </Button>
         </div>
 
         <DataTable
@@ -206,32 +235,7 @@ function confirmDelete() {
                 to: roles.to,
             }"
             :filters="filters"
-            search-placeholder="Buscar rol..."
+            :search-placeholder="t('admin.roles.searchPlaceholder')"
         />
     </div>
-
-    <AlertDialog v-model:open="showDeleteDialog">
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>{{
-                    t('admin.roles.deleteTitle')
-                }}</AlertDialogTitle>
-                <AlertDialogDescription>
-                    {{
-                        t('admin.roles.deleteDescription', {
-                            name: roleToDelete?.name,
-                        })
-                    }}
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>{{
-                    t('common.actions.cancel')
-                }}</AlertDialogCancel>
-                <AlertDialogAction @click="confirmDelete">{{
-                    t('common.actions.delete')
-                }}</AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-    </AlertDialog>
 </template>

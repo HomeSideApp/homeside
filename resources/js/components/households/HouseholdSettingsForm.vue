@@ -1,21 +1,30 @@
 <script setup lang="ts">
-import { ImagePlus, X } from '@lucide/vue';
-import { toRef } from 'vue';
+import { Check, ImagePlus, Trash2 } from '@lucide/vue';
+import { computed, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
     Card,
     CardContent,
+    CardDescription,
     CardHeader,
     CardTitle,
-    CardDescription,
 } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { avatarFallbackColors } from '@/lib/avatarFallbackColors';
 
 const { t } = useI18n();
+
+const HOUSEHOLD_COLORS = [
+    { value: '#1E6B63', key: 'sage' },
+    { value: '#B45339', key: 'terracotta' },
+    { value: '#3B5B8C', key: 'indigo' },
+    { value: '#9A6B26', key: 'amber' },
+    { value: '#7A4972', key: 'plum' },
+    { value: '#1F6E8C', key: 'ocean' },
+] as const;
 
 const props = defineProps<{
     form: {
@@ -40,6 +49,14 @@ const emit = defineEmits<{
     (e: 'update:imagePreview', value: string | null): void;
     (e: 'update:imageRemoved', value: boolean): void;
 }>();
+
+const selectedColorName = computed(() => {
+    const color = HOUSEHOLD_COLORS.find(
+        (item) => item.value.toUpperCase() === form.value.color.toUpperCase(),
+    );
+
+    return color ? t(`households.form.colors.${color.key}`) : form.value.color;
+});
 
 function onImageChange(event: Event) {
     const input = event.target as HTMLInputElement;
@@ -66,21 +83,26 @@ function setColor(color: string): void {
     form.value.color = color;
     props.validate('color');
 }
-
-function setColorFromInput(event: Event): void {
-    setColor((event.target as HTMLInputElement).value);
-}
 </script>
 
 <template>
     <Card>
         <CardHeader>
-            <CardTitle>{{ t('households.form.basicInfo') }}</CardTitle>
-            <CardDescription>{{
-                t('households.form.basicInfoDescription')
-            }}</CardDescription>
+            <div class="flex items-center justify-between gap-2">
+                <CardTitle>{{ t('households.form.basicInfo') }}</CardTitle>
+                <Badge
+                    v-if="showName !== false"
+                    variant="secondary"
+                    class="bg-accent text-accent-foreground"
+                >
+                    {{ t('households.form.activeHousehold') }}
+                </Badge>
+            </div>
+            <CardDescription>
+                {{ t('households.form.basicInfoDescription') }}
+            </CardDescription>
         </CardHeader>
-        <CardContent class="grid gap-4">
+        <CardContent class="grid gap-5">
             <Field
                 v-if="showName !== false"
                 :label="t('households.form.name')"
@@ -102,90 +124,109 @@ function setColorFromInput(event: Event): void {
                     v-model="form.description"
                     :placeholder="t('households.form.descriptionPlaceholder')"
                     :class="{ 'border-destructive': form.errors.description }"
+                    rows="2"
                     @blur="validate('description')"
                 />
             </Field>
 
-            <div>
-                <Label>{{ t('households.form.color') }}</Label>
-                <p class="mb-2 text-sm text-muted-foreground">
+            <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-label text-label-md text-foreground">
+                        {{ t('households.form.color') }}
+                    </span>
+                    <span
+                        v-if="form.color"
+                        class="font-caption text-caption text-muted-foreground"
+                    >
+                        {{ selectedColorName }}
+                    </span>
+                </div>
+                <p class="font-caption text-caption text-muted-foreground">
                     {{ t('households.form.colorHint') }}
                 </p>
-                <div class="flex flex-wrap gap-2">
-                    <button
-                        v-for="color in avatarFallbackColors"
-                        :key="color"
-                        type="button"
-                        class="size-8 rounded-full border-2 transition-all hover:scale-110"
-                        :class="
-                            form.color === color
-                                ? 'scale-110 border-foreground'
-                                : 'border-transparent'
-                        "
-                        :style="{ backgroundColor: color }"
-                        @click="setColor(form.color === color ? '' : color)"
-                    />
-                    <div class="relative size-8">
-                        <input
-                            type="color"
-                            :value="form.color || '#3b82f6'"
-                            class="absolute inset-0 size-8 cursor-pointer rounded-full border-2 border-dashed border-muted-foreground/50 opacity-0"
-                            @input="setColorFromInput"
-                        />
-                        <div
-                            class="flex size-8 items-center justify-center rounded-full border-2 border-dashed border-muted-foreground/50"
-                        >
-                            <span class="text-xs">+</span>
-                        </div>
-                    </div>
-                </div>
-                <p
-                    v-if="form.errors.color"
-                    class="mt-1 text-sm text-destructive"
+                <div
+                    role="radiogroup"
+                    :aria-label="t('households.form.color')"
+                    class="flex items-center gap-2.5 pt-1"
                 >
+                    <button
+                        v-for="color in HOUSEHOLD_COLORS"
+                        :key="color.value"
+                        type="button"
+                        role="radio"
+                        :aria-label="t(`households.form.colors.${color.key}`)"
+                        :aria-checked="form.color.toUpperCase() === color.value"
+                        class="flex size-8 items-center justify-center rounded-full text-white transition-transform hover:scale-105"
+                        :class="
+                            form.color.toUpperCase() === color.value
+                                ? 'ring-2 ring-foreground ring-offset-2'
+                                : ''
+                        "
+                        :style="{ backgroundColor: color.value }"
+                        @click="setColor(color.value)"
+                    >
+                        <Check
+                            v-if="form.color.toUpperCase() === color.value"
+                            class="size-4"
+                            aria-hidden="true"
+                        />
+                    </button>
+                </div>
+                <p v-if="form.errors.color" class="text-sm text-destructive">
                     {{ form.errors.color }}
                 </p>
             </div>
 
-            <div>
-                <Label>{{ t('households.form.image') }}</Label>
-                <div class="mt-2 flex items-center gap-4">
-                    <div
-                        v-if="imagePreview"
-                        class="relative h-24 w-24 overflow-hidden rounded-lg border"
-                    >
-                        <img
-                            :src="imagePreview"
-                            alt="Preview"
-                            class="h-full w-full object-cover"
-                        />
-                        <button
-                            type="button"
-                            @click="removeImage"
-                            class="absolute top-1 right-1 rounded-full bg-background/80 p-0.5 hover:bg-background"
-                        >
-                            <X class="h-3 w-3" />
-                        </button>
-                    </div>
-                    <label
-                        class="flex h-24 w-24 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed text-muted-foreground hover:border-primary hover:text-primary"
-                    >
-                        <ImagePlus class="mb-1 h-6 w-6" />
-                        <span class="text-xs">{{
-                            t('households.form.uploadImage')
-                        }}</span>
-                        <input
-                            type="file"
-                            accept="image/*"
-                            class="hidden"
-                            @change="onImageChange"
-                        />
-                    </label>
-                </div>
-                <p
-                    v-if="form.errors.image"
-                    class="mt-1 text-sm text-destructive"
+            <div class="flex flex-col gap-2.5">
+                <span class="font-label text-label-md text-foreground">
+                    {{ t('households.form.image') }}
+                </span>
+                <div
+                    class="aspect-video overflow-hidden rounded-md border border-border bg-secondary"
                 >
+                    <img
+                        v-if="imagePreview"
+                        :src="imagePreview"
+                        :alt="t('households.form.image')"
+                        class="h-full w-full object-cover"
+                    />
+                    <div
+                        v-else
+                        class="flex h-full w-full items-center justify-center text-muted-foreground"
+                    >
+                        <ImagePlus class="size-6" aria-hidden="true" />
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <Button
+                        as-child
+                        variant="secondary"
+                        class="flex-1 cursor-pointer"
+                    >
+                        <label>
+                            <ImagePlus aria-hidden="true" />
+                            {{ t('households.form.changeImage') }}
+                            <input
+                                type="file"
+                                accept="image/*"
+                                class="sr-only"
+                                @change="onImageChange"
+                            />
+                        </label>
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        :aria-label="t('households.form.removeImage')"
+                        :title="t('households.form.removeImage')"
+                        :disabled="!imagePreview"
+                        @click="removeImage"
+                    >
+                        <Trash2 aria-hidden="true" />
+                    </Button>
+                </div>
+                <p v-if="form.errors.image" class="text-sm text-destructive">
                     {{ form.errors.image }}
                 </p>
             </div>

@@ -3,20 +3,10 @@ import { Head, Link, router, setLayoutProps, usePage } from '@inertiajs/vue3';
 import { BookUser, Bot, Copy, Mail, Settings, Trash2, X } from '@lucide/vue';
 import { computed, ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InviteDialog from '@/components/households/InviteDialog.vue';
 import MemberList from '@/components/households/MemberList.vue';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -103,8 +93,17 @@ function copyInviteCode() {
     }
 }
 
+const showDeleteDialog = ref(false);
+const deleting = ref(false);
+
 function deleteHousehold() {
-    router.delete(destroy.url(props.household.id));
+    deleting.value = true;
+    router.delete(destroy.url(props.household.id), {
+        onFinish: () => {
+            deleting.value = false;
+            showDeleteDialog.value = false;
+        },
+    });
 }
 </script>
 
@@ -169,44 +168,21 @@ function deleteHousehold() {
                             t('households.show.aiSettings')
                         }}</TooltipContent>
                     </Tooltip>
-                    <AlertDialog v-if="household.owner_id === currentUserId">
-                        <Tooltip>
-                            <TooltipTrigger as-child>
-                                <AlertDialogTrigger as-child>
-                                    <Button
-                                        variant="destructive"
-                                        size="icon-sm"
-                                        :aria-label="
-                                            t('households.show.delete')
-                                        "
-                                    >
-                                        <Trash2 aria-hidden="true" />
-                                    </Button>
-                                </AlertDialogTrigger>
-                            </TooltipTrigger>
-                            <TooltipContent>{{
-                                t('households.show.delete')
-                            }}</TooltipContent>
-                        </Tooltip>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>{{
-                                    t('households.show.deleteTitle')
-                                }}</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                    {{ t('households.show.deleteDescription') }}
-                                </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                                <AlertDialogCancel>{{
-                                    t('common.actions.cancel')
-                                }}</AlertDialogCancel>
-                                <AlertDialogAction @click="deleteHousehold">
-                                    {{ t('households.show.delete') }}
-                                </AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
+                    <Tooltip v-if="household.owner_id === currentUserId">
+                        <TooltipTrigger as-child>
+                            <Button
+                                variant="destructive"
+                                size="icon-sm"
+                                :aria-label="t('households.show.delete')"
+                                @click="showDeleteDialog = true"
+                            >
+                                <Trash2 aria-hidden="true" />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>{{
+                            t('households.show.delete')
+                        }}</TooltipContent>
+                    </Tooltip>
                 </div>
             </TooltipProvider>
         </div>
@@ -341,4 +317,13 @@ function deleteHousehold() {
             </div>
         </div>
     </div>
+
+    <ConfirmDialog
+        :open="showDeleteDialog"
+        :title="t('households.show.deleteTitle')"
+        :description="t('households.show.deleteDescription')"
+        :processing="deleting"
+        @update:open="showDeleteDialog = $event"
+        @confirm="deleteHousehold"
+    />
 </template>

@@ -684,10 +684,18 @@ final class HouseholdController extends Controller
      * @param  GetHouseholdSettings  $action  The action responsible for the operation.
      * @return Response The HTTP response.
      */
-    public function editSettings(Household $household, GetHouseholdSettings $action, ManageHouseholdRequest $request): Response
+    public function editSettings(Household $household, GetHouseholdSettings $action, GetHousehold $householdAction, ManageHouseholdRequest $request): Response
     {
+        $settings = $action->execute($household);
+        $details = $householdAction->execute($household);
 
-        return Inertia::render('households/settings/Edit', array_merge($action->execute($household), [
+        return Inertia::render('households/settings/Edit', array_merge($settings, [
+            'household' => array_merge($settings['household'], [
+                'invite_code' => $details->invite_code,
+                'owner_id' => $details->owner_id,
+                'members' => HouseholdMemberResource::collection($details->members)->resolve(),
+                'pending_invitations' => HouseholdInvitationResource::collection($details->pendingInvitations)->resolve(),
+            ]),
             'invite_links' => HouseholdInviteLinkResource::collection(
                 $household->inviteLinks()->orderByDesc('created_at')->get()
             )->resolve(),
@@ -704,6 +712,14 @@ final class HouseholdController extends Controller
      */
     public function updateSettings(UpdateHouseholdSettingsRequest $request, Household $household, UpdateHouseholdSettings $action): RedirectResponse
     {
+        if ($request->boolean('regenerate_invite_code')) {
+            $household->update(['invite_code' => $household->generateInviteCode()]);
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Código de invitación regenerado.']);
+
+            return back();
+        }
+
         $validated = $request->validated();
 
         $data = new UpdateHouseholdSettingsData(

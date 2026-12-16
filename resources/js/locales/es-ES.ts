@@ -263,12 +263,22 @@ export default {
             },
         },
         index: {
-            title: 'Mis Hogares',
+            title: 'Tus hogares',
             description: 'Gestiona tus hogares y hogares compartidos',
-            newHousehold: 'Nuevo Hogar',
+            newHousehold: 'Nuevo hogar',
+            count: '{count} hogar | {count} hogares',
             membersCount: '{count} miembro | {count} miembros',
             enter: 'Entrar',
             details: 'Detalles',
+            settings: 'Ajustes',
+            activate: 'Activar hogar',
+            active: 'Activo',
+            joinTitle: 'Unirse con código',
+            joinDescription:
+                'Introduce el código compartido por otro miembro para entrar en su hogar.',
+            joinCodeLabel: 'Código de invitación',
+            joinCodePlaceholder: 'Ej. HOME-4821',
+            joinSubmit: 'Unirse',
         },
         switcher: {
             myHouseholds: 'Mis hogares',
@@ -338,18 +348,30 @@ export default {
             finish: 'Finalizar',
         },
         settings: {
-            title: 'Configuración del hogar',
+            title: 'Ajustes del hogar',
             description:
-                'Personaliza la información, módulos y tags de tu hogar',
+                'Personaliza la información, módulos, tags y accesos de tu hogar',
             moduleWarnings: 'Advertencias de módulos:',
             dependencyWarnings: 'Advertencias de dependencias:',
-            save: 'Guardar configuración',
+            save: 'Guardar cambios',
             economy: 'Economía',
             economyDescription:
                 'Valores por defecto aplicados a los gastos compartidos del hogar',
+            membersDescription:
+                'Gestiona los permisos de cada persona que forma parte de {name}.',
+            peopleCount: '{count} persona | {count} personas',
+            invitesTitle: 'Invitaciones y acceso',
+            invitesDescription:
+                'Envía invitaciones por correo, comparte el código del hogar y consulta su estado.',
+            codeLabel: 'Código',
+            regenerateCode: 'Regenerar código de invitación',
+            invitationStatus: 'Estado de invitaciones',
+            revokeInvitation: 'Revocar',
             inviteLinks: 'Enlaces de invitación',
             inviteLinksDescription:
                 'Enlaces reutilizables para registrarse en el hogar, con caducidad y límite opcionales',
+            inviteLinksHint:
+                'Puede acceder al contenido indicado. Sus datos personales y permisos en otros hogares se conservan.',
             inviteLinksExpiry: 'Caduca (opcional)',
             inviteLinksMaxUses: 'Máx. registros (opcional)',
             inviteLinksCreate: 'Crear enlace',
@@ -361,32 +383,54 @@ export default {
             inviteLinksRevoked: 'Revocado',
             inviteLinksExpired: 'Caducado o agotado',
             inviteLinksEmpty: 'Todavía no hay enlaces de invitación.',
+            dangerZone: 'Zona de peligro',
+            dangerZoneDescription:
+                'Elimina este hogar de forma permanente junto con sus datos compartidos.',
+            deleteHousehold: 'Eliminar hogar',
+            deleteTitle: '¿Eliminar el hogar {name}?',
+            deleteDescription:
+                'Esta acción no se puede deshacer y eliminará las listas, recetas y gastos compartidos para todos los miembros.',
         },
         form: {
             basicInfo: 'Información básica',
             basicInfoDescription: 'Nombre, descripción e imagen del hogar',
+            activeHousehold: 'Hogar activo',
             name: 'Nombre del hogar',
             namePlaceholder: 'Mi hogar',
             description: 'Descripción',
             descriptionPlaceholder: 'Descripción breve del hogar (opcional)',
             color: 'Color del hogar',
-            colorHint: 'Color de fondo cuando no hay imagen',
+            colorHint:
+                'Se activa al entrar en este hogar para distinguirlo de un vistazo.',
+            colors: {
+                sage: 'Verde Salvia (Por defecto)',
+                terracotta: 'Terracota Cálido',
+                indigo: 'Índigo Pizarra',
+                amber: 'Ámbar Miel',
+                plum: 'Ciruela Suave',
+                ocean: 'Azul Océano',
+            },
             image: 'Imagen del hogar',
             uploadImage: 'Subir imagen',
+            changeImage: 'Cambiar imagen',
+            removeImage: 'Quitar imagen',
         },
         tags: {
             title: 'Tags',
             description: 'Etiquetas para clasificar tu hogar',
             empty: 'No hay tags asignados. Añade algunos para clasificar tu hogar.',
             available: 'Tags disponibles',
+            remove: 'Quitar tag',
             create: 'Crear tag personalizado',
             placeholder: 'Escribe un tag y pulsa Enter',
             add: 'Añadir',
         },
         modules: {
-            title: 'Módulos',
+            title: 'Módulos activos',
             description:
-                'Activa o desactiva los módulos disponibles para este hogar',
+                'Activa solo las herramientas que necesita este hogar.',
+            activeCount: '{count} activos',
+            toggle: 'Activar módulo',
             shopping_lists_label: 'Listas de compra',
             shopping_lists_description:
                 'Gestiona listas de la compra compartidas',
@@ -404,6 +448,8 @@ export default {
         members: {
             admin: 'Admin',
             member: 'Miembro',
+            roleLabel: 'Rol de {name}',
+            removeLabel: 'Quitar a {name} del hogar',
             deleteTitle: 'Eliminar miembro',
             deleteDescription:
                 '¿Estás seguro de que quieres eliminar a {name} del hogar?',
@@ -1403,10 +1449,24 @@ export default {
         },
         roles: {
             indexTitle: 'Gestión de Roles',
+            heading: 'Roles',
+            description:
+                'Define los conjuntos de permisos globales disponibles para los usuarios de la plataforma.',
+            count: '{count} rol | {count} roles',
+            searchPlaceholder: 'Buscar por nombre de rol...',
             create: 'Nuevo rol',
             createTitle: 'Crear rol',
             createSubmit: 'Crear rol',
             name: 'Nombre del rol',
+            nameColumn: 'Nombre',
+            users: 'Usuarios',
+            permissions: 'Permisos',
+            viewPermissions: 'Ver permisos',
+            type: {
+                label: 'Tipo',
+                system: 'Sistema',
+                custom: 'Personalizado',
+            },
             namePlaceholder: 'Ej. Editor de catálogo',
             filterLabel: 'Filtrar permisos',
             filterPlaceholder:
@@ -1418,12 +1478,14 @@ export default {
             noPermissions: 'Ningún permiso coincide con el filtro.',
             modulesSummary:
                 '{modules} módulos disponibles · {permissions} permisos marcados',
-            deleteTitle: '¿Eliminar rol?',
-            deleteDescription:
-                '¿Estás seguro de que quieres eliminar el rol {name}? Esta acción no se puede deshacer.',
         },
         users: {
             indexTitle: 'Gestión de Usuarios',
+            heading: 'Usuarios',
+            description:
+                'Administra cuentas, roles de plataforma y permisos de creación de hogares.',
+            count: '{count} usuario | {count} usuarios',
+            searchPlaceholder: 'Buscar por nombre o email...',
             create: 'Nuevo usuario',
             createTitle: 'Crear usuario',
             createSubmit: 'Crear usuario',
@@ -1441,19 +1503,25 @@ export default {
             canCreateHouseholdsDelegate: 'Delegar al plan',
             canCreateHouseholdsForbid: 'Prohibido',
             suspend: 'Suspender',
-            unsuspend: 'Reactivar',
             block: 'Bloquear',
-            unblock: 'Desbloquear',
-            blockTitle: '¿Bloquear usuario?',
-            blockDescription:
-                '¿Bloquear a {name}? La cuenta pierde el acceso y el email no podrá registrarse de nuevo hasta que se libere el bloqueo.',
-            blockReason: 'Motivo',
-            deleteAlsoBlock:
-                'Bloquear también este email para que no pueda registrarse de nuevo',
+            provider: 'Proveedor',
+            providerLocal: 'Local',
+            roles: 'Roles',
+            noRole: 'Sin rol',
+            statusLabel: 'Estado',
+            created: 'Creado',
+            tabs: {
+                ariaLabel: 'Estado de usuarios',
+                all: 'Todos',
+                pending: 'Pendientes ({count})',
+            },
             status: {
                 active: 'Activa',
                 suspended: 'Suspendida',
                 blocked: 'Bloqueada',
+                approved: 'Aprobado',
+                pending: 'Pendiente',
+                rejected: 'Rechazado',
             },
             deleteTitle: '¿Eliminar usuario?',
             deleteDescription:

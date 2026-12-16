@@ -3,12 +3,13 @@ import { AlertCircle, ChefHat, Receipt, ShoppingCart } from '@lucide/vue';
 import { computed, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import {
     Card,
     CardContent,
+    CardDescription,
     CardHeader,
     CardTitle,
-    CardDescription,
 } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import type { HouseholdModule } from '@/types';
@@ -50,6 +51,10 @@ function toggleModule(module: string, value: boolean) {
     form.value.modules = { ...form.value.modules, [module]: value };
     props.validate(`modules.${module}`);
 }
+
+const activeCount = computed(
+    () => Object.values(form.value.modules).filter((enabled) => enabled).length,
+);
 
 const currentWarnings = computed(() => {
     const modules = form.value.modules;
@@ -111,39 +116,58 @@ const currentWarnings = computed(() => {
 <template>
     <Card>
         <CardHeader>
-            <CardTitle>{{ t('households.modules.title') }}</CardTitle>
-            <CardDescription>{{
-                t('households.modules.description')
-            }}</CardDescription>
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex flex-col gap-1">
+                    <CardTitle>{{ t('households.modules.title') }}</CardTitle>
+                    <CardDescription>
+                        {{ t('households.modules.description') }}
+                    </CardDescription>
+                </div>
+                <Badge variant="secondary" class="shrink-0 tabular-nums">
+                    {{
+                        t('households.modules.activeCount', {
+                            count: activeCount,
+                        })
+                    }}
+                </Badge>
+            </div>
         </CardHeader>
         <CardContent class="grid gap-4">
-            <div
-                v-for="mod in modules"
-                :key="mod.module"
-                class="flex items-center justify-between rounded-lg border p-4"
-            >
-                <div class="flex items-center gap-3">
-                    <div
-                        class="flex h-10 w-10 items-center justify-center rounded-lg bg-muted"
-                    >
-                        <component
-                            :is="getModuleIcon(mod.icon)"
-                            class="h-5 w-5"
-                        />
+            <div class="flex flex-col divide-y divide-border">
+                <div
+                    v-for="mod in modules"
+                    :key="mod.module"
+                    class="flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
+                >
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div
+                            class="flex size-10 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground"
+                        >
+                            <component
+                                :is="getModuleIcon(mod.icon)"
+                                class="size-5"
+                                aria-hidden="true"
+                            />
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-label text-label-md text-foreground">
+                                {{ t(mod.label) }}
+                            </p>
+                            <p
+                                class="font-caption text-caption text-muted-foreground"
+                            >
+                                {{ t(mod.description) }}
+                            </p>
+                        </div>
                     </div>
-                    <div>
-                        <p class="font-medium">{{ t(mod.label) }}</p>
-                        <p class="text-sm text-muted-foreground">
-                            {{ t(mod.description) }}
-                        </p>
-                    </div>
+                    <Switch
+                        :checked="form.modules[mod.module]"
+                        :aria-label="`${t('households.modules.toggle')}: ${t(mod.label)}`"
+                        @update:checked="
+                            (val: boolean) => toggleModule(mod.module, val)
+                        "
+                    />
                 </div>
-                <Switch
-                    :checked="form.modules[mod.module]"
-                    @update:checked="
-                        (val: boolean) => toggleModule(mod.module, val)
-                    "
-                />
             </div>
 
             <!-- Warnings when toggling modules -->
