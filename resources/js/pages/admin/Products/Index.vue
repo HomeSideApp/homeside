@@ -1,30 +1,27 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import { ArrowUpDown, Pencil, Plus, Trash2 } from '@lucide/vue';
-import {
-    columnVisibilityFeature,
-    createColumnHelper,
-    rowSortingFeature,
-    sortFn_alphanumeric,
-    sortFn_text,
-    tableFeatures,
-} from '@tanstack/vue-table';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ArrowUpDown, Pencil, Plus, Trash2, X } from '@lucide/vue';
+import { createColumnHelper } from '@tanstack/vue-table';
 import type { ColumnDef } from '@tanstack/vue-table';
-import { computed, h, ref } from 'vue';
+import { computed, h, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import IconAction from '@/components/admin/IconAction.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import DataTable from '@/components/DataTable.vue';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -32,19 +29,25 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useAuthorization } from '@/composables/useAuthorization';
 import { productIconUrl } from '@/lib/product-icons';
 import {
-    create as createProduct,
-    edit as editProduct,
+    categories as categoriesIndex,
+    products as productsIndex,
+} from '@/routes/admin';
+import {
+    destroy as destroyProduct,
+    store as storeProduct,
+    update as updateProduct,
 } from '@/routes/admin/products';
-import type { Paginated } from '@/types';
+import type { IconOption, Paginated } from '@/types';
 
 interface Product {
     id: string;
     name: string;
     icon: string | null;
     is_active: boolean;
-    category?: { id: string; name: string } | null;
+    category?: { id: string; name: string; color?: string } | null;
 }
 
 interface Category {
@@ -52,11 +55,10 @@ interface Category {
     name: string;
 }
 
-const { t } = useI18n();
-
 const props = defineProps<{
     products: Paginated<Product>;
     categories: Category[];
+    icons?: IconOption[];
     filters: {
         search?: string;
         perPage?: number;
@@ -68,16 +70,134 @@ defineOptions({
     layout: { breadcrumbs: [{ title: 'Productos', href: '/admin/products' }] },
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const features = tableFeatures({
-    columnVisibilityFeature,
-    rowSortingFeature,
-    sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text },
+const { t } = useI18n();
+const { can } = useAuthorization();
+
+const allIcons = computed(() => props.icons ?? []);
+const loadingIcons = ref(props.icons === undefined);
+const iconSearch = ref('');
+
+const filteredIcons = computed(() => {
+    if (!iconSearch.value.trim()) {
+        return allIcons.value;
+    }
+
+    const query = iconSearch.value.toLowerCase();
+
+    return allIcons.value.filter((icon) =>
+        icon.name.toLowerCase().includes(query),
+    );
 });
 
-const columnHelper = createColumnHelper<typeof features, Product>();
+onMounted(() => {
+    if (props.icons !== undefined) {
+        return;
+    }
 
-const columns: ColumnDef<typeof features, Product, any>[] = [
+    router.reload({
+        only: ['icons'],
+        onFinish: () => {
+            loadingIcons.value = false;
+        },
+    });
+});
+
+const showFormDialog = ref(false);
+const editingProduct = ref<Product | null>(null);
+const form = useForm('post', storeProduct.url(), {
+    name: '',
+    category_id: null as string | null,
+    icon: null as string | null,
+    is_active: true,
+});
+
+const selectedIconUrl = computed(() => productIconUrl(form.icon));
+
+function openCreateDialog(): void {
+    editingProduct.value = null;
+    form.reset();
+    form.clearErrors();
+    form.name = '';
+    form.category_id = null;
+    form.icon = null;
+    form.is_active = true;
+    iconSearch.value = '';
+    showFormDialog.value = true;
+}
+
+function openEditDialog(product: Product): void {
+    editingProduct.value = product;
+    form.clearErrors();
+    form.name = product.name;
+    form.category_id = product.category?.id ?? null;
+    form.icon = product.icon;
+    form.is_active = product.is_active;
+    iconSearch.value = '';
+    showFormDialog.value = true;
+}
+
+function selectIcon(iconName: string): void {
+    form.icon = iconName;
+    form.clearErrors('icon');
+}
+
+function clearIcon(): void {
+    form.icon = null;
+    form.clearErrors('icon');
+}
+
+function submitForm(): void {
+    if (editingProduct.value) {
+        form.put(updateProduct(editingProduct.value.id).url, {
+            preserveScroll: true,
+            onSuccess: () => {
+                showFormDialog.value = false;
+                editingProduct.value = null;
+                form.reset();
+            },
+        });
+
+        return;
+    }
+
+    form.post(storeProduct.url(), {
+        preserveScroll: true,
+        onSuccess: () => {
+            showFormDialog.value = false;
+            form.reset();
+        },
+    });
+}
+
+const showDeleteDialog = ref(false);
+const deleting = ref(false);
+const productToDelete = ref<Product | null>(null);
+
+function openDeleteDialog(product: Product): void {
+    productToDelete.value = product;
+    showDeleteDialog.value = true;
+}
+
+function confirmDelete(): void {
+    if (!productToDelete.value) {
+        return;
+    }
+
+    deleting.value = true;
+
+    router.delete(destroyProduct(productToDelete.value.id).url, {
+        preserveScroll: true,
+        onFinish: () => {
+            deleting.value = false;
+            showDeleteDialog.value = false;
+            productToDelete.value = null;
+        },
+    });
+}
+
+const columnHelper = createColumnHelper<any, Product>();
+
+const columns: ColumnDef<any, Product, any>[] = [
     columnHelper.accessor('name', {
         header: ({ column }) =>
             h(
@@ -93,21 +213,21 @@ const columns: ColumnDef<typeof features, Product, any>[] = [
                 ],
             ),
         cell: ({ row }) =>
-            h('div', { class: 'font-medium' }, row.getValue('name')),
+            h(
+                'div',
+                { class: 'font-label text-label-md text-foreground' },
+                row.getValue('name'),
+            ),
     }),
     columnHelper.accessor('category', {
         header: () => t('admin.products.category'),
         cell: ({ row }) => {
-            const category = row.getValue('category') as {
-                id: string;
-                name: string;
-                color?: string;
-            } | null;
+            const category = row.getValue('category') as Product['category'];
 
             if (!category) {
                 return h(
                     'div',
-                    { class: 'text-sm text-muted-foreground' },
+                    { class: 'text-body-sm text-muted-foreground' },
                     '-',
                 );
             }
@@ -115,15 +235,17 @@ const columns: ColumnDef<typeof features, Product, any>[] = [
             return h(
                 'span',
                 {
-                    class: 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-                    style: {
-                        backgroundColor: category.color
-                            ? `${category.color}20`
-                            : undefined,
-                        color: category.color ?? undefined,
-                    },
+                    class: 'inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-0.5 font-caption text-caption text-secondary-foreground',
                 },
-                category.name,
+                [
+                    category.color
+                        ? h('span', {
+                              class: 'size-2 shrink-0 rounded-full',
+                              style: { backgroundColor: category.color },
+                          })
+                        : null,
+                    h('span', {}, category.name),
+                ],
             );
         },
     }),
@@ -131,47 +253,60 @@ const columns: ColumnDef<typeof features, Product, any>[] = [
         header: () => t('admin.products.icon'),
         cell: ({ row }) => {
             const icon = row.getValue('icon') as string | null;
-
             const url = productIconUrl(icon);
 
             if (!url) {
                 return h(
                     'div',
-                    { class: 'text-sm text-muted-foreground' },
+                    { class: 'text-body-sm text-muted-foreground' },
                     '-',
                 );
             }
 
-            return h('img', {
-                src: url,
-                alt: icon,
-                class: 'h-6 w-6 object-contain',
-                onerror: ($event: Event) => {
-                    ($event.target as HTMLImageElement).style.display = 'none';
+            return h(
+                'span',
+                {
+                    class: 'inline-flex size-8 items-center justify-center rounded-md bg-secondary text-foreground',
                 },
-            });
+                [
+                    h('img', {
+                        src: url,
+                        alt: icon ?? '',
+                        class: 'size-4 object-contain',
+                        onerror: ($event: Event) => {
+                            ($event.target as HTMLImageElement).style.display =
+                                'none';
+                        },
+                    }),
+                ],
+            );
         },
     }),
     columnHelper.accessor('is_active', {
-        header: 'Estado',
+        header: () => t('admin.products.status'),
         cell: ({ row }) => {
             const isActive = row.getValue('is_active') as boolean;
 
             return h(
-                'span',
+                Badge,
                 {
+                    variant: 'secondary',
                     class: isActive
-                        ? 'inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-300'
-                        : 'inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900 dark:text-red-300',
+                        ? 'bg-accent text-accent-foreground'
+                        : 'bg-muted text-muted-foreground',
                 },
-                () => (isActive ? 'Activo' : 'Inactivo'),
+                () =>
+                    isActive
+                        ? t('admin.products.active')
+                        : t('admin.products.inactive'),
             );
         },
     }),
     columnHelper.display({
         id: 'actions',
         enableHiding: false,
-        header: () => h('div', { class: 'text-right' }, 'Acciones'),
+        header: () =>
+            h('div', { class: 'text-right' }, t('common.actions.title')),
         cell: ({ row }) => {
             const product = row.original;
 
@@ -179,8 +314,8 @@ const columns: ColumnDef<typeof features, Product, any>[] = [
                 h(
                     IconAction,
                     {
-                        href: editProduct.url(product.id),
                         label: `${t('common.actions.edit')}: ${product.name}`,
+                        onClick: () => openEditDialog(product),
                     },
                     { default: () => h(Pencil, { 'aria-hidden': 'true' }) },
                 ),
@@ -197,63 +332,39 @@ const columns: ColumnDef<typeof features, Product, any>[] = [
         },
     }),
 ];
-
-const showDeleteDialog = ref(false);
-const productToDelete = ref<Product | null>(null);
-
-function openDeleteDialog(product: Product) {
-    productToDelete.value = product;
-    showDeleteDialog.value = true;
-}
-
-function confirmDelete() {
-    if (productToDelete.value) {
-        router.delete(`/admin/products/${productToDelete.value.id}`);
-    }
-
-    showDeleteDialog.value = false;
-    productToDelete.value = null;
-}
-function updateCategory(value: string) {
-    const url = new URL(window.location.href);
-
-    if (value && value !== 'all') {
-        url.searchParams.set('category', value);
-    } else {
-        url.searchParams.delete('category');
-    }
-
-    url.searchParams.delete('page');
-    router.get(
-        url.pathname + url.search,
-        {},
-        {
-            preserveState: true,
-            replace: true,
-        },
-    );
-}
-
-const selectedCategory = computed({
-    get: () => props.filters.category ?? 'all',
-    set: (value: string) => updateCategory(value),
-});
 </script>
 
 <template>
     <Head :title="t('admin.products.indexTitle')" />
 
     <div class="flex flex-col gap-6 px-8 py-6">
-        <div class="flex items-center justify-between gap-3">
-            <h1 class="text-2xl font-bold">{{ t('admin.products.title') }}</h1>
-            <IconAction
-                :href="createProduct.url()"
-                :label="t('admin.products.newProduct')"
-                permission="admin.products"
-                variant="default"
+        <div
+            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+        >
+            <div class="flex min-w-0 items-start gap-2.5">
+                <Heading
+                    variant="small"
+                    :title="t('admin.products.heading')"
+                    :description="t('admin.products.description')"
+                />
+                <Badge variant="secondary" class="mt-0.5 shrink-0 tabular-nums">
+                    {{
+                        t('admin.products.count', {
+                            count: products.total,
+                        })
+                    }}
+                </Badge>
+            </div>
+
+            <Button
+                v-if="can('admin.products')"
+                type="button"
+                class="shrink-0"
+                @click="openCreateDialog"
             >
                 <Plus aria-hidden="true" />
-            </IconAction>
+                {{ t('admin.products.newProduct') }}
+            </Button>
         </div>
 
         <DataTable
@@ -271,51 +382,210 @@ const selectedCategory = computed({
             :search-placeholder="t('admin.products.searchPlaceholder')"
         >
             <template #filters>
-                <Select v-model="selectedCategory">
-                    <SelectTrigger class="h-9 w-[180px]">
-                        <SelectValue
-                            :placeholder="t('admin.products.allCategories')"
-                        />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">{{
-                            t('admin.products.allCategories')
-                        }}</SelectItem>
-                        <SelectItem
-                            v-for="cat in categories"
-                            :key="cat.id"
-                            :value="cat.id"
-                        >
-                            {{ cat.name }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
+                <nav
+                    class="inline-flex shrink-0 gap-1 rounded-md bg-secondary p-1"
+                    :aria-label="t('admin.products.catalogSections')"
+                >
+                    <Link
+                        :href="productsIndex.url()"
+                        aria-current="page"
+                        class="rounded-sm bg-card px-3.5 py-1.5 font-caption text-caption text-foreground tabular-nums shadow-sm"
+                    >
+                        {{
+                            t('admin.products.count', {
+                                count: props.products.total,
+                            })
+                        }}
+                    </Link>
+                    <Link
+                        :href="categoriesIndex.url()"
+                        class="rounded-sm px-3.5 py-1.5 font-caption text-caption text-muted-foreground tabular-nums hover:text-foreground"
+                    >
+                        {{
+                            t('admin.categories.count', {
+                                count: props.categories.length,
+                            })
+                        }}
+                    </Link>
+                </nav>
             </template>
         </DataTable>
     </div>
 
-    <AlertDialog v-model:open="showDeleteDialog">
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>{{
-                    t('admin.products.deleteTitle')
-                }}</AlertDialogTitle>
-                <AlertDialogDescription>
+    <Dialog v-model:open="showFormDialog">
+        <DialogContent class="sm:max-w-lg">
+            <DialogHeader>
+                <DialogTitle>
                     {{
-                        t('admin.products.deleteDescription', {
-                            name: productToDelete?.name,
-                        })
+                        editingProduct
+                            ? t('admin.products.editTitle')
+                            : t('admin.products.createTitle')
                     }}
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>{{
-                    t('common.actions.cancel')
-                }}</AlertDialogCancel>
-                <AlertDialogAction @click="confirmDelete">{{
-                    t('common.actions.delete')
-                }}</AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-    </AlertDialog>
+                </DialogTitle>
+            </DialogHeader>
+
+            <form class="flex flex-col gap-4" @submit.prevent="submitForm">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div class="flex flex-col gap-1.5">
+                        <Label for="product-name">
+                            {{ t('admin.products.name') }}
+                        </Label>
+                        <Input
+                            id="product-name"
+                            v-model="form.name"
+                            required
+                            :placeholder="t('admin.products.namePlaceholder')"
+                            @blur="form.validate('name')"
+                            @input="form.validate('name')"
+                        />
+                        <InputError :message="form.errors.name" />
+                    </div>
+
+                    <div class="flex flex-col gap-1.5">
+                        <Label for="product-category">
+                            {{ t('admin.products.category') }}
+                        </Label>
+                        <Select
+                            v-model="form.category_id"
+                            @update:model-value="form.validate('category_id')"
+                        >
+                            <SelectTrigger id="product-category" class="w-full">
+                                <SelectValue
+                                    :placeholder="
+                                        t('admin.products.categoryPlaceholder')
+                                    "
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="null">
+                                    {{ t('admin.products.noCategory') }}
+                                </SelectItem>
+                                <SelectItem
+                                    v-for="category in categories"
+                                    :key="category.id"
+                                    :value="category.id"
+                                >
+                                    {{ category.name }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <InputError :message="form.errors.category_id" />
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <Label>{{ t('admin.products.icon') }}</Label>
+                        <div
+                            v-if="form.icon"
+                            class="flex min-w-0 items-center gap-2"
+                        >
+                            <img
+                                v-if="selectedIconUrl"
+                                :src="selectedIconUrl"
+                                :alt="form.icon"
+                                class="size-6 shrink-0 object-contain"
+                            />
+                            <span
+                                class="truncate font-code text-code text-muted-foreground"
+                            >
+                                {{ form.icon }}
+                            </span>
+                            <IconAction
+                                :label="t('admin.products.remove')"
+                                @click="clearIcon"
+                            >
+                                <X aria-hidden="true" />
+                            </IconAction>
+                        </div>
+                    </div>
+
+                    <Input
+                        v-model="iconSearch"
+                        type="search"
+                        :placeholder="t('admin.products.searchIcon')"
+                    />
+
+                    <div
+                        v-if="loadingIcons"
+                        class="text-body-sm text-muted-foreground"
+                    >
+                        {{ t('admin.products.loadingIcons') }}
+                    </div>
+                    <div
+                        v-else-if="filteredIcons.length === 0"
+                        class="text-body-sm text-muted-foreground"
+                    >
+                        {{ t('admin.products.noIcons') }}
+                    </div>
+                    <div
+                        v-else
+                        class="grid max-h-56 grid-cols-6 gap-2 overflow-y-auto rounded-md border border-border bg-background p-2"
+                    >
+                        <button
+                            v-for="icon in filteredIcons"
+                            :key="icon.name"
+                            type="button"
+                            :aria-label="icon.name"
+                            :title="icon.name"
+                            :aria-pressed="form.icon === icon.name"
+                            class="flex h-10 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                form.icon === icon.name
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'border-border bg-secondary text-foreground hover:bg-accent'
+                            "
+                            @click="selectIcon(icon.name)"
+                        >
+                            <img
+                                :src="icon.url"
+                                alt=""
+                                class="size-4 object-contain"
+                                loading="lazy"
+                            />
+                        </button>
+                    </div>
+                    <InputError :message="form.errors.icon" />
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                    <Label class="cursor-pointer pt-1">
+                        <Checkbox v-model="form.is_active" />
+                        {{ t('admin.products.activeProduct') }}
+                    </Label>
+                    <InputError :message="form.errors.is_active" />
+                </div>
+
+                <DialogFooter class="gap-2 border-t border-border pt-3">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="showFormDialog = false"
+                    >
+                        {{ t('common.actions.cancel') }}
+                    </Button>
+                    <Button type="submit" :disabled="form.processing">
+                        {{
+                            editingProduct
+                                ? t('admin.products.saveChanges')
+                                : t('admin.products.create')
+                        }}
+                    </Button>
+                </DialogFooter>
+            </form>
+        </DialogContent>
+    </Dialog>
+
+    <ConfirmDialog
+        :open="showDeleteDialog"
+        :title="t('admin.products.deleteTitle')"
+        :description="
+            t('admin.products.deleteDescription', {
+                name: productToDelete?.name,
+            })
+        "
+        :processing="deleting"
+        @update:open="showDeleteDialog = $event"
+        @confirm="confirmDelete"
+    />
 </template>

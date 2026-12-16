@@ -244,9 +244,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // Admin: Productos (no necesitan household)
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('products', [AdminProductController::class, 'index'])->middleware('permission:admin.products')->name('products');
-        Route::get('products/create', [AdminProductController::class, 'create'])->middleware('permission:admin.products.create')->name('products.create');
         Route::post('products', [AdminProductController::class, 'store'])->middleware('permission:admin.products.store')->name('products.store');
-        Route::get('products/{product}/edit', [AdminProductController::class, 'edit'])->middleware('permission:admin.products.edit')->name('products.edit');
         Route::put('products/{product}', [AdminProductController::class, 'update'])->middleware('permission:admin.products.update')->name('products.update');
         Route::delete('products/{product}', [AdminProductController::class, 'destroy'])->middleware('permission:admin.products.destroy')->name('products.destroy');
         Route::get('products/pending', [AdminProductController::class, 'pending'])->middleware('permission:admin.products.pending')->name('products.pending');
