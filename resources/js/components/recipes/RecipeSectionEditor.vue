@@ -4,7 +4,6 @@ import { toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
 interface RecipeSection {
@@ -46,55 +45,61 @@ function getSectionError(index: number, field: string): string | undefined {
 </script>
 
 <template>
-    <div class="space-y-4">
-        <div class="flex items-center justify-between">
-            <h3 class="text-sm font-medium">Secciones</h3>
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                @click="addSection"
-            >
-                <Plus class="mr-2 h-4 w-4" />
-                {{ t('recipes.sectionEditor.add') }}
-            </Button>
-        </div>
-
+    <div class="flex flex-col gap-3">
         <div
             v-if="sections.length === 0"
-            class="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground"
+            class="rounded-md border border-dashed border-border p-4 text-center font-body text-body-sm text-muted-foreground"
         >
-            No hay secciones. Puedes organizar ingredientes y pasos en
-            secciones.
+            {{ t('recipes.sectionEditor.empty') }}
         </div>
 
-        <div
-            v-for="(section, index) in sections"
-            :key="section.client_id"
-            class="flex items-end gap-2"
-        >
-            <Field class="flex-1">
-                <FieldLabel :for="`section-name-${index}`">{{
-                    t('recipes.sectionEditor.name')
-                }}</FieldLabel>
-                <Input
-                    :id="`section-name-${index}`"
-                    v-model="section.name"
-                    placeholder="Ej: Para el relleno, Para la salsa..."
-                    @blur="validate(`sections.${index}.name`)"
-                    @input="validate(`sections.${index}.name`)"
-                />
-                <InputError :message="getSectionError(index, 'name')" />
-            </Field>
-            <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                class="h-9 w-9 text-destructive"
-                @click="removeSection(index)"
+        <div v-else class="flex flex-col gap-2">
+            <div
+                v-for="(section, index) in sections"
+                :key="section.client_id"
+                class="flex items-start gap-2"
             >
-                <Trash2 class="h-4 w-4" />
-            </Button>
+                <span
+                    class="mt-2 w-6 shrink-0 text-center font-caption text-caption text-muted-foreground tabular-nums"
+                >
+                    {{ index + 1 }}
+                </span>
+                <div class="min-w-0 flex-1">
+                    <Input
+                        :id="`section-name-${index}`"
+                        v-model="section.name"
+                        class="h-9"
+                        :placeholder="
+                            t('recipes.sectionEditor.namePlaceholder')
+                        "
+                        :aria-label="t('recipes.sectionEditor.name')"
+                        @blur="validate(`sections.${index}.name`)"
+                        @input="validate(`sections.${index}.name`)"
+                    />
+                    <InputError :message="getSectionError(index, 'name')" />
+                </div>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    class="mt-0.5 text-muted-foreground hover:text-destructive"
+                    :aria-label="t('recipes.sectionEditor.remove')"
+                    @click="removeSection(index)"
+                >
+                    <Trash2 aria-hidden="true" />
+                </Button>
+            </div>
         </div>
+
+        <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            class="self-start"
+            @click="addSection"
+        >
+            <Plus aria-hidden="true" />
+            {{ t('recipes.sectionEditor.add') }}
+        </Button>
     </div>
 </template>

@@ -4,7 +4,6 @@ export interface RecipeData {
     name: string;
     description: string | null;
     servings: number | null;
-    is_public: boolean;
     cover_image_url: string | null;
     yield_text: string | null;
     prep_time_seconds: number | null;
@@ -75,13 +74,12 @@ export interface RecipeData {
 
 <script setup lang="ts">
 import { Link, useForm } from '@inertiajs/vue3';
-import { BookOpen, FolderTree, Plus } from '@lucide/vue';
+import { ArrowLeft, BookOpen, Plus, Trash2 } from '@lucide/vue';
 import type { AcceptableValue } from 'reka-ui';
-import { computed, nextTick, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import RecipeAiGenerator from '@/components/recipes/RecipeAiGenerator.vue';
-import RecipeFormSidebar from '@/components/recipes/RecipeFormSidebar.vue';
 import RecipeImageUploader from '@/components/recipes/RecipeImageUploader.vue';
 import RecipeIngredientsEditor from '@/components/recipes/RecipeIngredientsEditor.vue';
 import RecipeSectionEditor from '@/components/recipes/RecipeSectionEditor.vue';
@@ -89,13 +87,13 @@ import RecipeStepsEditor from '@/components/recipes/RecipeStepsEditor.vue';
 import TimeInput from '@/components/recipes/TimeInput.vue';
 import {
     Accordion,
+    AccordionContent,
     AccordionItem,
     AccordionTrigger,
-    AccordionContent,
 } from '@/components/ui/accordion';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -106,7 +104,6 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { vCan } from '@/directives/can';
-import { index as collectionsIndex } from '@/routes/recipes/collections';
 
 interface Product {
     id: string;
@@ -146,7 +143,6 @@ const props = withDefaults(
             name: string;
             collection_path: string | null;
         }>;
-        collections?: Array<{ id: string; path: string }>;
     }>(),
     {
         cookware: () => [],
@@ -154,11 +150,30 @@ const props = withDefaults(
         aiExtraPrompt: null,
         submitPermission: '',
         referenceRecipes: () => [],
-        collections: () => [],
     },
 );
 
 const { t } = useI18n();
+
+const isEdit = computed(() => props.method.toUpperCase() === 'PUT');
+const cancelHref = computed(() =>
+    props.recipe?.id ? `/recipes/${props.recipe.id}` : '/recipes',
+);
+const headerTitle = computed(() =>
+    isEdit.value
+        ? t('recipes.form.editorTitleEdit', {
+              name: props.recipe?.name ?? '',
+          })
+        : t('recipes.form.editorTitle'),
+);
+
+const defaultOpenSections = [
+    'classification',
+    'sections',
+    'ingredients',
+    'cookware',
+    'steps',
+];
 
 function generateClientId(): string {
     return crypto.randomUUID();
@@ -182,7 +197,6 @@ const form = useForm(submitMethod, props.action, {
     name: props.recipe?.name ?? '',
     description: props.recipe?.description ?? '',
     servings: props.recipe?.servings ?? null,
-    is_public: props.recipe?.is_public ?? false,
     yield_text: props.recipe?.yield_text ?? '',
     prep_time_seconds: props.recipe?.prep_time_seconds ?? null,
     cook_time_seconds: props.recipe?.cook_time_seconds ?? null,
@@ -193,6 +207,7 @@ const form = useForm(submitMethod, props.action, {
     cuisine: props.recipe?.cuisine ?? '',
     cooking_method: props.recipe?.cooking_method ?? '',
     recipe_category: props.recipe?.recipe_category ?? '',
+    // Kept hidden so editing a recipe preserves its existing collection.
     collection_path: props.recipe?.collection_path ?? '',
     author: props.recipe?.author ?? '',
     source_url: props.recipe?.source_url ?? '',
@@ -302,6 +317,8 @@ if (form.sections.length > 0) {
 
 const sections = computed(() => form.sections);
 
+const tagInput = ref('');
+
 function cleanErrorMessage(message: string): string {
     // Strip Laravel's default field path prefix from messages like "The field steps.0.ingredients.0 ..."
     return message.replace(/^(El campo |The )\S+ (field )?/i, '').trim();
@@ -315,6 +332,11 @@ function addTag(tag: string) {
     }
 }
 
+function addTagFromInput() {
+    addTag(tagInput.value);
+    tagInput.value = '';
+}
+
 function removeTag(index: number) {
     form.tags.splice(index, 1);
 }
@@ -326,6 +348,7 @@ function handleTagKeydown(event: KeyboardEvent) {
         event.preventDefault();
         addTag(target.value);
         target.value = '';
+        tagInput.value = '';
     }
 }
 
@@ -422,347 +445,521 @@ function handleAiGenerated(recipe: any) {
         order: c.order,
     }));
 }
-
-// --- Sidebar & accordion navigation ---
-
-const formSections = [
-    { id: 'cover_image', label: t('recipes.form.imageCover') },
-    { id: 'basic_data', label: t('recipes.form.basicData') },
-    { id: 'organization', label: t('recipes.form.organization') },
-    { id: 'ingredients', label: t('recipes.form.ingredients') },
-    { id: 'steps', label: t('recipes.form.steps') },
-    { id: 'cookware', label: t('recipes.form.cookware') },
-    { id: 'recipe_sections', label: t('recipes.form.sections') },
-    { id: 'tags', label: t('recipes.form.tags') },
-    { id: 'metadata', label: t('recipes.form.metadata') },
-];
-
-const defaultOpenSections = [
-    'cover_image',
-    'basic_data',
-    'organization',
-    'ingredients',
-    'steps',
-];
-
-const activeAccordionItems = ref<string[]>(defaultOpenSections);
-
-const activeSection = ref('cover_image');
-
-function scrollToSection(sectionId: string): void {
-    // Ensure the section's accordion item is open
-    if (!activeAccordionItems.value.includes(sectionId)) {
-        activeAccordionItems.value = [...activeAccordionItems.value, sectionId];
-    }
-
-    nextTick(() => {
-        const element = document.getElementById(
-            `accordion-trigger-${sectionId}`,
-        );
-        element?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        activeSection.value = sectionId;
-    });
-}
 </script>
 
 <template>
-    <form
-        id="recipe-form"
-        method="POST"
-        :action="props.action"
-        @submit.prevent="handleSubmit"
-        class="space-y-8"
-    >
-        <!-- Errores de validación -->
-        <div
-            v-if="form.hasErrors"
-            class="rounded-md border border-destructive/50 bg-destructive/10 p-4"
+    <div class="flex min-h-0 flex-col">
+        <header
+            class="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 border-b border-border bg-card px-4 py-4 sm:px-8"
         >
-            <p class="mb-2 text-sm font-medium text-destructive">
-                {{ t('recipes.form.errors') }}
-            </p>
-            <ul
-                class="list-inside list-disc space-y-1 text-sm text-destructive"
-            >
-                <li v-for="(message, key) in form.errors" :key="key">
-                    {{ cleanErrorMessage(message ?? '') }}
-                </li>
-            </ul>
-        </div>
-
-        <div class="flex flex-col gap-8 lg:flex-row lg:items-start">
-            <!-- Sidebar -->
-            <div
-                class="hidden lg:sticky lg:top-6 lg:flex lg:w-48 lg:shrink-0 lg:flex-col"
-            >
-                <RecipeFormSidebar
-                    :active-section="activeSection"
-                    :sections="formSections"
-                    @navigate="scrollToSection"
-                />
-                <div class="mt-6 space-y-2">
-                    <RecipeAiGenerator
-                        :has-provider="props.hasAiProvider ?? false"
-                        :extra-prompt="props.aiExtraPrompt"
-                        @generated="handleAiGenerated"
-                    />
-                    <Button
-                        type="submit"
-                        form="recipe-form"
-                        class="w-full"
-                        v-can="props.submitPermission ?? ''"
+            <div class="flex min-w-0 items-center gap-3">
+                <Button
+                    variant="outline"
+                    size="icon"
+                    as-child
+                    :aria-label="t('common.actions.back')"
+                >
+                    <Link :href="cancelHref">
+                        <ArrowLeft aria-hidden="true" />
+                    </Link>
+                </Button>
+                <div class="min-w-0">
+                    <h1
+                        class="truncate font-headline text-headline-md text-foreground"
                     >
-                        {{
-                            props.method.toUpperCase() === 'POST'
-                                ? t('recipes.form.create')
-                                : t('recipes.form.save')
-                        }}
-                    </Button>
-                    <Button variant="outline" class="w-full" as-child>
-                        <Link
-                            :href="
-                                props.method.toUpperCase() === 'POST'
-                                    ? '/recipes'
-                                    : '#'
-                            "
-                            >{{ t('common.actions.cancel') }}</Link
-                        >
-                    </Button>
+                        {{ headerTitle }}
+                    </h1>
+                    <p class="font-caption text-caption text-muted-foreground">
+                        {{ t('recipes.form.subtitle') }}
+                    </p>
                 </div>
             </div>
 
-            <!-- Contenido principal -->
-            <div class="min-w-0 flex-1 space-y-0">
-                <Accordion
-                    v-model="activeAccordionItems"
-                    type="multiple"
-                    :default-value="defaultOpenSections"
+            <div class="flex flex-wrap items-center gap-2">
+                <slot name="actions" />
+                <RecipeAiGenerator
+                    :has-provider="props.hasAiProvider ?? false"
+                    :extra-prompt="props.aiExtraPrompt"
+                    @generated="handleAiGenerated"
+                />
+                <Button
+                    type="submit"
+                    form="recipe-form"
+                    v-can="props.submitPermission ?? ''"
                 >
+                    {{
+                        isEdit
+                            ? t('recipes.form.save')
+                            : t('recipes.form.create')
+                    }}
+                </Button>
+            </div>
+        </header>
+
+        <form
+            id="recipe-form"
+            method="POST"
+            :action="props.action"
+            class="mx-auto flex w-full max-w-content-max flex-col gap-6 px-4 py-6 sm:px-8"
+            @submit.prevent="handleSubmit"
+        >
+            <!-- Errores de validación -->
+            <div
+                v-if="form.hasErrors"
+                class="rounded-md border border-destructive/50 bg-destructive/10 p-4"
+            >
+                <p class="mb-2 font-label text-label-md text-destructive">
+                    {{ t('recipes.form.errors') }}
+                </p>
+                <ul
+                    class="list-inside list-disc space-y-1 font-body text-body-sm text-destructive"
+                >
+                    <li v-for="(message, key) in form.errors" :key="key">
+                        {{ cleanErrorMessage(message ?? '') }}
+                    </li>
+                </ul>
+            </div>
+
+            <Accordion
+                type="multiple"
+                :default-value="defaultOpenSections"
+                class="grid grid-cols-12 items-start gap-6"
+            >
+                <!-- Left column -->
+                <section class="col-span-12 flex flex-col gap-5 lg:col-span-5">
                     <!-- Imagen de portada -->
-                    <AccordionItem value="cover_image">
-                        <AccordionTrigger
-                            :id="'accordion-trigger-cover_image'"
-                            >{{
-                                t('recipes.form.imageCover')
-                            }}</AccordionTrigger
-                        >
-                        <AccordionContent>
-                            <RecipeImageUploader
-                                :model-value="form.cover_image"
-                                :current-url="recipe?.cover_image_url"
-                                :error="form.errors.cover_image"
-                                @update:model-value="
-                                    (val: File | null) => {
-                                        form.cover_image = val;
-                                    }
-                                "
+                    <RecipeImageUploader
+                        :model-value="form.cover_image"
+                        :current-url="recipe?.cover_image_url"
+                        :error="form.errors.cover_image"
+                        @update:model-value="
+                            (val: File | null) => {
+                                form.cover_image = val;
+                            }
+                        "
+                    />
+
+                    <!-- Datos generales -->
+                    <div
+                        class="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
+                    >
+                        <h2 class="font-title text-title-md text-foreground">
+                            {{ t('recipes.form.generalData') }}
+                        </h2>
+
+                        <Field>
+                            <FieldLabel for="name">{{
+                                t('recipes.form.name')
+                            }}</FieldLabel>
+                            <Input
+                                id="name"
+                                v-model="form.name"
+                                required
+                                :placeholder="t('recipes.form.namePlaceholder')"
+                                @blur="form.validate('name')"
+                                @input="form.validate('name')"
                             />
-                        </AccordionContent>
-                    </AccordionItem>
+                            <InputError :message="form.errors.name" />
+                        </Field>
 
-                    <!-- Datos básicos -->
-                    <AccordionItem value="basic_data">
-                        <AccordionTrigger
-                            :id="'accordion-trigger-basic_data'"
-                            >{{ t('recipes.form.basicData') }}</AccordionTrigger
+                        <Field>
+                            <FieldLabel for="description">{{
+                                t('recipes.form.description')
+                            }}</FieldLabel>
+                            <Textarea
+                                id="description"
+                                v-model="form.description"
+                                :placeholder="
+                                    t('recipes.form.descriptionPlaceholder')
+                                "
+                                rows="2"
+                                @blur="form.validate('description')"
+                            />
+                            <InputError :message="form.errors.description" />
+                        </Field>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <Field>
+                                <FieldLabel for="servings">{{
+                                    t('recipes.form.servings')
+                                }}</FieldLabel>
+                                <Input
+                                    id="servings"
+                                    :model-value="form.servings ?? undefined"
+                                    type="number"
+                                    min="1"
+                                    :placeholder="
+                                        t('recipes.form.servingsPlaceholder')
+                                    "
+                                    @update:model-value="
+                                        (val: string | number) => {
+                                            form.servings = val
+                                                ? Number(val)
+                                                : null;
+                                            form.validate('servings');
+                                        }
+                                    "
+                                />
+                                <InputError :message="form.errors.servings" />
+                            </Field>
+
+                            <Field>
+                                <FieldLabel for="yield_text">{{
+                                    t('recipes.form.yieldText')
+                                }}</FieldLabel>
+                                <Input
+                                    id="yield_text"
+                                    v-model="form.yield_text"
+                                    :placeholder="
+                                        t('recipes.form.yieldPlaceholder')
+                                    "
+                                    @blur="form.validate('yield_text')"
+                                    @input="form.validate('yield_text')"
+                                />
+                                <InputError :message="form.errors.yield_text" />
+                            </Field>
+                        </div>
+
+                        <div
+                            class="flex flex-col gap-3 border-t border-border pt-2"
                         >
-                        <AccordionContent>
-                            <FieldGroup>
-                                <div
-                                    class="grid grid-cols-1 gap-4 sm:grid-cols-2"
+                            <Field>
+                                <FieldLabel>{{
+                                    t('recipes.form.prepTime')
+                                }}</FieldLabel>
+                                <TimeInput
+                                    :label="t('recipes.form.prepTime')"
+                                    :model-value="form.prep_time_seconds"
+                                    @update:model-value="
+                                        (val: number | null) => {
+                                            form.prep_time_seconds = val;
+                                            form.validate('prep_time_seconds');
+                                        }
+                                    "
+                                />
+                                <InputError
+                                    :message="form.errors.prep_time_seconds"
+                                />
+                            </Field>
+
+                            <Field>
+                                <FieldLabel>{{
+                                    t('recipes.form.cookTime')
+                                }}</FieldLabel>
+                                <TimeInput
+                                    :label="t('recipes.form.cookTime')"
+                                    :model-value="form.cook_time_seconds"
+                                    @update:model-value="
+                                        (val: number | null) => {
+                                            form.cook_time_seconds = val;
+                                            form.validate('cook_time_seconds');
+                                        }
+                                    "
+                                />
+                                <InputError
+                                    :message="form.errors.cook_time_seconds"
+                                />
+                            </Field>
+
+                            <Field>
+                                <FieldLabel>{{
+                                    t('recipes.form.totalTime')
+                                }}</FieldLabel>
+                                <TimeInput
+                                    :label="t('recipes.form.totalTime')"
+                                    :model-value="form.total_time_seconds"
+                                    @update:model-value="
+                                        (val: number | null) => {
+                                            form.total_time_seconds = val;
+                                            form.validate('total_time_seconds');
+                                        }
+                                    "
+                                />
+                                <InputError
+                                    :message="form.errors.total_time_seconds"
+                                />
+                            </Field>
+                        </div>
+
+                        <div
+                            class="grid grid-cols-2 gap-3 border-t border-border pt-2"
+                        >
+                            <Field>
+                                <FieldLabel for="difficulty">{{
+                                    t('recipes.form.difficulty')
+                                }}</FieldLabel>
+                                <Select
+                                    :model-value="form.difficulty ?? '__none__'"
+                                    @update:model-value="
+                                        (val: AcceptableValue) => {
+                                            form.difficulty =
+                                                val === '__none__'
+                                                    ? null
+                                                    : String(val);
+                                            form.validate('difficulty');
+                                        }
+                                    "
                                 >
-                                    <Field class="sm:col-span-2">
-                                        <FieldLabel for="name">{{
-                                            t('recipes.form.name')
-                                        }}</FieldLabel>
-                                        <Input
-                                            id="name"
-                                            v-model="form.name"
-                                            required
+                                    <SelectTrigger
+                                        id="difficulty"
+                                        class="w-full"
+                                    >
+                                        <SelectValue
                                             :placeholder="
-                                                t(
-                                                    'recipes.form.namePlaceholder',
-                                                )
+                                                t('recipes.form.select')
                                             "
-                                            @blur="form.validate('name')"
-                                            @input="form.validate('name')"
                                         />
-                                        <InputError
-                                            :message="form.errors.name"
-                                        />
-                                    </Field>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="__none__">{{
+                                            t('recipes.form.noSpecified')
+                                        }}</SelectItem>
+                                        <SelectItem value="easy">{{
+                                            t(
+                                                'recipes.householdIndex.difficulty.easy',
+                                            )
+                                        }}</SelectItem>
+                                        <SelectItem value="medium">{{
+                                            t(
+                                                'recipes.householdIndex.difficulty.medium',
+                                            )
+                                        }}</SelectItem>
+                                        <SelectItem value="hard">{{
+                                            t(
+                                                'recipes.householdIndex.difficulty.hard',
+                                            )
+                                        }}</SelectItem>
+                                        <SelectItem value="expert">{{
+                                            t(
+                                                'recipes.householdIndex.difficulty.expert',
+                                            )
+                                        }}</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <InputError :message="form.errors.difficulty" />
+                            </Field>
 
-                                    <Field class="sm:col-span-2">
-                                        <FieldLabel for="description">{{
-                                            t('recipes.form.description')
-                                        }}</FieldLabel>
-                                        <Textarea
-                                            id="description"
-                                            v-model="form.description"
-                                            :placeholder="
-                                                t(
-                                                    'recipes.form.descriptionPlaceholder',
-                                                )
-                                            "
-                                            rows="3"
-                                            @blur="form.validate('description')"
-                                        />
-                                        <InputError
-                                            :message="form.errors.description"
-                                        />
-                                    </Field>
+                            <Field>
+                                <FieldLabel for="cuisine">{{
+                                    t('recipes.form.cuisine')
+                                }}</FieldLabel>
+                                <Input
+                                    id="cuisine"
+                                    v-model="form.cuisine"
+                                    :placeholder="
+                                        t('recipes.form.cuisinePlaceholder')
+                                    "
+                                    @blur="form.validate('cuisine')"
+                                    @input="form.validate('cuisine')"
+                                />
+                                <InputError :message="form.errors.cuisine" />
+                            </Field>
 
-                                    <Field>
-                                        <FieldLabel for="servings">{{
-                                            t('recipes.form.servings')
-                                        }}</FieldLabel>
-                                        <Input
-                                            id="servings"
-                                            :model-value="
-                                                form.servings ?? undefined
-                                            "
-                                            type="number"
-                                            min="1"
-                                            :placeholder="
-                                                t(
-                                                    'recipes.form.servingsPlaceholder',
-                                                )
-                                            "
-                                            @update:model-value="
-                                                (val: string | number) => {
-                                                    form.servings = val
-                                                        ? Number(val)
-                                                        : null;
-                                                    form.validate('servings');
-                                                }
-                                            "
-                                        />
-                                        <InputError
-                                            :message="form.errors.servings"
-                                        />
-                                    </Field>
+                            <Field>
+                                <FieldLabel for="cooking_method">{{
+                                    t('recipes.form.cookingMethod')
+                                }}</FieldLabel>
+                                <Input
+                                    id="cooking_method"
+                                    v-model="form.cooking_method"
+                                    :placeholder="
+                                        t(
+                                            'recipes.form.cookingMethodPlaceholder',
+                                        )
+                                    "
+                                    @blur="form.validate('cooking_method')"
+                                    @input="form.validate('cooking_method')"
+                                />
+                                <InputError
+                                    :message="form.errors.cooking_method"
+                                />
+                            </Field>
 
-                                    <Field>
-                                        <FieldLabel for="yield_text">{{
-                                            t('recipes.form.yieldText')
-                                        }}</FieldLabel>
-                                        <Input
-                                            id="yield_text"
-                                            v-model="form.yield_text"
-                                            :placeholder="
-                                                t(
-                                                    'recipes.form.yieldPlaceholder',
-                                                )
-                                            "
-                                            @blur="form.validate('yield_text')"
-                                            @input="form.validate('yield_text')"
-                                        />
-                                        <InputError
-                                            :message="form.errors.yield_text"
-                                        />
-                                    </Field>
+                            <Field>
+                                <FieldLabel for="recipe_category">{{
+                                    t('recipes.form.recipeCategory')
+                                }}</FieldLabel>
+                                <Input
+                                    id="recipe_category"
+                                    v-model="form.recipe_category"
+                                    :placeholder="
+                                        t(
+                                            'recipes.form.recipeCategoryPlaceholder',
+                                        )
+                                    "
+                                    @blur="form.validate('recipe_category')"
+                                    @input="form.validate('recipe_category')"
+                                />
+                                <InputError
+                                    :message="form.errors.recipe_category"
+                                />
+                            </Field>
+                        </div>
 
-                                    <Field>
-                                        <div
-                                            class="flex items-center gap-2 pt-6"
+                        <Field>
+                            <FieldLabel for="notes">{{
+                                t('recipes.form.notes')
+                            }}</FieldLabel>
+                            <Textarea
+                                id="notes"
+                                v-model="form.notes"
+                                :placeholder="
+                                    t('recipes.form.notesPlaceholder')
+                                "
+                                rows="2"
+                                @blur="form.validate('notes')"
+                            />
+                            <InputError :message="form.errors.notes" />
+                        </Field>
+                    </div>
+
+                    <!-- Clasificación y origen -->
+                    <div class="rounded-lg border border-border bg-card">
+                        <AccordionItem
+                            value="classification"
+                            class="border-b-0"
+                        >
+                            <AccordionTrigger
+                                class="px-5 py-4 font-title text-title-md text-foreground hover:no-underline"
+                            >
+                                {{ t('recipes.form.classification') }}
+                            </AccordionTrigger>
+                            <AccordionContent
+                                class="flex flex-col gap-4 border-t border-border px-5 pt-4 pb-5"
+                            >
+                                <div class="flex flex-col gap-2">
+                                    <span
+                                        class="font-label text-label-md text-foreground"
+                                        >{{ t('recipes.form.tagsLabel') }}</span
+                                    >
+                                    <div
+                                        v-if="form.tags.length > 0"
+                                        class="flex flex-wrap gap-1.5"
+                                    >
+                                        <span
+                                            v-for="(tag, idx) in form.tags"
+                                            :key="idx"
+                                            class="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-caption text-caption text-accent-foreground"
                                         >
-                                            <Checkbox
-                                                id="is_public"
-                                                :checked="form.is_public"
-                                                @update:checked="
-                                                    (val: boolean) => {
-                                                        form.is_public = val;
-                                                        form.validate(
-                                                            'is_public',
-                                                        );
-                                                    }
+                                            {{ tag }}
+                                            <button
+                                                type="button"
+                                                class="text-accent-foreground/70 hover:text-accent-foreground"
+                                                :aria-label="
+                                                    t('recipes.form.removeTag')
                                                 "
-                                            />
-                                            <label
-                                                for="is_public"
-                                                class="text-sm"
-                                                >{{
-                                                    t('recipes.form.public')
-                                                }}</label
+                                                @click="removeTag(idx)"
                                             >
-                                        </div>
+                                                ×
+                                            </button>
+                                        </span>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <Input
+                                            v-model="tagInput"
+                                            class="h-9 flex-1"
+                                            :placeholder="
+                                                t('recipes.form.tagPlaceholder')
+                                            "
+                                            :aria-label="
+                                                t('recipes.form.tagsLabel')
+                                            "
+                                            @keydown="handleTagKeydown"
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            size="sm"
+                                            class="h-9"
+                                            @click="addTagFromInput"
+                                        >
+                                            {{ t('recipes.form.addTag') }}
+                                        </Button>
+                                    </div>
+                                    <InputError :message="form.errors.tags" />
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <Field>
+                                        <FieldLabel for="author">{{
+                                            t('recipes.form.author')
+                                        }}</FieldLabel>
+                                        <Input
+                                            id="author"
+                                            v-model="form.author"
+                                            :placeholder="
+                                                t(
+                                                    'recipes.form.authorPlaceholder',
+                                                )
+                                            "
+                                            @blur="form.validate('author')"
+                                            @input="form.validate('author')"
+                                        />
+                                        <InputError
+                                            :message="form.errors.author"
+                                        />
+                                    </Field>
+
+                                    <Field>
+                                        <FieldLabel for="source_name">{{
+                                            t('recipes.form.sourceName')
+                                        }}</FieldLabel>
+                                        <Input
+                                            id="source_name"
+                                            v-model="form.source_name"
+                                            :placeholder="
+                                                t(
+                                                    'recipes.form.sourceNamePlaceholder',
+                                                )
+                                            "
+                                            @blur="form.validate('source_name')"
+                                            @input="
+                                                form.validate('source_name')
+                                            "
+                                        />
+                                        <InputError
+                                            :message="form.errors.source_name"
+                                        />
                                     </Field>
                                 </div>
-                            </FieldGroup>
-                        </AccordionContent>
-                    </AccordionItem>
 
-                    <!-- Organización y dependencias -->
-                    <AccordionItem value="organization">
-                        <AccordionTrigger
-                            :id="'accordion-trigger-organization'"
-                            >{{
-                                t('recipes.form.organization')
-                            }}</AccordionTrigger
-                        >
-                        <AccordionContent>
-                            <div
-                                class="grid gap-5 rounded-lg border bg-muted/20 p-4"
-                            >
                                 <Field>
-                                    <div
-                                        class="flex items-center justify-between gap-2"
-                                    >
-                                        <FieldLabel
-                                            for="collection_path"
-                                            class="flex items-center gap-2"
-                                        >
-                                            <FolderTree class="h-4 w-4" />{{
-                                                t('recipes.form.collection')
-                                            }}
-                                        </FieldLabel>
-                                        <Link
-                                            :href="collectionsIndex().url"
-                                            class="text-xs font-medium text-primary hover:underline"
-                                            >{{
-                                                t('recipes.form.manageFolders')
-                                            }}</Link
-                                        >
-                                    </div>
-                                    <select
-                                        id="collection_path"
-                                        v-model="form.collection_path"
-                                        class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-                                        @change="
-                                            form.validate('collection_path')
-                                        "
-                                    >
-                                        <option value="">
-                                            {{ t('recipes.form.noCollection') }}
-                                        </option>
-                                        <option
-                                            v-for="collection in props.collections"
-                                            :key="collection.id"
-                                            :value="collection.path"
-                                        >
-                                            {{ collection.path }}
-                                        </option>
-                                    </select>
+                                    <FieldLabel for="source_url">{{
+                                        t('recipes.form.sourceUrl')
+                                    }}</FieldLabel>
+                                    <Input
+                                        id="source_url"
+                                        v-model="form.source_url"
+                                        type="url"
+                                        placeholder="https://..."
+                                        @blur="form.validate('source_url')"
+                                        @input="form.validate('source_url')"
+                                    />
                                     <InputError
-                                        :message="form.errors.collection_path"
+                                        :message="form.errors.source_url"
                                     />
                                 </Field>
 
                                 <div
-                                    class="flex gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 text-sm"
+                                    class="flex gap-3 rounded-md border border-border bg-secondary p-3"
                                 >
                                     <BookOpen
-                                        class="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                                        class="mt-0.5 size-4 shrink-0 text-primary"
+                                        aria-hidden="true"
                                     />
                                     <div class="grid gap-1">
-                                        <p class="font-medium">
+                                        <p
+                                            class="font-label text-label-md text-foreground"
+                                        >
                                             {{
                                                 t(
                                                     'recipes.form.dependentRecipes',
                                                 )
                                             }}
                                         </p>
-                                        <p class="text-muted-foreground">
+                                        <p
+                                            class="font-body text-body-sm text-muted-foreground"
+                                        >
                                             {{
                                                 t(
                                                     'recipes.form.dependentDescription',
@@ -774,7 +971,7 @@ function scrollToSection(sectionId: string): void {
                                                 props.referenceRecipes
                                                     .length === 0
                                             "
-                                            class="text-amber-700 dark:text-amber-400"
+                                            class="font-caption text-caption text-warning-foreground"
                                         >
                                             {{
                                                 t(
@@ -782,7 +979,10 @@ function scrollToSection(sectionId: string): void {
                                                 )
                                             }}
                                         </p>
-                                        <p v-else class="text-muted-foreground">
+                                        <p
+                                            v-else
+                                            class="font-caption text-caption text-muted-foreground"
+                                        >
                                             {{
                                                 t(
                                                     'recipes.form.availableRecipes',
@@ -796,475 +996,228 @@ function scrollToSection(sectionId: string): void {
                                         </p>
                                     </div>
                                 </div>
-                            </div>
-                        </AccordionContent>
-                    </AccordionItem>
+                            </AccordionContent>
+                        </AccordionItem>
+                    </div>
+                </section>
+
+                <!-- Right column -->
+                <section class="col-span-12 flex flex-col gap-5 lg:col-span-7">
+                    <!-- Secciones -->
+                    <div class="rounded-lg border border-border bg-card">
+                        <AccordionItem value="sections" class="border-b-0">
+                            <AccordionTrigger
+                                class="px-5 py-4 font-title text-title-md text-foreground hover:no-underline"
+                            >
+                                <span class="flex items-center gap-2">
+                                    <span>{{
+                                        t('recipes.form.sections')
+                                    }}</span>
+                                    <Badge
+                                        variant="secondary"
+                                        class="tabular-nums"
+                                        >{{ form.sections.length }}</Badge
+                                    >
+                                </span>
+                            </AccordionTrigger>
+                            <AccordionContent
+                                class="border-t border-border px-5 pt-4 pb-5"
+                            >
+                                <RecipeSectionEditor
+                                    :sections="sections"
+                                    :errors="form.errors"
+                                    :validate="() => {}"
+                                />
+                            </AccordionContent>
+                        </AccordionItem>
+                    </div>
 
                     <!-- Ingredientes -->
-                    <AccordionItem value="ingredients">
-                        <AccordionTrigger
-                            :id="'accordion-trigger-ingredients'"
-                            >{{
-                                t('recipes.form.ingredients')
-                            }}</AccordionTrigger
-                        >
-                        <AccordionContent>
-                            <RecipeIngredientsEditor
-                                :ingredients="form.ingredients"
-                                :products="products"
-                                :errors="form.errors"
-                                :sections="sections"
-                                :validate="() => {}"
-                            />
-                        </AccordionContent>
-                    </AccordionItem>
+                    <div class="rounded-lg border border-border bg-card">
+                        <AccordionItem value="ingredients" class="border-b-0">
+                            <AccordionTrigger
+                                class="px-5 py-4 font-title text-title-md text-foreground hover:no-underline"
+                            >
+                                <span class="flex items-center gap-2">
+                                    <span>{{
+                                        t('recipes.form.ingredients')
+                                    }}</span>
+                                    <Badge
+                                        variant="secondary"
+                                        class="tabular-nums"
+                                        >{{ form.ingredients.length }}</Badge
+                                    >
+                                </span>
+                            </AccordionTrigger>
+                            <AccordionContent
+                                class="border-t border-border px-5 pt-4 pb-5"
+                            >
+                                <RecipeIngredientsEditor
+                                    :ingredients="form.ingredients"
+                                    :products="products"
+                                    :errors="form.errors"
+                                    :sections="sections"
+                                    :validate="() => {}"
+                                />
+                            </AccordionContent>
+                        </AccordionItem>
+                    </div>
+
+                    <!-- Menaje y utensilios -->
+                    <div class="rounded-lg border border-border bg-card">
+                        <AccordionItem value="cookware" class="border-b-0">
+                            <AccordionTrigger
+                                class="px-5 py-4 font-title text-title-md text-foreground hover:no-underline"
+                            >
+                                <span class="flex items-center gap-2">
+                                    <span>{{
+                                        t('recipes.form.cookware')
+                                    }}</span>
+                                    <Badge
+                                        variant="secondary"
+                                        class="tabular-nums"
+                                        >{{ form.cookware.length }}</Badge
+                                    >
+                                </span>
+                            </AccordionTrigger>
+                            <AccordionContent
+                                class="border-t border-border px-5 pt-4 pb-5"
+                            >
+                                <div class="flex flex-col gap-3">
+                                    <p
+                                        v-if="form.cookware.length === 0"
+                                        class="rounded-md border border-dashed border-border p-4 text-center font-body text-body-sm text-muted-foreground"
+                                    >
+                                        {{ t('recipes.form.noCookware') }}
+                                    </p>
+
+                                    <div
+                                        v-for="(item, index) in form.cookware"
+                                        :key="item.client_id"
+                                        class="grid grid-cols-12 items-start gap-2"
+                                    >
+                                        <div
+                                            class="col-span-12 flex flex-col gap-1 sm:col-span-7"
+                                        >
+                                            <Input
+                                                :id="`cookware-name-${index}`"
+                                                v-model="item.name"
+                                                class="h-9"
+                                                :placeholder="
+                                                    t(
+                                                        'recipes.form.cookwareNamePlaceholder',
+                                                    )
+                                                "
+                                                :aria-label="
+                                                    t(
+                                                        'recipes.form.cookwareName',
+                                                    )
+                                                "
+                                            />
+                                            <InputError
+                                                :message="
+                                                    form.errors[
+                                                        `cookware.${index}.name`
+                                                    ]
+                                                "
+                                            />
+                                        </div>
+                                        <div
+                                            class="col-span-10 flex flex-col gap-1 sm:col-span-4"
+                                        >
+                                            <Select v-model="item.type">
+                                                <SelectTrigger
+                                                    class="h-9 w-full"
+                                                    :aria-label="
+                                                        t(
+                                                            'recipes.form.cookwareType',
+                                                        )
+                                                    "
+                                                >
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="tool">{{
+                                                        t('recipes.form.tool')
+                                                    }}</SelectItem>
+                                                    <SelectItem
+                                                        value="supply"
+                                                        >{{
+                                                            t(
+                                                                'recipes.form.supply',
+                                                            )
+                                                        }}</SelectItem
+                                                    >
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div
+                                            class="col-span-2 flex justify-end sm:col-span-1"
+                                        >
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                class="text-muted-foreground hover:text-destructive"
+                                                :aria-label="
+                                                    t(
+                                                        'recipes.form.removeCookware',
+                                                    )
+                                                "
+                                                @click="removeCookware(index)"
+                                            >
+                                                <Trash2 aria-hidden="true" />
+                                            </Button>
+                                        </div>
+                                    </div>
+
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        class="self-start"
+                                        @click="addCookware"
+                                    >
+                                        <Plus aria-hidden="true" />
+                                        {{ t('recipes.form.addCookware') }}
+                                    </Button>
+                                </div>
+                            </AccordionContent>
+                        </AccordionItem>
+                    </div>
 
                     <!-- Pasos -->
-                    <AccordionItem value="steps">
-                        <AccordionTrigger :id="'accordion-trigger-steps'">{{
-                            t('recipes.form.steps')
-                        }}</AccordionTrigger>
-                        <AccordionContent>
-                            <RecipeStepsEditor
-                                :steps="form.steps"
-                                :ingredients="form.ingredients"
-                                :cookware="form.cookware"
-                                :errors="form.errors"
-                                :sections="sections"
-                                :reference-recipes="props.referenceRecipes"
-                                :validate="() => {}"
-                            />
-                        </AccordionContent>
-                    </AccordionItem>
-
-                    <!-- Utensilios -->
-                    <AccordionItem value="cookware">
-                        <AccordionTrigger :id="'accordion-trigger-cookware'">{{
-                            t('recipes.form.cookware')
-                        }}</AccordionTrigger>
-                        <AccordionContent>
-                            <div class="mb-4 flex items-center justify-between">
-                                <h3 class="text-sm font-medium">
-                                    {{ t('recipes.form.cookware') }}
-                                </h3>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    @click="addCookware"
-                                >
-                                    <Plus class="mr-2 h-4 w-4" />
-                                    {{ t('recipes.form.addCookware') }}
-                                </Button>
-                            </div>
-
-                            <div
-                                v-if="form.cookware.length === 0"
-                                class="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground"
+                    <div class="rounded-lg border border-border bg-card">
+                        <AccordionItem value="steps" class="border-b-0">
+                            <AccordionTrigger
+                                class="px-5 py-4 font-title text-title-md text-foreground hover:no-underline"
                             >
-                                {{ t('recipes.form.noCookware') }}
-                            </div>
-
-                            <div
-                                v-for="(item, index) in form.cookware"
-                                :key="item.client_id"
-                                class="flex items-end gap-2"
-                            >
-                                <Field class="flex-1">
-                                    <FieldLabel
-                                        :for="`cookware-name-${index}`"
-                                        >{{
-                                            t('recipes.form.cookwareName')
-                                        }}</FieldLabel
+                                <span class="flex items-center gap-2">
+                                    <span>{{ t('recipes.form.steps') }}</span>
+                                    <Badge
+                                        variant="secondary"
+                                        class="tabular-nums"
+                                        >{{ form.steps.length }}</Badge
                                     >
-                                    <Input
-                                        :id="`cookware-name-${index}`"
-                                        v-model="item.name"
-                                        :placeholder="
-                                            t(
-                                                'recipes.form.cookwareNamePlaceholder',
-                                            )
-                                        "
-                                    />
-                                    <InputError
-                                        :message="
-                                            form.errors[
-                                                `cookware.${index}.name`
-                                            ]
-                                        "
-                                    />
-                                </Field>
-                                <Field class="w-32">
-                                    <FieldLabel
-                                        :for="`cookware-type-${index}`"
-                                        >{{
-                                            t('recipes.form.cookwareType')
-                                        }}</FieldLabel
-                                    >
-                                    <Select v-model="item.type">
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="tool">{{
-                                                t('recipes.form.tool')
-                                            }}</SelectItem>
-                                            <SelectItem value="supply">{{
-                                                t('recipes.form.supply')
-                                            }}</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </Field>
-                                <button
-                                    type="button"
-                                    class="mb-1 text-destructive hover:text-destructive/80"
-                                    @click="removeCookware(index)"
-                                >
-                                    ×
-                                </button>
-                            </div>
-                        </AccordionContent>
-                    </AccordionItem>
-
-                    <!-- Secciones -->
-                    <AccordionItem value="recipe_sections">
-                        <AccordionTrigger
-                            :id="'accordion-trigger-recipe_sections'"
-                            >{{ t('recipes.form.sections') }}</AccordionTrigger
-                        >
-                        <AccordionContent>
-                            <RecipeSectionEditor
-                                :sections="sections"
-                                :errors="form.errors"
-                                :validate="() => {}"
-                            />
-                        </AccordionContent>
-                    </AccordionItem>
-
-                    <!-- Etiquetas -->
-                    <AccordionItem value="tags">
-                        <AccordionTrigger :id="'accordion-trigger-tags'">{{
-                            t('recipes.form.tags')
-                        }}</AccordionTrigger>
-                        <AccordionContent>
-                            <Field>
-                                <Input
-                                    :placeholder="
-                                        t('recipes.form.tagPlaceholder')
-                                    "
-                                    @keydown="handleTagKeydown"
-                                />
-                            </Field>
-                            <div
-                                v-if="form.tags.length > 0"
-                                class="mt-2 flex flex-wrap gap-2"
-                            >
-                                <span
-                                    v-for="(tag, idx) in form.tags"
-                                    :key="idx"
-                                    class="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-1 text-xs font-medium"
-                                >
-                                    {{ tag }}
-                                    <button
-                                        type="button"
-                                        class="ml-1 text-muted-foreground hover:text-foreground"
-                                        @click="removeTag(idx)"
-                                    >
-                                        ×
-                                    </button>
                                 </span>
-                            </div>
-                            <InputError :message="form.errors.tags" />
-                        </AccordionContent>
-                    </AccordionItem>
-
-                    <!-- Metadata -->
-                    <AccordionItem value="metadata">
-                        <AccordionTrigger :id="'accordion-trigger-metadata'">{{
-                            t('recipes.form.metadata')
-                        }}</AccordionTrigger>
-                        <AccordionContent>
-                            <FieldGroup>
-                                <div
-                                    class="grid grid-cols-1 gap-4 sm:grid-cols-2"
-                                >
-                                    <Field>
-                                        <FieldLabel for="prep_time_seconds">{{
-                                            t('recipes.form.prepTime')
-                                        }}</FieldLabel>
-                                        <TimeInput
-                                            :model-value="
-                                                form.prep_time_seconds
-                                            "
-                                            @update:model-value="
-                                                (val: number | null) => {
-                                                    form.prep_time_seconds =
-                                                        val;
-                                                    form.validate(
-                                                        'prep_time_seconds',
-                                                    );
-                                                }
-                                            "
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors.prep_time_seconds
-                                            "
-                                        />
-                                    </Field>
-
-                                    <Field>
-                                        <FieldLabel for="cook_time_seconds">{{
-                                            t('recipes.form.cookTime')
-                                        }}</FieldLabel>
-                                        <TimeInput
-                                            :model-value="
-                                                form.cook_time_seconds
-                                            "
-                                            @update:model-value="
-                                                (val: number | null) => {
-                                                    form.cook_time_seconds =
-                                                        val;
-                                                    form.validate(
-                                                        'cook_time_seconds',
-                                                    );
-                                                }
-                                            "
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors.cook_time_seconds
-                                            "
-                                        />
-                                    </Field>
-
-                                    <Field>
-                                        <FieldLabel for="total_time_seconds">{{
-                                            t('recipes.form.totalTime')
-                                        }}</FieldLabel>
-                                        <TimeInput
-                                            :model-value="
-                                                form.total_time_seconds
-                                            "
-                                            @update:model-value="
-                                                (val: number | null) => {
-                                                    form.total_time_seconds =
-                                                        val;
-                                                    form.validate(
-                                                        'total_time_seconds',
-                                                    );
-                                                }
-                                            "
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors.total_time_seconds
-                                            "
-                                        />
-                                    </Field>
-
-                                    <Field>
-                                        <FieldLabel for="difficulty">{{
-                                            t('recipes.form.difficulty')
-                                        }}</FieldLabel>
-                                        <Select
-                                            :model-value="
-                                                form.difficulty ?? '__none__'
-                                            "
-                                            @update:model-value="
-                                                (val: AcceptableValue) => {
-                                                    form.difficulty =
-                                                        val === '__none__'
-                                                            ? null
-                                                            : String(val);
-                                                    form.validate('difficulty');
-                                                }
-                                            "
-                                        >
-                                            <SelectTrigger>
-                                                <SelectValue
-                                                    :placeholder="
-                                                        t('recipes.form.select')
-                                                    "
-                                                />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="__none__">{{
-                                                    t(
-                                                        'recipes.form.noSpecified',
-                                                    )
-                                                }}</SelectItem>
-                                                <SelectItem value="easy">{{
-                                                    t(
-                                                        'recipes.householdIndex.difficulty.easy',
-                                                    )
-                                                }}</SelectItem>
-                                                <SelectItem value="medium">{{
-                                                    t(
-                                                        'recipes.householdIndex.difficulty.medium',
-                                                    )
-                                                }}</SelectItem>
-                                                <SelectItem value="hard">{{
-                                                    t(
-                                                        'recipes.householdIndex.difficulty.hard',
-                                                    )
-                                                }}</SelectItem>
-                                                <SelectItem value="expert">{{
-                                                    t(
-                                                        'recipes.householdIndex.difficulty.expert',
-                                                    )
-                                                }}</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <InputError
-                                            :message="form.errors.difficulty"
-                                        />
-                                    </Field>
-
-                                    <Field>
-                                        <FieldLabel for="cuisine">{{
-                                            t('recipes.form.cuisine')
-                                        }}</FieldLabel>
-                                        <Input
-                                            id="cuisine"
-                                            v-model="form.cuisine"
-                                            :placeholder="
-                                                t(
-                                                    'recipes.form.cuisinePlaceholder',
-                                                )
-                                            "
-                                            @blur="form.validate('cuisine')"
-                                            @input="form.validate('cuisine')"
-                                        />
-                                        <InputError
-                                            :message="form.errors.cuisine"
-                                        />
-                                    </Field>
-
-                                    <Field>
-                                        <FieldLabel for="cooking_method">{{
-                                            t('recipes.form.cookingMethod')
-                                        }}</FieldLabel>
-                                        <Input
-                                            id="cooking_method"
-                                            v-model="form.cooking_method"
-                                            :placeholder="
-                                                t(
-                                                    'recipes.form.cookingMethodPlaceholder',
-                                                )
-                                            "
-                                            @blur="
-                                                form.validate('cooking_method')
-                                            "
-                                            @input="
-                                                form.validate('cooking_method')
-                                            "
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors.cooking_method
-                                            "
-                                        />
-                                    </Field>
-
-                                    <Field>
-                                        <FieldLabel for="recipe_category">{{
-                                            t('recipes.form.recipeCategory')
-                                        }}</FieldLabel>
-                                        <Input
-                                            id="recipe_category"
-                                            v-model="form.recipe_category"
-                                            :placeholder="
-                                                t(
-                                                    'recipes.form.recipeCategoryPlaceholder',
-                                                )
-                                            "
-                                            @blur="
-                                                form.validate('recipe_category')
-                                            "
-                                            @input="
-                                                form.validate('recipe_category')
-                                            "
-                                        />
-                                        <InputError
-                                            :message="
-                                                form.errors.recipe_category
-                                            "
-                                        />
-                                    </Field>
-
-                                    <Field>
-                                        <FieldLabel for="author"
-                                            >Autor</FieldLabel
-                                        >
-                                        <Input
-                                            id="author"
-                                            v-model="form.author"
-                                            placeholder="Nombre del autor original..."
-                                            @blur="form.validate('author')"
-                                            @input="form.validate('author')"
-                                        />
-                                        <InputError
-                                            :message="form.errors.author"
-                                        />
-                                    </Field>
-
-                                    <Field>
-                                        <FieldLabel for="source_url"
-                                            >URL de origen</FieldLabel
-                                        >
-                                        <Input
-                                            id="source_url"
-                                            v-model="form.source_url"
-                                            type="url"
-                                            placeholder="https://..."
-                                            @blur="form.validate('source_url')"
-                                            @input="form.validate('source_url')"
-                                        />
-                                        <InputError
-                                            :message="form.errors.source_url"
-                                        />
-                                    </Field>
-
-                                    <Field>
-                                        <FieldLabel for="source_name"
-                                            >Fuente</FieldLabel
-                                        >
-                                        <Input
-                                            id="source_name"
-                                            v-model="form.source_name"
-                                            placeholder="Ej: Libro de cocina..."
-                                            @blur="form.validate('source_name')"
-                                            @input="
-                                                form.validate('source_name')
-                                            "
-                                        />
-                                        <InputError
-                                            :message="form.errors.source_name"
-                                        />
-                                    </Field>
-
-                                    <Field class="sm:col-span-2">
-                                        <FieldLabel for="notes"
-                                            >Notas</FieldLabel
-                                        >
-                                        <Textarea
-                                            id="notes"
-                                            v-model="form.notes"
-                                            placeholder="Notas adicionales..."
-                                            rows="3"
-                                            @blur="form.validate('notes')"
-                                        />
-                                        <InputError
-                                            :message="form.errors.notes"
-                                        />
-                                    </Field>
-                                </div>
-                            </FieldGroup>
-                        </AccordionContent>
-                    </AccordionItem>
-                </Accordion>
-            </div>
-        </div>
-    </form>
+                            </AccordionTrigger>
+                            <AccordionContent
+                                class="border-t border-border px-5 pt-4 pb-5"
+                            >
+                                <RecipeStepsEditor
+                                    :steps="form.steps"
+                                    :ingredients="form.ingredients"
+                                    :cookware="form.cookware"
+                                    :errors="form.errors"
+                                    :sections="sections"
+                                    :reference-recipes="props.referenceRecipes"
+                                    :validate="() => {}"
+                                />
+                            </AccordionContent>
+                        </AccordionItem>
+                    </div>
+                </section>
+            </Accordion>
+        </form>
+    </div>
 </template>

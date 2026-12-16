@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import Heading from '@/components/Heading.vue';
+import { Trash2 } from '@lucide/vue';
+import { useI18n } from 'vue-i18n';
 import RecipeForm from '@/components/recipes/RecipeForm.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,8 +29,9 @@ const props = defineProps<{
         name: string;
         collection_path: string | null;
     }>;
-    collections: Array<{ id: string; path: string }>;
 }>();
+
+const { t } = useI18n();
 
 const deleteForm = useForm({});
 
@@ -50,49 +52,52 @@ function deleteRecipe() {
 <template>
     <Head :title="`Editar ${recipe.name}`" />
 
-    <div class="flex flex-col gap-6 px-8 py-6">
-        <div class="flex items-center justify-between">
-            <Heading
-                variant="small"
-                :title="`Editar ${recipe.name}`"
-                description="Modifica los datos de la receta"
-            />
-
+    <RecipeForm
+        :action="`/recipes/${recipe.id}`"
+        method="PUT"
+        :recipe="recipe"
+        :products="products"
+        :reference-recipes="referenceRecipes"
+        submit-permission="recipes.update"
+    >
+        <template #actions>
             <Dialog>
                 <DialogTrigger as-child>
-                    <Button v-can="'recipes.destroy'" variant="destructive">
-                        Eliminar
+                    <Button
+                        v-can="'recipes.destroy'"
+                        type="button"
+                        variant="outline"
+                        class="text-destructive hover:text-destructive"
+                    >
+                        <Trash2 aria-hidden="true" />
+                        {{ t('common.actions.delete') }}
                     </Button>
                 </DialogTrigger>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Eliminar receta</DialogTitle>
+                        <DialogTitle>{{
+                            t('recipes.form.deleteTitle')
+                        }}</DialogTitle>
                         <DialogDescription>
-                            ¿Estás seguro de que quieres eliminar la receta "{{
-                                recipe.name
-                            }}"? Esta acción no se puede deshacer.
+                            {{
+                                t('recipes.form.deleteDescription', {
+                                    name: recipe.name,
+                                })
+                            }}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <DialogClose as-child>
-                            <Button variant="outline">Cancelar</Button>
+                            <Button variant="outline">{{
+                                t('common.actions.cancel')
+                            }}</Button>
                         </DialogClose>
                         <Button variant="destructive" @click="deleteRecipe">
-                            Eliminar
+                            {{ t('common.actions.delete') }}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
-        </div>
-
-        <RecipeForm
-            :action="`/recipes/${recipe.id}`"
-            method="PUT"
-            :recipe="recipe"
-            :products="products"
-            :reference-recipes="referenceRecipes"
-            :collections="collections"
-            submit-permission="recipes.update"
-        />
-    </div>
+        </template>
+    </RecipeForm>
 </template>

@@ -459,11 +459,13 @@ function renderLine(line: string): RenderPart[] {
 </script>
 
 <template>
-    <div class="cooklang-wysiwyg rounded-md border">
+    <div
+        class="cooklang-wysiwyg overflow-hidden rounded-md border border-border bg-card"
+    >
         <!-- Toolbar -->
         <TooltipProvider>
             <div
-                class="flex flex-wrap items-center gap-1 border-b bg-muted/30 px-2 py-1.5"
+                class="flex flex-wrap items-center gap-1 border-b border-border bg-secondary/50 px-2 py-1.5"
             >
                 <!-- Ingredient dropdown -->
                 <DropdownMenu>
@@ -736,7 +738,7 @@ function renderLine(line: string): RenderPart[] {
                 ref="textareaRef"
                 :model-value="modelValue"
                 :placeholder="placeholder"
-                class="min-h-[120px] resize-y rounded-none border-0 p-3 font-mono text-sm focus-visible:ring-0"
+                class="min-h-[120px] resize-y rounded-none border-0 bg-card p-3 font-code text-code focus-visible:ring-0"
                 @update:model-value="(v: any) => updateText(String(v))"
             />
         </div>

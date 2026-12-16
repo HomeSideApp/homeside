@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import Heading from '@/components/Heading.vue';
 import RecipeForm from '@/components/recipes/RecipeForm.vue';
 
 interface Product {
@@ -39,7 +38,6 @@ defineProps<{
         name: string;
         collection_path: string | null;
     }>;
-    collections: Array<{ id: string; path: string }>;
 }>();
 
 defineOptions({
@@ -55,23 +53,14 @@ defineOptions({
 <template>
     <Head title="Crear Receta" />
 
-    <div class="flex flex-col gap-6 px-8 py-6">
-        <Heading
-            variant="small"
-            title="Crear Receta"
-            description="Crea una nueva receta de cocina"
-        />
-
-        <RecipeForm
-            action="/recipes"
-            method="POST"
-            :products="products"
-            :has-ai-provider="hasAiProvider"
-            :ai-extra-prompt="aiExtraPrompt"
-            :recipe="draft as any"
-            :reference-recipes="referenceRecipes"
-            :collections="collections"
-            submit-permission="recipes.create"
-        />
-    </div>
+    <RecipeForm
+        action="/recipes"
+        method="POST"
+        :products="products"
+        :has-ai-provider="hasAiProvider"
+        :ai-extra-prompt="aiExtraPrompt"
+        :recipe="draft as any"
+        :reference-recipes="referenceRecipes"
+        submit-permission="recipes.create"
+    />
 </template>

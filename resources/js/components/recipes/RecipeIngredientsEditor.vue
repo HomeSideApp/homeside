@@ -15,7 +15,6 @@ import {
     ComboboxItem,
     ComboboxList,
 } from '@/components/ui/combobox';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -173,75 +172,61 @@ function getProductDisplayName(productId: string | null): string {
 </script>
 
 <template>
-    <div class="space-y-4">
-        <div class="flex items-center justify-between">
-            <h3 class="text-sm font-medium">
-                {{ t('recipes.ingredientsEditor.title') }}
-            </h3>
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                @click="addIngredient"
-            >
-                <Plus class="mr-2 h-4 w-4" />
-                {{ t('recipes.ingredientsEditor.add') }}
-            </Button>
-        </div>
-
+    <div class="flex flex-col gap-3">
         <div
             v-if="ingredients.length === 0"
-            class="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground"
+            class="rounded-md border border-dashed border-border p-4 text-center font-body text-body-sm text-muted-foreground"
         >
             {{ t('recipes.ingredientsEditor.empty') }}
         </div>
 
-        <div
-            v-for="(ingredient, index) in ingredients"
-            :key="ingredient.client_id"
-            class="space-y-3 rounded-md border p-4"
-        >
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-muted-foreground">{{
-                    t('recipes.ingredientsEditor.ingredientN', {
-                        index: index + 1,
-                    })
-                }}</span>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    class="h-7 w-7 text-destructive"
-                    @click="removeIngredient(index)"
-                >
-                    <Trash2 class="h-4 w-4" />
-                </Button>
-            </div>
+        <div v-else class="flex flex-col gap-3">
+            <div
+                v-for="(ingredient, index) in ingredients"
+                :key="ingredient.client_id"
+                class="flex flex-col gap-2 rounded-md border border-border bg-background p-3"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <span
+                        class="font-caption text-caption text-muted-foreground"
+                    >
+                        {{
+                            t('recipes.ingredientsEditor.ingredientN', {
+                                index: index + 1,
+                            })
+                        }}
+                    </span>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        class="text-muted-foreground hover:text-destructive"
+                        :aria-label="t('recipes.ingredientsEditor.remove')"
+                        @click="removeIngredient(index)"
+                    >
+                        <Trash2 aria-hidden="true" />
+                    </Button>
+                </div>
 
-            <FieldGroup>
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field>
-                        <FieldLabel :for="`ingredient-name-${index}`">{{
-                            t('recipes.ingredientsEditor.name')
-                        }}</FieldLabel>
+                <div class="grid grid-cols-12 items-start gap-2">
+                    <div class="col-span-12 flex flex-col gap-1 sm:col-span-4">
                         <Input
                             :id="`ingredient-name-${index}`"
                             v-model="ingredient.name"
+                            class="h-9"
                             :placeholder="
                                 t('recipes.ingredientsEditor.namePlaceholder')
                             "
+                            :aria-label="t('recipes.ingredientsEditor.name')"
                             @blur="validate(`ingredients.${index}.name`)"
                             @input="validate(`ingredients.${index}.name`)"
                         />
                         <InputError
                             :message="getIngredientError(index, 'name')"
                         />
-                    </Field>
+                    </div>
 
-                    <Field>
-                        <FieldLabel :for="`ingredient-product-${index}`">{{
-                            t('recipes.ingredientsEditor.product')
-                        }}</FieldLabel>
+                    <div class="col-span-12 flex flex-col gap-1 sm:col-span-4">
                         <Combobox
                             :model-value="ingredient.product_id ?? undefined"
                             @update:model-value="
@@ -254,9 +239,12 @@ function getProductDisplayName(productId: string | null): string {
                             "
                         >
                             <ComboboxAnchor
-                                class="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus:ring-1 focus:ring-ring focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                class="flex h-9 w-full items-center justify-between rounded-md border border-input bg-card px-2.5 py-2 text-body-sm transition-[color,box-shadow] outline-none focus-within:border-ring focus-within:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 <ComboboxInput
+                                    :aria-label="
+                                        t('recipes.ingredientsEditor.product')
+                                    "
                                     :placeholder="
                                         t(
                                             'recipes.ingredientsEditor.selectProduct',
@@ -290,7 +278,7 @@ function getProductDisplayName(productId: string | null): string {
                                         class="flex flex-col items-start gap-2 p-2"
                                     >
                                         <span
-                                            class="text-sm text-muted-foreground"
+                                            class="font-body text-body-sm text-muted-foreground"
                                         >
                                             {{
                                                 t(
@@ -318,7 +306,7 @@ function getProductDisplayName(productId: string | null): string {
                                                 )
                                             "
                                         >
-                                            <Plus class="mr-1 h-3 w-3" />
+                                            <Plus aria-hidden="true" />
                                             {{
                                                 t(
                                                     'recipes.ingredientsEditor.createPersonalProduct',
@@ -351,7 +339,7 @@ function getProductDisplayName(productId: string | null): string {
                                     }}</span>
                                     <span
                                         v-if="product.is_personal"
-                                        class="text-xs text-muted-foreground"
+                                        class="font-caption text-caption text-muted-foreground"
                                         >(personal)</span
                                     >
                                 </ComboboxItem>
@@ -360,15 +348,20 @@ function getProductDisplayName(productId: string | null): string {
                         <InputError
                             :message="getIngredientError(index, 'product_id')"
                         />
-                    </Field>
+                    </div>
 
-                    <Field>
-                        <FieldLabel :for="`ingredient-quantity-${index}`">{{
-                            t('recipes.ingredientsEditor.quantity')
-                        }}</FieldLabel>
+                    <div class="col-span-6 flex flex-col gap-1 sm:col-span-2">
                         <Input
                             :id="`ingredient-quantity-${index}`"
                             :model-value="ingredient.quantity ?? undefined"
+                            class="h-9 px-2 tabular-nums"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="0"
+                            :aria-label="
+                                t('recipes.ingredientsEditor.quantity')
+                            "
                             @update:model-value="
                                 (val: string | number) => {
                                     ingredient.quantity = val
@@ -377,27 +370,22 @@ function getProductDisplayName(productId: string | null): string {
                                     validate(`ingredients.${index}.quantity`);
                                 }
                             "
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            placeholder="0"
                             @blur="validate(`ingredients.${index}.quantity`)"
                         />
                         <InputError
                             :message="getIngredientError(index, 'quantity')"
                         />
-                    </Field>
+                    </div>
 
-                    <Field>
-                        <FieldLabel :for="`ingredient-unit-${index}`">{{
-                            t('recipes.ingredientsEditor.unit')
-                        }}</FieldLabel>
+                    <div class="col-span-6 flex flex-col gap-1 sm:col-span-2">
                         <Input
                             :id="`ingredient-unit-${index}`"
                             :model-value="ingredient.unit ?? undefined"
+                            class="h-9 px-2"
                             :placeholder="
                                 t('recipes.ingredientsEditor.unitPlaceholder')
                             "
+                            :aria-label="t('recipes.ingredientsEditor.unit')"
                             @update:model-value="
                                 (val: string | number) => {
                                     ingredient.unit = val ? String(val) : null;
@@ -409,19 +397,20 @@ function getProductDisplayName(productId: string | null): string {
                         <InputError
                             :message="getIngredientError(index, 'unit')"
                         />
-                    </Field>
+                    </div>
 
-                    <Field>
-                        <FieldLabel :for="`ingredient-preparation-${index}`">{{
-                            t('recipes.ingredientsEditor.preparation')
-                        }}</FieldLabel>
+                    <div class="col-span-12 flex flex-col gap-1 sm:col-span-4">
                         <Input
                             :id="`ingredient-preparation-${index}`"
                             :model-value="ingredient.preparation ?? undefined"
+                            class="h-9"
                             :placeholder="
                                 t(
                                     'recipes.ingredientsEditor.preparationPlaceholder',
                                 )
+                            "
+                            :aria-label="
+                                t('recipes.ingredientsEditor.preparation')
                             "
                             @update:model-value="
                                 (val: string | number) => {
@@ -438,18 +427,17 @@ function getProductDisplayName(productId: string | null): string {
                         <InputError
                             :message="getIngredientError(index, 'preparation')"
                         />
-                    </Field>
+                    </div>
 
-                    <Field>
-                        <FieldLabel :for="`ingredient-notes-${index}`">{{
-                            t('recipes.ingredientsEditor.notes')
-                        }}</FieldLabel>
+                    <div class="col-span-12 flex flex-col gap-1 sm:col-span-3">
                         <Input
                             :id="`ingredient-notes-${index}`"
                             :model-value="ingredient.notes ?? undefined"
+                            class="h-9"
                             :placeholder="
                                 t('recipes.ingredientsEditor.notesPlaceholder')
                             "
+                            :aria-label="t('recipes.ingredientsEditor.notes')"
                             @update:model-value="
                                 (val: string | number) => {
                                     ingredient.notes = val ? String(val) : null;
@@ -461,12 +449,12 @@ function getProductDisplayName(productId: string | null): string {
                         <InputError
                             :message="getIngredientError(index, 'notes')"
                         />
-                    </Field>
+                    </div>
 
-                    <Field v-if="sections.length > 0">
-                        <FieldLabel :for="`ingredient-section-${index}`">{{
-                            t('recipes.ingredientsEditor.section')
-                        }}</FieldLabel>
+                    <div
+                        v-if="sections.length > 0"
+                        class="col-span-12 flex flex-col gap-1 sm:col-span-3"
+                    >
                         <Select
                             :model-value="ingredient.section_id ?? '__none__'"
                             @update:model-value="
@@ -477,7 +465,12 @@ function getProductDisplayName(productId: string | null): string {
                                 }
                             "
                         >
-                            <SelectTrigger>
+                            <SelectTrigger
+                                class="h-9 w-full px-2"
+                                :aria-label="
+                                    t('recipes.ingredientsEditor.section')
+                                "
+                            >
                                 <SelectValue
                                     :placeholder="
                                         t('recipes.ingredientsEditor.noSection')
@@ -497,33 +490,46 @@ function getProductDisplayName(productId: string | null): string {
                                 </SelectItem>
                             </SelectContent>
                         </Select>
-                    </Field>
+                        <InputError
+                            :message="getIngredientError(index, 'section_id')"
+                        />
+                    </div>
 
-                    <Field>
-                        <div class="flex items-center gap-2 pt-6">
-                            <Checkbox
-                                :id="`ingredient-optional-${index}`"
-                                :checked="ingredient.optional"
-                                @update:checked="
-                                    (val: boolean) => {
-                                        ingredient.optional = val;
-                                        validate(
-                                            `ingredients.${index}.optional`,
-                                        );
-                                    }
-                                "
-                            />
-                            <label
-                                :for="`ingredient-optional-${index}`"
-                                class="text-sm"
-                                >{{
-                                    t('recipes.ingredientsEditor.optional')
-                                }}</label
-                            >
-                        </div>
-                    </Field>
+                    <div
+                        class="col-span-12 flex items-center gap-2 pt-1 sm:col-span-2"
+                    >
+                        <Checkbox
+                            :id="`ingredient-optional-${index}`"
+                            class="size-4"
+                            :checked="ingredient.optional"
+                            @update:checked="
+                                (val: boolean) => {
+                                    ingredient.optional = val;
+                                    validate(`ingredients.${index}.optional`);
+                                }
+                            "
+                        />
+                        <label
+                            :for="`ingredient-optional-${index}`"
+                            class="font-caption text-caption text-foreground"
+                            >{{
+                                t('recipes.ingredientsEditor.optional')
+                            }}</label
+                        >
+                    </div>
                 </div>
-            </FieldGroup>
+            </div>
         </div>
+
+        <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            class="self-start"
+            @click="addIngredient"
+        >
+            <Plus aria-hidden="true" />
+            {{ t('recipes.ingredientsEditor.add') }}
+        </Button>
     </div>
 </template>

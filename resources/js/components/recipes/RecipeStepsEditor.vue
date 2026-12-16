@@ -1,22 +1,12 @@
 <script setup lang="ts">
-import {
-    Plus,
-    Trash2,
-    GripVertical,
-    Clock,
-    Tag,
-    CookingPot,
-    ChevronsUpDown,
-} from '@lucide/vue';
+import { BookOpen, CookingPot, Plus, Tag, Trash2 } from '@lucide/vue';
 import { refDebounced } from '@vueuse/core';
 import { nextTick, ref, toRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import CooklangWysiwyg from '@/components/recipes/CooklangWysiwyg.vue';
-import RecipeImageUploader from '@/components/recipes/RecipeImageUploader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
     Popover,
@@ -579,165 +569,64 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
 </script>
 
 <template>
-    <div class="space-y-4">
-        <div class="flex items-center justify-between">
-            <h3 class="text-sm font-medium">
-                {{ t('recipes.stepsEditor.title') }}
-            </h3>
-            <Button type="button" variant="outline" size="sm" @click="addStep">
-                <Plus class="mr-2 h-4 w-4" />
-                {{ t('recipes.stepsEditor.add') }}
-            </Button>
-        </div>
-
+    <div class="flex flex-col gap-4">
         <div
             v-if="steps.length === 0"
-            class="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground"
+            class="rounded-md border border-dashed border-border p-4 text-center font-body text-body-sm text-muted-foreground"
         >
             {{ t('recipes.stepsEditor.empty') }}
         </div>
 
-        <div
-            v-for="(step, index) in steps"
-            :key="step.client_id"
-            class="space-y-4 rounded-md border p-4"
-        >
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <GripVertical class="h-4 w-4 text-muted-foreground" />
-                    <span class="text-xs font-medium text-muted-foreground">{{
+        <div v-else class="flex flex-col gap-4">
+            <article
+                v-for="(step, index) in steps"
+                :key="step.client_id"
+                class="flex flex-col gap-3 rounded-md border border-border bg-background p-4"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-label text-label-md text-primary">{{
                         t('recipes.stepsEditor.stepN', { index: index + 1 })
                     }}</span>
-                </div>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    class="h-7 w-7 text-destructive"
-                    @click="removeStep(index)"
-                >
-                    <Trash2 class="h-4 w-4" />
-                </Button>
-            </div>
-
-            <!-- Step image -->
-            <Field>
-                <FieldLabel>{{
-                    t('recipes.stepsEditor.stepImage')
-                }}</FieldLabel>
-                <RecipeImageUploader
-                    :model-value="step.image"
-                    :current-url="step.image_url || step.image_path"
-                    @update:model-value="
-                        (val: File | null) => {
-                            step.image = val;
-                        }
-                    "
-                />
-            </Field>
-
-            <FieldGroup>
-                <Field>
-                    <FieldLabel :for="`step-recipe-reference-${index}`">{{
-                        t('recipes.stepsEditor.addSubrecipe')
-                    }}</FieldLabel>
-                    <Popover v-model:open="recipePickerOpen[step.client_id]">
-                        <PopoverTrigger as-child>
-                            <Button
-                                :id="`step-recipe-reference-${index}`"
-                                type="button"
-                                variant="outline"
-                                class="w-full justify-between font-normal"
-                                :disabled="referenceRecipes.length === 0"
-                            >
-                                {{
-                                    referenceRecipes.length === 0
-                                        ? t(
-                                              'recipes.stepsEditor.noOtherRecipes',
-                                          )
-                                        : t('recipes.stepsEditor.searchRecipe')
-                                }}
-                                <ChevronsUpDown
-                                    data-icon="inline-end"
-                                    class="opacity-50"
-                                />
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent
-                            align="start"
-                            class="w-(--reka-popover-trigger-width) p-2"
+                    <div class="flex items-center gap-2">
+                        <select
+                            v-if="sections.length > 0"
+                            :id="`step-section-${index}`"
+                            :value="step.section_id ?? ''"
+                            :aria-label="t('recipes.stepsEditor.section')"
+                            class="h-8 rounded-md border border-input bg-card px-2 font-caption text-caption text-foreground focus:border-ring focus:ring-2 focus:ring-ring focus:outline-none"
+                            @change="
+                                (e: Event) => {
+                                    step.section_id =
+                                        (e.target as HTMLSelectElement).value ||
+                                        null;
+                                }
+                            "
                         >
-                            <div class="flex flex-col gap-2">
-                                <Input
-                                    v-model="recipeSearch"
-                                    :placeholder="
-                                        t(
-                                            'recipes.stepsEditor.searchPlaceholder',
-                                        )
-                                    "
-                                    autocomplete="off"
-                                />
-                                <div class="max-h-64 overflow-y-auto">
-                                    <p
-                                        v-if="
-                                            filteredReferenceRecipes()
-                                                .length === 0
-                                        "
-                                        class="p-3 text-center text-sm text-muted-foreground"
-                                    >
-                                        {{
-                                            t(
-                                                'recipes.stepsEditor.noRecipesFound',
-                                            )
-                                        }}
-                                    </p>
-                                    <div v-else class="flex flex-col gap-1">
-                                        <Button
-                                            v-for="recipe in filteredReferenceRecipes()"
-                                            :key="recipe.id"
-                                            type="button"
-                                            variant="ghost"
-                                            class="h-auto w-full justify-start px-2 py-2 text-left font-normal"
-                                            @click="
-                                                addRecipeReference(
-                                                    step,
-                                                    recipe.id,
-                                                )
-                                            "
-                                        >
-                                            <span class="min-w-0">
-                                                <span class="block truncate">{{
-                                                    recipe.name
-                                                }}</span>
-                                                <span
-                                                    v-if="
-                                                        recipe.collection_path
-                                                    "
-                                                    class="block truncate text-xs text-muted-foreground"
-                                                    >{{
-                                                        recipe.collection_path
-                                                    }}</span
-                                                >
-                                            </span>
-                                        </Button>
-                                    </div>
-                                </div>
-                            </div>
-                        </PopoverContent>
-                    </Popover>
-                    <p class="text-xs text-muted-foreground">
-                        {{
-                            t('recipes.stepsEditor.insertNote', {
-                                code: '@./Carpeta/Receta{}',
-                            })
-                        }}
-                    </p>
-                </Field>
+                            <option value="">
+                                {{ t('recipes.stepsEditor.noSection') }}
+                            </option>
+                            <option
+                                v-for="section in sections"
+                                :key="section.client_id"
+                                :value="section.client_id"
+                            >
+                                {{ section.name }}
+                            </option>
+                        </select>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="text-muted-foreground hover:text-destructive"
+                            :aria-label="t('recipes.stepsEditor.removeStep')"
+                            @click="removeStep(index)"
+                        >
+                            <Trash2 aria-hidden="true" />
+                        </Button>
+                    </div>
+                </div>
 
-                <Field>
-                    <FieldLabel :for="`step-description-${index}`">{{
-                        t('recipes.stepsEditor.description')
-                    }}</FieldLabel>
+                <div>
                     <CooklangWysiwyg
                         :model-value="step.description"
                         :recipe-ingredients="ingredients"
@@ -778,195 +667,271 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                         "
                     />
                     <InputError :message="getStepError(index, 'description')" />
-                </Field>
+                </div>
 
-                <Field v-if="sections.length > 0">
-                    <FieldLabel :for="`step-section-${index}`">{{
-                        t('recipes.stepsEditor.section')
-                    }}</FieldLabel>
-                    <select
-                        :id="`step-section-${index}`"
-                        :value="step.section_id ?? ''"
-                        class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-                        @change="
-                            (e: Event) => {
-                                step.section_id =
-                                    (e.target as HTMLSelectElement).value ||
-                                    null;
-                            }
-                        "
-                    >
-                        <option value="">
-                            {{ t('recipes.stepsEditor.noSection') }}
-                        </option>
-                        <option
-                            v-for="section in sections"
-                            :key="section.client_id"
-                            :value="section.client_id"
-                        >
-                            {{ section.name }}
-                        </option>
-                    </select>
-                </Field>
-
-                <!-- Ingredientes del paso (derivados del texto Cooklang) -->
-                <Field v-if="getReferencedIngredientNames(step).length > 0">
-                    <FieldLabel>{{
-                        t('recipes.stepsEditor.stepIngredients')
-                    }}</FieldLabel>
-                    <div class="flex flex-wrap gap-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
                         <Badge
                             v-for="name in getReferencedIngredientNames(step)"
-                            :key="name"
+                            :key="`ing-${name}`"
+                            variant="secondary"
+                            class="gap-1 bg-accent text-accent-foreground"
+                        >
+                            <Tag class="size-3" aria-hidden="true" />
+                            {{ name }}
+                        </Badge>
+                        <Badge
+                            v-for="name in getReferencedCookwareNames(step)"
+                            :key="`cw-${name}`"
                             variant="secondary"
                             class="gap-1"
                         >
-                            <Tag class="h-3 w-3" />
+                            <CookingPot class="size-3" aria-hidden="true" />
                             {{ name }}
                         </Badge>
                     </div>
-                </Field>
 
-                <!-- Utensilios del paso (derivados del texto Cooklang) -->
-                <Field v-if="getReferencedCookwareNames(step).length > 0">
-                    <FieldLabel>{{
-                        t('recipes.stepsEditor.stepCookware')
-                    }}</FieldLabel>
-                    <div class="flex flex-wrap gap-1.5">
-                        <Badge
-                            v-for="name in getReferencedCookwareNames(step)"
-                            :key="name"
-                            variant="outline"
-                            class="gap-1"
+                    <Popover v-model:open="recipePickerOpen[step.client_id]">
+                        <PopoverTrigger as-child>
+                            <Button
+                                :id="`step-recipe-reference-${index}`"
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="font-caption text-caption"
+                                :disabled="referenceRecipes.length === 0"
+                            >
+                                <BookOpen aria-hidden="true" />
+                                {{ t('recipes.stepsEditor.addSubrecipe') }}
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" class="w-72 p-2">
+                            <div class="flex flex-col gap-2">
+                                <Input
+                                    v-model="recipeSearch"
+                                    class="h-8"
+                                    :placeholder="
+                                        t(
+                                            'recipes.stepsEditor.searchPlaceholder',
+                                        )
+                                    "
+                                    :aria-label="
+                                        t('recipes.stepsEditor.searchRecipe')
+                                    "
+                                    autocomplete="off"
+                                />
+                                <div class="max-h-64 overflow-y-auto">
+                                    <p
+                                        v-if="referenceRecipes.length === 0"
+                                        class="p-3 text-center font-body text-body-sm text-muted-foreground"
+                                    >
+                                        {{
+                                            t(
+                                                'recipes.stepsEditor.noOtherRecipes',
+                                            )
+                                        }}
+                                    </p>
+                                    <p
+                                        v-else-if="
+                                            filteredReferenceRecipes()
+                                                .length === 0
+                                        "
+                                        class="p-3 text-center font-body text-body-sm text-muted-foreground"
+                                    >
+                                        {{
+                                            t(
+                                                'recipes.stepsEditor.noRecipesFound',
+                                            )
+                                        }}
+                                    </p>
+                                    <div v-else class="flex flex-col gap-1">
+                                        <Button
+                                            v-for="recipe in filteredReferenceRecipes()"
+                                            :key="recipe.id"
+                                            type="button"
+                                            variant="ghost"
+                                            class="h-auto w-full justify-start px-2 py-2 text-left font-normal"
+                                            @click="
+                                                addRecipeReference(
+                                                    step,
+                                                    recipe.id,
+                                                )
+                                            "
+                                        >
+                                            <span class="min-w-0">
+                                                <span class="block truncate">{{
+                                                    recipe.name
+                                                }}</span>
+                                                <span
+                                                    v-if="
+                                                        recipe.collection_path
+                                                    "
+                                                    class="block truncate font-caption text-caption text-muted-foreground"
+                                                    >{{
+                                                        recipe.collection_path
+                                                    }}</span
+                                                >
+                                            </span>
+                                        </Button>
+                                    </div>
+                                </div>
+                                <p
+                                    class="font-caption text-caption text-muted-foreground"
+                                >
+                                    {{
+                                        t('recipes.stepsEditor.insertNote', {
+                                            code: '@./Carpeta/Receta{}',
+                                        })
+                                    }}
+                                </p>
+                            </div>
+                        </PopoverContent>
+                    </Popover>
+                </div>
+
+                <div
+                    class="flex flex-col gap-2 rounded-md border border-border bg-card p-3"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <span
+                            class="font-caption text-caption text-muted-foreground"
                         >
-                            <CookingPot class="h-3 w-3" />
-                            {{ name }}
-                        </Badge>
-                    </div>
-                </Field>
-
-                <!-- Timers -->
-                <div class="space-y-2">
-                    <div class="flex items-center justify-between">
-                        <FieldLabel>{{
-                            t('recipes.stepsEditor.timers')
-                        }}</FieldLabel>
+                            {{ t('recipes.stepsEditor.timers') }}
+                        </span>
                         <Button
                             type="button"
                             variant="ghost"
                             size="sm"
+                            class="h-6 px-2 font-caption text-caption text-primary hover:underline"
                             @click="addTimer(step)"
                         >
-                            <Clock class="mr-1 h-3 w-3" />
                             {{ t('recipes.stepsEditor.addTimer') }}
                         </Button>
                     </div>
 
                     <div
-                        v-for="(timer, timerIdx) in step.timers"
-                        :key="timer.client_id"
-                        class="flex items-end gap-2"
+                        v-if="step.timers.length > 0"
+                        class="flex flex-col gap-2"
                     >
-                        <Field class="flex-1">
-                            <FieldLabel
-                                :for="`timer-name-${index}-${timerIdx}`"
-                                >{{
-                                    t('recipes.stepsEditor.timerName')
-                                }}</FieldLabel
-                            >
-                            <Input
-                                :id="`timer-name-${index}-${timerIdx}`"
-                                v-model="timer.name"
-                                :placeholder="
-                                    t(
-                                        'recipes.stepsEditor.timerNamePlaceholder',
-                                    )
-                                "
-                                @update:model-value="
-                                    syncTimerToText(step, timerIdx)
-                                "
-                            />
-                            <InputError
-                                :message="
-                                    getTimerError(index, timerIdx, 'name')
-                                "
-                            />
-                        </Field>
-                        <Field class="w-24">
-                            <FieldLabel
-                                :for="`timer-duration-${index}-${timerIdx}`"
-                                >{{
-                                    t('recipes.stepsEditor.timerDuration')
-                                }}</FieldLabel
-                            >
-                            <Input
-                                :id="`timer-duration-${index}-${timerIdx}`"
-                                :model-value="getTimerDisplayValue(timer)"
-                                type="number"
-                                min="1"
-                                placeholder="0"
-                                @update:model-value="
-                                    (val: string | number) =>
-                                        onTimerValueChange(step, timerIdx, val)
-                                "
-                            />
-                            <InputError
-                                :message="
-                                    getTimerError(
-                                        index,
-                                        timerIdx,
-                                        'duration_seconds',
-                                    )
-                                "
-                            />
-                        </Field>
-                        <Field class="w-28">
-                            <FieldLabel
-                                :for="`timer-unit-${index}-${timerIdx}`"
-                                >{{
-                                    t('recipes.stepsEditor.timerUnit')
-                                }}</FieldLabel
-                            >
-                            <select
-                                :id="`timer-unit-${index}-${timerIdx}`"
-                                :value="timer.duration_unit"
-                                class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-                                @change="
-                                    (e: Event) =>
-                                        onTimerUnitChange(
-                                            step,
-                                            timerIdx,
-                                            (e.target as HTMLSelectElement)
-                                                .value,
-                                        )
-                                "
-                            >
-                                <option value="seconds">
-                                    {{ t('recipes.stepsEditor.seconds') }}
-                                </option>
-                                <option value="minutes">
-                                    {{ t('recipes.stepsEditor.minutes') }}
-                                </option>
-                                <option value="hours">
-                                    {{ t('recipes.stepsEditor.hours') }}
-                                </option>
-                            </select>
-                        </Field>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            class="h-9 w-9 text-destructive"
-                            @click="
-                                removeTimerFromText(step, timerIdx);
-                                removeTimer(step, timerIdx);
-                            "
+                        <div
+                            v-for="(timer, timerIdx) in step.timers"
+                            :key="timer.client_id"
+                            class="grid grid-cols-12 items-start gap-2"
                         >
-                            <Trash2 class="h-4 w-4" />
-                        </Button>
+                            <div
+                                class="col-span-12 flex flex-col gap-1 sm:col-span-5"
+                            >
+                                <Input
+                                    :id="`timer-name-${index}-${timerIdx}`"
+                                    v-model="timer.name"
+                                    class="h-8"
+                                    :placeholder="
+                                        t(
+                                            'recipes.stepsEditor.timerNamePlaceholder',
+                                        )
+                                    "
+                                    :aria-label="
+                                        t('recipes.stepsEditor.timerName')
+                                    "
+                                    @update:model-value="
+                                        syncTimerToText(step, timerIdx)
+                                    "
+                                />
+                                <InputError
+                                    :message="
+                                        getTimerError(index, timerIdx, 'name')
+                                    "
+                                />
+                            </div>
+                            <div
+                                class="col-span-6 flex flex-col gap-1 sm:col-span-3"
+                            >
+                                <Input
+                                    :id="`timer-duration-${index}-${timerIdx}`"
+                                    :model-value="getTimerDisplayValue(timer)"
+                                    class="h-8 px-2 tabular-nums"
+                                    type="number"
+                                    min="1"
+                                    placeholder="0"
+                                    :aria-label="
+                                        t('recipes.stepsEditor.timerDuration')
+                                    "
+                                    @update:model-value="
+                                        (val: string | number) =>
+                                            onTimerValueChange(
+                                                step,
+                                                timerIdx,
+                                                val,
+                                            )
+                                    "
+                                />
+                                <InputError
+                                    :message="
+                                        getTimerError(
+                                            index,
+                                            timerIdx,
+                                            'duration_seconds',
+                                        )
+                                    "
+                                />
+                            </div>
+                            <div
+                                class="col-span-5 flex flex-col gap-1 sm:col-span-3"
+                            >
+                                <select
+                                    :id="`timer-unit-${index}-${timerIdx}`"
+                                    :value="timer.duration_unit"
+                                    :aria-label="
+                                        t('recipes.stepsEditor.timerUnit')
+                                    "
+                                    class="h-8 rounded-md border border-input bg-card px-2 font-caption text-caption text-foreground focus:border-ring focus:ring-2 focus:ring-ring focus:outline-none"
+                                    @change="
+                                        (e: Event) =>
+                                            onTimerUnitChange(
+                                                step,
+                                                timerIdx,
+                                                (e.target as HTMLSelectElement)
+                                                    .value,
+                                            )
+                                    "
+                                >
+                                    <option value="seconds">
+                                        {{ t('recipes.stepsEditor.seconds') }}
+                                    </option>
+                                    <option value="minutes">
+                                        {{ t('recipes.stepsEditor.minutes') }}
+                                    </option>
+                                    <option value="hours">
+                                        {{ t('recipes.stepsEditor.hours') }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="col-span-1 flex justify-end">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    class="text-muted-foreground hover:text-destructive"
+                                    :aria-label="
+                                        t('recipes.stepsEditor.removeTimer')
+                                    "
+                                    @click="
+                                        removeTimerFromText(step, timerIdx);
+                                        removeTimer(step, timerIdx);
+                                    "
+                                >
+                                    <Trash2 aria-hidden="true" />
+                                </Button>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </FieldGroup>
+            </article>
         </div>
+
+        <Button type="button" class="self-start" @click="addStep">
+            <Plus aria-hidden="true" />
+            {{ t('recipes.stepsEditor.add') }}
+        </Button>
     </div>
 </template>
