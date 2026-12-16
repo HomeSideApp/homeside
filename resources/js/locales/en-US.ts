@@ -1753,13 +1753,25 @@ export default {
         },
         show: {
             servings: 'servings',
-            duplicate: 'Duplicate recipe',
-            export: 'Export recipe',
             preparation: 'Preparation: {time}',
             cooking: 'Cooking: {time}',
             total: 'Total: {time}',
             ingredients: 'Ingredients',
             utensils: 'Utensils',
+            utensilsCount: 'Utensils ({count})',
+            products: 'Products ({count})',
+            addToShoppingList: 'Add to shopping list',
+            addToList: {
+                title: 'Add to shopping list',
+                description:
+                    'Choose a shopping list and adjust the servings if needed.',
+                listLabel: 'Shopping list',
+                listPlaceholder: 'Select a list...',
+                servingsLabel: 'Servings',
+                submit: 'Add ingredients',
+                noLists:
+                    'There are no writable household shopping lists available.',
+            },
             steps: 'Steps',
             notes: 'Notes',
             source: 'Source',
@@ -1774,18 +1786,7 @@ export default {
             colProduct: 'Product',
             optional: '(optional)',
             stepImageAlt: 'Step {order}',
-            cookMode: 'Cook Mode',
-            share: {
-                title: 'Share recipe',
-                description:
-                    'Select the household you want to share {name} with.',
-                alreadyShared: 'Already shared in:',
-                shareInAnother: 'Share in another household:',
-                noHouseholds: 'You have no households available to share.',
-                allShared: 'It is already shared in all your households.',
-                action: 'Share',
-                stopSharingWith: 'Stop sharing with {name}',
-            },
+            cookMode: 'Cook mode',
             delete: {
                 title: 'Delete recipe',
                 description:
@@ -1981,8 +1982,12 @@ export default {
         },
         timer: {
             label: 'Timer',
+            cooklangLabel: 'Cooklang timer',
             completed: 'Completed!',
             start: 'Start',
+            pause: 'Pause',
+            resume: 'Resume',
+            reset: 'Reset',
         },
         import: {
             title: 'Import Recipe',
@@ -2031,10 +2036,18 @@ export default {
         },
         cook: {
             title: 'Cooking: {name}',
-            newSection: 'Start a new section',
-            navigationPanel: 'Navigation panel',
-            navigation: 'Navigation',
-            section: 'Section',
+            exit: 'Exit cooking mode',
+            stepProgress: 'Step {current} of {total}',
+            step: 'Step {order}',
+            screenActive: 'Screen active',
+            keepAwakeUnsupported:
+                'Screen wake lock is not available on this device',
+            neededTitle: 'In this step you need',
+            previousStep: 'Previous step',
+            nextStep: 'Next step',
+            noSteps: 'This recipe has no steps.',
+            miseEnPlace: 'Mise en place',
+            miseEnPlaceTitle: 'What you need',
         },
         collections: {
             title: 'Collections',

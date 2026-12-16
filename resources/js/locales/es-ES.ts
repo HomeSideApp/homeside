@@ -1775,13 +1775,25 @@ export default {
         },
         show: {
             servings: 'porciones',
-            duplicate: 'Duplicar receta',
-            export: 'Exportar receta',
             preparation: 'Preparación: {time}',
             cooking: 'Cocción: {time}',
             total: 'Total: {time}',
             ingredients: 'Ingredientes',
             utensils: 'Utensilios',
+            utensilsCount: 'Utensilios ({count})',
+            products: 'Productos ({count})',
+            addToShoppingList: 'Añadir a la compra',
+            addToList: {
+                title: 'Añadir a la lista de la compra',
+                description:
+                    'Elige una lista de la compra y ajusta las raciones si hace falta.',
+                listLabel: 'Lista de la compra',
+                listPlaceholder: 'Selecciona una lista...',
+                servingsLabel: 'Raciones',
+                submit: 'Añadir ingredientes',
+                noLists:
+                    'No hay listas de la compra del hogar disponibles para añadir.',
+            },
             steps: 'Pasos',
             notes: 'Notas',
             source: 'Fuente',
@@ -1796,18 +1808,7 @@ export default {
             colProduct: 'Producto',
             optional: '(opcional)',
             stepImageAlt: 'Paso {order}',
-            cookMode: 'Modo Cocción',
-            share: {
-                title: 'Compartir receta',
-                description:
-                    'Selecciona el hogar con el que quieres compartir {name}.',
-                alreadyShared: 'Ya compartida en:',
-                shareInAnother: 'Compartir en otro hogar:',
-                noHouseholds: 'No tienes hogares disponibles para compartir.',
-                allShared: 'Ya está compartida en todos tus hogares.',
-                action: 'Compartir',
-                stopSharingWith: 'Dejar de compartir con {name}',
-            },
+            cookMode: 'Modo cocina',
             delete: {
                 title: 'Eliminar receta',
                 description:
@@ -2004,8 +2005,12 @@ export default {
         },
         timer: {
             label: 'Temporizador',
+            cooklangLabel: 'Temporizador Cooklang',
             completed: '¡Completado!',
             start: 'Iniciar',
+            pause: 'Pausar',
+            resume: 'Reanudar',
+            reset: 'Reiniciar',
         },
         import: {
             title: 'Importar Receta',
@@ -2054,10 +2059,18 @@ export default {
         },
         cook: {
             title: 'Cocción: {name}',
-            newSection: 'Comienza una nueva sección',
-            navigationPanel: 'Panel de navegación',
-            navigation: 'Navegación',
-            section: 'Sección',
+            exit: 'Salir del modo cocina',
+            stepProgress: 'Paso {current} de {total}',
+            step: 'Paso {order}',
+            screenActive: 'Pantalla activa',
+            keepAwakeUnsupported:
+                'La pantalla activa no está disponible en este dispositivo',
+            neededTitle: 'En este paso necesitas',
+            previousStep: 'Paso anterior',
+            nextStep: 'Siguiente paso',
+            noSteps: 'Esta receta no tiene pasos.',
+            miseEnPlace: 'Mise en place',
+            miseEnPlaceTitle: 'Lo que necesitas',
         },
         collections: {
             title: 'Colecciones',

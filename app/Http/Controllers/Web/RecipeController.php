@@ -19,6 +19,8 @@ use App\Http\Requests\ViewRecipeRequest;
 use App\Models\Product;
 use App\Models\Recipe;
 use App\Models\RecipeCollection;
+use App\Models\ShoppingList;
+use App\Models\User;
 use App\Support\HouseholdAccess;
 use HomeSide\AiAgents\Models\AiGlobalSetting;
 use HomeSide\AiAgents\Providers\ProviderResolver;
@@ -134,6 +136,8 @@ final class RecipeController extends Controller
 
         $recipe->load(['households' => fn ($query) => $query->whereIn('households.id', app(HouseholdAccess::class)->householdIds($user, 'recipes'))]);
 
+        $canAddToShoppingList = $user->getPermissionRouteNames()->contains('households.recipes.add-to-list');
+
         return Inertia::render('recipes/Show', [
             ...$result,
             'can' => [
@@ -141,8 +145,51 @@ final class RecipeController extends Controller
                 'delete' => $user->can('delete', $recipe),
                 'share' => $user->can('share', $recipe),
                 'fork' => $user->can('fork', $recipe),
+                'addToShoppingList' => $canAddToShoppingList,
             ],
+            'shoppingLists' => fn (): array => $canAddToShoppingList
+                ? $this->availableShoppingLists($user, $recipe)
+                : [],
         ]);
+    }
+
+    /**
+     * Household shopping lists this recipe can be added to by the given user.
+     *
+     * @return list<array{id: string, name: string, household_id: string, household_name: string|null}>
+     */
+    private function availableShoppingLists(User $user, Recipe $recipe): array
+    {
+        $access = app(HouseholdAccess::class);
+        $householdIds = array_values(array_intersect(
+            $access->householdIds($user, 'shopping_lists', true),
+            $access->householdIds($user, 'recipes', true),
+        ));
+
+        if ($recipe->owner_id !== $user->id) {
+            $householdIds = array_values(array_intersect(
+                $householdIds,
+                $recipe->households->pluck('id')->all(),
+            ));
+        }
+
+        if ($householdIds === []) {
+            return [];
+        }
+
+        return ShoppingList::query()
+            ->whereIn('household_id', $householdIds)
+            ->with('household:id,name')
+            ->orderBy('name')
+            ->get(['id', 'name', 'household_id'])
+            ->map(fn (ShoppingList $list): array => [
+                'id' => $list->id,
+                'name' => $list->name,
+                'household_id' => $list->household_id,
+                'household_name' => $list->household?->name,
+            ])
+            ->values()
+            ->all();
     }
 
     /**
