@@ -14,6 +14,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
@@ -304,6 +305,11 @@ function validateField(field?: string): void {
     form.validate();
 }
 
+function setOccurredAt(value: string): void {
+    form.occurred_at = value;
+    form.validate('occurred_at');
+}
+
 function setOccurredAtToToday(): void {
     form.occurred_at = localTodayDate();
     form.validate('occurred_at');
@@ -552,16 +558,14 @@ watch(
                                     {{ t('economy.transaction.date') }}
                                 </FieldLabel>
                                 <div class="flex items-center gap-1.5">
-                                    <Input
+                                    <DatePicker
                                         id="occurred_at"
-                                        v-model="form.occurred_at"
+                                        :model-value="form.occurred_at"
                                         class="min-w-0 flex-1 tabular-nums"
-                                        type="date"
                                         :aria-invalid="
                                             Boolean(form.errors.occurred_at)
                                         "
-                                        @blur="form.validate('occurred_at')"
-                                        @input="form.validate('occurred_at')"
+                                        @update:model-value="setOccurredAt"
                                     />
                                     <Button
                                         type="button"

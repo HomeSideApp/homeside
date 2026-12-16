@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
     Select,
@@ -128,6 +129,11 @@ function save() {
             emit('close');
         },
     });
+}
+
+function setQuantity(value: number): void {
+    form.quantity = Math.round(value * 100) / 100;
+    form.validate('quantity');
 }
 
 function setIcon(icon: string): void {
@@ -306,12 +312,12 @@ function uploadImage(file: File) {
                                     <FieldLabel>{{
                                         t('lists.productDetail.quantity')
                                     }}</FieldLabel>
-                                    <Input
-                                        v-model="form.quantity"
-                                        type="number"
-                                        min="0.01"
-                                        step="0.01"
-                                        @blur="form.validate('quantity')"
+                                    <QuantityStepper
+                                        :model-value="form.quantity"
+                                        :min="0.01"
+                                        :step="0.01"
+                                        editable
+                                        @update:model-value="setQuantity"
                                     />
                                 </Field>
 

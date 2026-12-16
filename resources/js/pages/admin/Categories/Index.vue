@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ArrowUpDown, Check, Pencil, Plus, Tag, Trash2 } from '@lucide/vue';
+import { ArrowUpDown, Pencil, Plus, Tag, Trash2 } from '@lucide/vue';
 import { createColumnHelper } from '@tanstack/vue-table';
 import type { ColumnDef } from '@tanstack/vue-table';
-import { h, ref } from 'vue';
+import { computed, h, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import IconAction from '@/components/admin/IconAction.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -13,6 +13,7 @@ import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker';
 import {
     Dialog,
     DialogContent,
@@ -108,9 +109,12 @@ function selectColor(color: string): void {
     form.clearErrors('color');
 }
 
-function isColorSelected(color: string): boolean {
-    return form.color.toUpperCase() === color;
-}
+const colorOptions = computed(() =>
+    COLOR_SWATCHES.map((swatch) => ({
+        value: swatch.value,
+        label: t(`admin.categories.colors.${swatch.key}`),
+    })),
+);
 
 function submitForm(): void {
     if (editingCategory.value) {
@@ -406,36 +410,13 @@ const columns: ColumnDef<any, Category, any>[] = [
                         </div>
                     </div>
 
-                    <div
-                        role="radiogroup"
+                    <ColorSwatchPicker
+                        :model-value="form.color"
+                        :options="colorOptions"
                         :aria-label="t('admin.categories.colorAria')"
-                        class="grid grid-cols-6 gap-2.5 pt-0.5"
-                    >
-                        <button
-                            v-for="swatch in COLOR_SWATCHES"
-                            :key="swatch.value"
-                            type="button"
-                            role="radio"
-                            :aria-label="
-                                t(`admin.categories.colors.${swatch.key}`)
-                            "
-                            :aria-checked="isColorSelected(swatch.value)"
-                            :style="{ backgroundColor: swatch.value }"
-                            class="flex h-9 w-full items-center justify-center rounded-md transition-transform hover:scale-105"
-                            :class="
-                                isColorSelected(swatch.value)
-                                    ? 'ring-2 ring-foreground ring-offset-2'
-                                    : ''
-                            "
-                            @click="selectColor(swatch.value)"
-                        >
-                            <Check
-                                v-if="isColorSelected(swatch.value)"
-                                class="size-4 text-white drop-shadow-sm"
-                                aria-hidden="true"
-                            />
-                        </button>
-                    </div>
+                        class="pt-0.5"
+                        @update:model-value="selectColor"
+                    />
                     <InputError :message="form.errors.color" />
                 </div>
 
