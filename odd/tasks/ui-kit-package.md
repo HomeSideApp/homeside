@@ -34,12 +34,13 @@ S11 — Verification: `npm run build`, `npm run types:check`, eslint and prettie
 
 ## Tasks
 
-- T1 (S5,S6,S7,S8) new primitives + Badge/Empty/Button/controls kit alignment + locales (date picker/stepper) — route: worker — commit: —
-- T2 (S2,S4,S9) Table density + DataTable compact pagination + AlertDialog/ConfirmDialog compact + Sonner toast — route: worker — commit: —
-- T3 (S10) inline adoption in Categories, ProductDetailModal, TransactionForm — route: worker — commit: —
+- T1 (S5,S6,S7,S8) new primitives + Badge/Empty/Button/controls kit alignment + locales (date picker/stepper) — route: worker — commit: d18555b
+- T2 (S2,S4,S9) Table density + DataTable compact pagination + AlertDialog/ConfirmDialog compact + Sonner toast — route: worker — commit: 05de0f2
+- T3 (S10) inline adoption in Categories, ProductDetailModal, TransactionForm — route: worker — commit: 2bfa66d
 
 ## Log
 
 L1: Te he creado un paquete de componentes en formato claro <!DOCTYPE html>… y en oscuro <!DOCTYPE html>… para que puedas revisar los componentes creados y añadas los que veas que faltan (light + dark HomeSide component kit HTML pasted in chat, sections: tokens/typography, buttons, form controls + custom date picker, tabs/chips/flow, cards, data table + pagination, alerts + modal).
 L2: Decisiones: tabla = "Densidad compacta del kit + paginación compacta"; controles = "Adoptar el kit en los tres controles"; ConfirmDialog = "Adoptar la versión compacta del kit"; adopción = "Crear y usar donde ya haya patrón inline".
 L3: Evidence — kit files are not on disk under `/home/developer/new-branding-web`; specs above come from the pasted HTML. App already had: tokens/tipografía, Button primary/secondary/outline/destructive/icon, Input/Textarea/Select, Tabs, Card, Badge base, AlertDialog/ConfirmDialog, Table/DataTable, Sonner, HouseholdSwitcher, Field/error.
+L4: Implementation notes — `QuantityStepper` gained an opt-in `editable` prop (typed decimals, comma/dot parsing, clamp/round to step) because `ProductDetailModal` previously allowed typing fractional quantities; `editable` defaults false. T2/T3 needed no locale changes (existing `common.pagination.previous/next` keys reused). Repo eslint/prettier ignore `resources/js/components/ui/*`, so those files are validated by build + types:check only. Checks: build and types:check passed after each task; eslint/prettier clean on non-ui changed files. Database `households/join` backend lives on `feat/views-migration` commit 5b53932 (7 tests / 43 assertions).
