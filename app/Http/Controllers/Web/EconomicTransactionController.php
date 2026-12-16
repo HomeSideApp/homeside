@@ -24,7 +24,6 @@ use App\Http\Resources\Economy\EconomicTransactionResource;
 use App\Http\Resources\Households\HouseholdMemberResource;
 use App\Models\EconomicTransaction;
 use App\Models\Household;
-use App\Services\Contacts\ContactResolutionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -76,10 +75,7 @@ final class EconomicTransactionController extends Controller
         return Inertia::render('economy/Create', [
             'household' => $household,
             'members' => HouseholdMemberResource::collection($household?->members->load('user') ?? [])->resolve(),
-            // The destination selector can target any household the user belongs to, so the
-            // participant selector needs every household's members in one payload.
-            'membersByHousehold' => $this->membersByHousehold($request),
-            // The split default is stored per household, so every destination needs its own value.
+            // The split default is stored per household.
             'splitTypesByHousehold' => $this->splitTypesByHousehold($request),
             'accounts' => $this->availableAccounts($request),
         ]);
@@ -113,40 +109,6 @@ final class EconomicTransactionController extends Controller
                         : 'equal',
                 ];
             })
-            ->all();
-    }
-
-    /**
-     * Resolve the members of every household the authenticated user belongs to, keyed by household.
-     *
-     * @return array<string, array<int, array<string, mixed>>> The serialized members per household.
-     */
-    private function membersByHousehold(Request $request): array
-    {
-        $user = $this->authenticatedUser($request);
-
-        if (! $user->households_enabled) {
-            return [];
-        }
-
-        $contacts = app(ContactResolutionService::class);
-
-        return $user->households()
-            ->with('members.user')
-            ->get()
-            ->mapWithKeys(fn (Household $household): array => [
-                $household->id => $household->members
-                    ->map(fn ($member): array => [
-                        'id' => $member->id,
-                        'user' => [
-                            'id' => $member->user->id,
-                            'name' => $member->user->name,
-                        ],
-                        'contact' => $contacts->summary($contacts->forHouseholdMember($member, $user)),
-                    ])
-                    ->values()
-                    ->all(),
-            ])
             ->all();
     }
 
