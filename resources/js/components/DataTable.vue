@@ -1,11 +1,5 @@
 <script setup lang="ts" generic="TData extends RowData">
 import { router } from '@inertiajs/vue3';
-import {
-    ChevronLeft,
-    ChevronRight,
-    ChevronsLeft,
-    ChevronsRight,
-} from '@lucide/vue';
 import type { ColumnDef, RowData } from '@tanstack/vue-table';
 import {
     columnVisibilityFeature,
@@ -245,124 +239,91 @@ const pageNumbers = computed(() => {
                     </template>
                 </TableBody>
             </Table>
-        </div>
 
-        <div class="flex items-center justify-between px-2">
-            <div class="text-body-sm text-muted-foreground">
-                {{
-                    $t('common.pagination.showing', {
-                        from: pagination.from,
-                        to: pagination.to,
-                        total: pagination.total,
-                    })
-                }}
-            </div>
-            <div class="flex items-center gap-6">
-                <div class="flex items-center gap-2">
-                    <p class="font-label text-label-md">
-                        {{ $t('common.pagination.rowsPerPage') }}
-                    </p>
-                    <Select
-                        :model-value="`${pagination.per_page}`"
-                        @update:model-value="updatePerPage"
-                    >
-                        <SelectTrigger class="h-8 w-[70px]">
-                            <SelectValue
-                                :placeholder="`${pagination.per_page}`"
-                            />
-                        </SelectTrigger>
-                        <SelectContent side="top">
-                            <SelectItem
-                                v-for="pageSize in [10, 20, 30, 50]"
-                                :key="pageSize"
-                                :value="`${pageSize}`"
-                            >
-                                {{ pageSize }}
-                            </SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div
-                    class="flex w-[100px] items-center justify-center font-label text-label-md"
-                >
+            <div
+                class="flex items-center justify-between border-t border-border bg-background px-4 py-2.5 font-caption text-caption text-muted-foreground"
+            >
+                <div>
                     {{
-                        $t('common.pagination.page', {
-                            current: pagination.current_page,
-                            last: pagination.last_page,
+                        $t('common.pagination.showing', {
+                            from: pagination.from,
+                            to: pagination.to,
+                            total: pagination.total,
                         })
                     }}
                 </div>
-                <div class="flex items-center gap-1">
-                    <Button
-                        variant="outline"
-                        class="size-8 p-0"
-                        :disabled="pagination.current_page <= 1"
-                        @click="goToPage(1)"
-                    >
-                        <span class="sr-only">{{
-                            $t('common.pagination.firstPage')
-                        }}</span>
-                        <ChevronsLeft class="size-4" />
-                    </Button>
-                    <Button
-                        variant="outline"
-                        class="size-8 p-0"
-                        :disabled="pagination.current_page <= 1"
-                        @click="goToPage(pagination.current_page - 1)"
-                    >
-                        <span class="sr-only">{{
-                            $t('common.pagination.previousPage')
-                        }}</span>
-                        <ChevronLeft class="size-4" />
-                    </Button>
-                    <template
-                        v-for="(pageNum, index) in pageNumbers"
-                        :key="index"
-                    >
-                        <span
-                            v-if="pageNum === '...'"
-                            class="px-2 text-body-sm text-muted-foreground"
-                            >...</span
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2">
+                        <p class="font-caption text-caption">
+                            {{ $t('common.pagination.rowsPerPage') }}
+                        </p>
+                        <Select
+                            :model-value="`${pagination.per_page}`"
+                            @update:model-value="updatePerPage"
                         >
+                            <SelectTrigger
+                                class="h-8 w-[70px] font-caption text-caption"
+                            >
+                                <SelectValue
+                                    :placeholder="`${pagination.per_page}`"
+                                />
+                            </SelectTrigger>
+                            <SelectContent side="top">
+                                <SelectItem
+                                    v-for="pageSize in [10, 20, 30, 50]"
+                                    :key="pageSize"
+                                    :value="`${pageSize}`"
+                                >
+                                    {{ pageSize }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div class="flex items-center gap-1">
                         <Button
-                            v-else
                             variant="outline"
-                            class="size-8 p-0"
-                            :class="{
-                                'bg-primary text-primary-foreground hover:bg-primary-hover':
-                                    pageNum === pagination.current_page,
-                            }"
-                            @click="goToPage(pageNum as number)"
+                            size="xs"
+                            class="h-7 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-secondary"
+                            :disabled="pagination.current_page <= 1"
+                            @click="goToPage(pagination.current_page - 1)"
                         >
-                            {{ pageNum }}
+                            {{ $t('common.pagination.previous') }}
                         </Button>
-                    </template>
-                    <Button
-                        variant="outline"
-                        class="size-8 p-0"
-                        :disabled="
-                            pagination.current_page >= pagination.last_page
-                        "
-                        @click="goToPage(pagination.current_page + 1)"
-                    >
-                        <span class="sr-only">{{
-                            $t('common.pagination.nextPage')
-                        }}</span>
-                        <ChevronRight class="size-4" />
-                    </Button>
-                    <Button
-                        variant="outline"
-                        class="size-8 p-0"
-                        :disabled="
-                            pagination.current_page >= pagination.last_page
-                        "
-                        @click="goToPage(pagination.last_page)"
-                    >
-                        <span class="sr-only">{{
-                            $t('common.pagination.lastPage')
-                        }}</span>
-                        <ChevronsRight class="size-4" />
-                    </Button>
+                        <template
+                            v-for="(pageNum, index) in pageNumbers"
+                            :key="index"
+                        >
+                            <span
+                                v-if="pageNum === '...'"
+                                class="px-1.5 text-muted-foreground"
+                                >...</span
+                            >
+                            <Button
+                                v-else
+                                variant="outline"
+                                size="xs"
+                                class="h-7 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-secondary"
+                                :class="{
+                                    'bg-primary text-primary-foreground hover:bg-primary-hover':
+                                        pageNum === pagination.current_page,
+                                }"
+                                @click="goToPage(pageNum as number)"
+                            >
+                                {{ pageNum }}
+                            </Button>
+                        </template>
+                        <Button
+                            variant="outline"
+                            size="xs"
+                            class="h-7 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-secondary"
+                            :disabled="
+                                pagination.current_page >= pagination.last_page
+                            "
+                            @click="goToPage(pagination.current_page + 1)"
+                        >
+                            {{ $t('common.pagination.next') }}
+                        </Button>
+                    </div>
                 </div>
             </div>
         </div>

@@ -37,26 +37,33 @@ const { t } = useI18n();
 <template>
     <AlertDialog :open="open" @update:open="emit('update:open', $event)">
         <AlertDialogContent>
-            <div class="flex items-start gap-4">
+            <div class="flex items-start gap-3">
                 <div
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive"
+                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-destructive/15 text-destructive"
                 >
-                    <AlertTriangle class="h-5 w-5" aria-hidden="true" />
+                    <AlertTriangle class="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div class="flex min-w-0 flex-col gap-1.5">
                     <AlertDialogTitle>{{ title }}</AlertDialogTitle>
-                    <AlertDialogDescription v-if="description">
+                    <AlertDialogDescription
+                        v-if="description"
+                        class="font-caption text-caption text-muted-foreground"
+                    >
                         {{ description }}
                     </AlertDialogDescription>
                 </div>
             </div>
-            <AlertDialogFooter class="gap-3 pt-1">
-                <AlertDialogCancel :disabled="processing">
+            <AlertDialogFooter>
+                <AlertDialogCancel
+                    variant="secondary"
+                    class="h-9 px-3.5"
+                    :disabled="processing"
+                >
                     {{ cancelLabel ?? t('common.actions.cancel') }}
                 </AlertDialogCancel>
                 <AlertDialogAction
                     v-bind="$attrs"
-                    class="bg-destructive text-destructive-foreground hover:bg-destructive hover:opacity-90"
+                    class="h-9 bg-destructive px-3.5 text-destructive-foreground hover:bg-destructive hover:opacity-90"
                     :disabled="processing"
                     @click="emit('confirm')"
                 >
