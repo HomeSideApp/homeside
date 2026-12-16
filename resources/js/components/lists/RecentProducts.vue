@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
+import { ShoppingBasket } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from '@/components/ui/collapsible';
+import { useI18n } from 'vue-i18n';
+import { Card } from '@/components/ui/card';
 import { useShoppingListRoutes } from '@/composables/useShoppingListRoutes';
+import { productIconUrl } from '@/lib/product-icons';
 import type { ListProduct } from '@/types';
-import ProductCard from './ProductCard.vue';
 
 const props = defineProps<{
     products: ListProduct[];
@@ -20,6 +18,7 @@ const emit = defineEmits<{
     productAdded: [];
 }>();
 
+const { t } = useI18n();
 const listRoutes = useShoppingListRoutes(computed(() => props.householdId));
 const addingProductIds = ref(new Set<string>());
 
@@ -44,40 +43,42 @@ function addProduct(product: ListProduct) {
 </script>
 
 <template>
-    <Collapsible v-if="products.length > 0" :default-open="true">
-        <CollapsibleTrigger as-child>
+    <Card v-if="products.length > 0" class="gap-3 rounded-lg p-5">
+        <div class="flex items-center justify-between gap-2">
+            <h2 class="font-title text-title-md text-foreground">
+                {{ t('lists.recent.title') }}
+            </h2>
+            <span class="font-caption text-caption text-muted-foreground">
+                {{ t('lists.recent.hint') }}
+            </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
             <button
-                class="flex w-full items-center justify-between rounded-xl border bg-card px-4 py-3 text-left text-sm font-semibold text-card-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                v-for="product in products"
+                :key="product.id"
+                type="button"
+                :disabled="addingProductIds.has(product.id)"
+                class="flex items-center gap-2 rounded-md border border-border bg-secondary px-3 py-2.5 text-left text-secondary-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+                :aria-busy="addingProductIds.has(product.id)"
+                @click="addProduct(product)"
             >
-                <span>Utilizados recientemente</span>
-                <svg
-                    class="size-4 text-muted-foreground transition-transform [[data-state=open]>&]:rotate-180"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M19 9l-7 7-7-7"
-                    />
-                </svg>
-            </button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-            <div
-                class="grid grid-cols-3 gap-2 p-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6"
-            >
-                <ProductCard
-                    v-for="product in products"
-                    :key="product.id"
-                    :product="product"
-                    :color="product.category?.color || '#2FA090'"
-                    :disabled="addingProductIds.has(product.id)"
-                    @click="addProduct"
+                <img
+                    v-if="productIconUrl(product.icon)"
+                    :src="productIconUrl(product.icon) || undefined"
+                    :alt="product.name"
+                    class="size-4 shrink-0 object-contain"
+                    loading="lazy"
                 />
-            </div>
-        </CollapsibleContent>
-    </Collapsible>
+                <ShoppingBasket
+                    v-else
+                    class="size-4 shrink-0"
+                    aria-hidden="true"
+                />
+                <span class="min-w-0 truncate font-label text-label-md">
+                    {{ product.name }}
+                </span>
+            </button>
+        </div>
+    </Card>
 </template>

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
+import { Plus, ShoppingBasket, X } from '@lucide/vue';
 import { computed, ref, watch, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useShoppingListRoutes } from '@/composables/useShoppingListRoutes';
+import { productIconUrl } from '@/lib/product-icons';
 import type { ListProduct } from '@/types';
-import ProductCard from './ProductCard.vue';
 
 const { t } = useI18n();
 
@@ -158,78 +159,93 @@ onUnmounted(() => {
 
 <template>
     <div class="relative">
-        <!-- Search input -->
-        <div class="relative">
+        <div class="relative flex items-center">
+            <Plus
+                class="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+                aria-hidden="true"
+            />
             <Input
                 v-model="searchQuery"
-                type="text"
+                type="search"
+                class="bg-card pr-10 pl-10"
                 :placeholder="t('lists.searchPlaceholder')"
                 @keydown="handleKeydown"
             />
             <Button
                 v-if="searchQuery"
+                type="button"
                 variant="ghost"
-                size="icon"
-                class="absolute top-1/2 right-1 size-8 -translate-y-1/2"
+                size="icon-sm"
+                class="absolute top-1/2 right-1 -translate-y-1/2"
+                :aria-label="t('common.actions.close')"
                 @click="clearSearch"
             >
-                <svg
-                    class="size-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M6 18L18 6M6 6l12 12"
-                    />
-                </svg>
+                <X class="size-4" aria-hidden="true" />
             </Button>
         </div>
 
-        <!-- Search results -->
-        <div v-if="isSearching && searchQuery.length > 0" class="mt-4">
-            <div
-                v-if="searchResults.length > 0"
-                class="grid grid-cols-3 gap-2 p-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6"
+        <div
+            v-if="searchQuery.length > 0"
+            class="absolute inset-x-0 top-full z-20 mt-2 flex flex-col gap-2 rounded-lg border border-border bg-card p-3 shadow-lg"
+        >
+            <p
+                v-if="!searchComplete && isSearching"
+                class="px-1 font-caption text-caption text-muted-foreground"
             >
-                <ProductCard
-                    v-for="product in searchResults"
-                    :key="product.id"
-                    :product="product"
-                    :show-detail="true"
-                    :disabled="addingProductIds.has(product.id)"
-                    @click="selectProduct"
-                />
-            </div>
+                {{ t('common.states.loading') }}
+            </p>
 
-            <!-- Create new product card -->
             <div
-                v-if="searchComplete && searchResults.length === 0"
-                class="mt-2 grid grid-cols-3 gap-2 p-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6"
+                v-else-if="searchResults.length > 0"
+                class="flex max-h-72 flex-col gap-1 overflow-y-auto"
             >
                 <button
+                    v-for="product in searchResults"
+                    :key="product.id"
                     type="button"
-                    :disabled="isCreatingProduct"
-                    class="flex aspect-square min-h-[100px] w-full flex-col items-center justify-center rounded-xl bg-primary p-3 text-primary-foreground transition-all duration-200 hover:scale-105 active:scale-95"
-                    :class="{
-                        'cursor-not-allowed opacity-60 hover:scale-100 active:scale-100':
-                            isCreatingProduct,
-                    }"
-                    @click="createAndAddProduct"
+                    :disabled="addingProductIds.has(product.id)"
+                    :aria-busy="addingProductIds.has(product.id)"
+                    class="flex items-center justify-between gap-2 rounded-md border border-border bg-secondary px-3 py-2 text-left transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+                    @click="selectProduct(product)"
                 >
-                    <span class="text-3xl font-bold opacity-80">
-                        {{ searchQuery.charAt(0).toUpperCase() }}
+                    <span class="flex min-w-0 items-center gap-2">
+                        <img
+                            v-if="productIconUrl(product.icon)"
+                            :src="productIconUrl(product.icon) || undefined"
+                            :alt="product.name"
+                            class="size-4 shrink-0 object-contain"
+                            loading="lazy"
+                        />
+                        <ShoppingBasket
+                            v-else
+                            class="size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span class="truncate font-label text-label-md">
+                            {{ product.name }}
+                        </span>
                     </span>
-                    <span
-                        class="mt-1 line-clamp-2 text-center text-xs leading-tight font-medium"
-                    >
-                        {{ searchQuery }}
-                    </span>
+                    <Plus class="size-4 shrink-0" aria-hidden="true" />
                 </button>
             </div>
+
+            <button
+                v-else-if="searchComplete"
+                type="button"
+                :disabled="isCreatingProduct"
+                class="flex items-center justify-between gap-3 rounded-md border border-primary bg-accent px-3 py-2.5 text-left text-accent-foreground transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                @click="createAndAddProduct"
+            >
+                <span class="flex min-w-0 items-center gap-2">
+                    <Plus class="size-4 shrink-0" aria-hidden="true" />
+                    <span class="truncate font-label text-label-md">
+                        {{ searchQuery }}
+                    </span>
+                </span>
+                <span class="shrink-0 font-caption text-caption">
+                    {{ t('lists.add') }}
+                </span>
+            </button>
         </div>
     </div>
 </template>
