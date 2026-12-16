@@ -24,18 +24,20 @@ S9 — Verification: `npm run build`, `types:check`, prettier on touched files, 
 
 ## Tasks
 
-- T1 (S1,S2,S3,S6) `admin/Categories`: Index per `categor_as_de_cat_logo_web`, create/edit modal with color swatch, delete via `ConfirmDialog`, remove Create/Edit pages + routes — route: worker — commit: —
-- T2 (S1,S2,S6) `admin/Products`: Index per `productos_de_cat_logo_web` (no category filter), create/edit modal with icon grid, remove Create/Edit pages + routes — route: pending — commit: —
-- T3 (S1,S2,S6) `lists/Index` per `mis_listas_web`: new-list modal, remove `lists/Create` page + both routes, drop scope/household filters — route: pending — commit: —
-- T4 (S1,S6) `economy/Create` + `Edit` per `a_adir_gasto_web`/`editar_gasto_web` with S6 field removals — route: pending — commit: —
-- T5 (S1,S2) `admin/Users/Create` per `crear_usuario_web`; `admin/Roles/Create` per `crear_rol_web` — route: pending — commit: —
-- T6 (S1,S5) `recipes/Create` + `Edit` per `editor_de_receta_web` keeping AI/cover/WYSIWYG/sub-recipes; `recipes/Index` + `HouseholdIndex` per `recetas_web` without filters/pagination/Import/Collections links — route: pending — commit: —
-- T7 (S1,S2,S4,S7) `settings/Profile` Perfil tabs General / Privacidad e IA / Seguridad: merged password modal, AI providers modal, 2FA/OTP kept, toggles wired, delete account; remove Security/AiProviders routes — route: pending — commit: —
-- T8 (S1,S2,S6,S8) `admin/Users/Index`, `admin/Roles/Index`, `households/Index`, `households/settings/Edit` — route: pending — commit: —
-- T9 (S1,S6,S7,S8) `households/Dashboard` (dashboard + empty + checklist + recipe of day), `economy/Index` + `PersonalIndex` (gastos, Liquidar mes disabled) — route: pending — commit: —
-- T10 (S1,S6,S8) `lists/Show` + item modals (`lista_de_la_compra`, `editar_producto_compra`) — route: pending — commit: —
-- T11 (S1,S5,S8) `recipes/Show` (visualizador), `recipes/Cook` (modo cocina) — route: pending — commit: —
-- T12 (S7,S8) design-only leftovers: Planes placeholder page/nav, cook keep-awake, households join-by-code, roles "Tipo" — route: pending — commit: —
+- T1 (S1,S2,S3,S6) `admin/Categories`: Index per `categor_as_de_cat_logo_web`, create/edit modal with color swatch, delete via `ConfirmDialog`, remove Create/Edit pages + routes — commit: e2ecd3f
+- T2 (S1,S2,S6) `admin/Products`: Index per `productos_de_cat_logo_web` (no category filter), create/edit modal with icon grid, remove Create/Edit pages + routes — commit: 76eb812
+- T3 (S1,S2,S6) `lists/Index` per `mis_listas_web`: new-list modal, remove `lists/Create` page + both routes, drop scope/household filters — commit: 6de8608
+- T4 (S1,S6) `economy/Create` + `Edit` per `a_adir_gasto_web`/`editar_gasto_web` with S6 field removals — commit: 999abab
+- T5 (S1,S2) `admin/Users/Create` per `crear_usuario_web`; `admin/Roles/Create` per `crear_rol_web` — commit: de64dec
+- T6 (S1,S5) `recipes/Create` + `Edit` per `editor_de_receta_web` keeping AI/cover/WYSIWYG/sub-recipes; `recipes/Index` + `HouseholdIndex` per `recetas_web` without filters/pagination/Import/Collections links — commit: 8e789ae
+- T7 (S1,S2,S4,S7) `settings/Profile` Perfil tabs General / Privacidad e IA / Seguridad: merged password modal, AI providers modal, 2FA/OTP kept, toggles wired, delete account; remove Security/AiProviders routes — commit: a5c7261
+- T8 (S1,S2,S6,S8) `admin/Users/Index`, `admin/Roles/Index`, `households/Index`, `households/settings/Edit` — commit: f67763c (+ join-by-code backend 5b53932)
+- T9a (S1,S6,S7,S8) `households/Dashboard` (dashboard + empty + checklist + recipe of day) — commit: a6ca6a4
+- T9b (S1,S6,S7) `economy/Index` + `PersonalIndex` (gastos, Liquidar mes disabled) — commit: 1821b98
+- T10 (S1,S6,S8) `lists/Show` + item modals — commit: d537f89
+- T11 (S1,S5,S8) `recipes/Show` (visualizador), `recipes/Cook` (modo cocina) — commit: 960f881
+- T12 (S7,S8) design-only leftovers (Planes placeholder page/nav) — commit: 0f19cc7
+- UI kit package (separate feature `odd/tasks/ui-kit-package.md`, fast-forwarded into this branch): 1be96bd d18555b 05de0f2 2bfa66d 7dfacfd
 
 ## Log
 
@@ -45,3 +47,10 @@ L3: Ajustes a L2: 2FA = "Conservar 2FA en la pestaña Seguridad"; recetas = "Con
 L4: Evidence — 8 designs contain dialogs: `categor_as_de_cat_logo_web` (`#category-modal`), `productos_de_cat_logo_web`, `mis_listas_web` (`#new-list-modal`), `lista_de_la_compra_web` + `editar_producto_compra_web` (`#item-edit-modal`), `perfil_y_configuraci_n_web` (`#ai-modal` + password modal), `ajustes_del_hogar_web` (`#delete-modal-web`), `modal_de_confirmaci_n_web`.
 L5: Evidence — dead renders: `app/Http/Controllers/Web/ProductController.php:28` renders missing `products/Index`; `app/Http/Controllers/Admin/AdminProductController.php:106` renders missing `admin/Products/Pending`.
 L6: Start point — branch `feat/views-migration` created from `feat/new-branding-components`; Categories controller `app/Http/Controllers/Admin/AdminCategoryController.php` renders Create (`:55`) and Edit (`:83`); no tests reference `categories.create`/`categories.edit` today.
+L7: T1–T8 checks — build/types/eslint/prettier/Pint green per task; PHPUnit batches: T3/T4 `80 tests / 510 assertions`, T6 `26 / 127`, T7 `38 / 197`, T8 households `83 passed / 8 skipped / 534`, join-by-code `7 / 43`.
+L8: T8 S8 gaps resolved — Roles "Tipo" column uses static localized `System`/`Custom` derived from `is_system` (no dedicated role type field); "Unirse con código" implemented as `households.join` (`HouseholdJoinController`, throttled, invite_code lookup, idempotent, mirrors invitation defaults).
+L9: T9 data notes — checklist derived (list items / recipes / members) without persistence; recipe of day deterministic from household recipes seeded by date (`crc32(date)`); economy "Distribución por categoría" groups by `place` because `economic_transactions` has no category column; ledger/example props kept for existing tests.
+L10: T10/T11 notes — `UpdateListItemRequest` already allows nullable `unit`, hidden derived unit needs no request change; viewer add-to-list uses existing `recipes.add-to-list/{list}` household route with `target_servings`; wake lock in Cook via `navigator.wakeLock` with fallback; backend routes for duplicate/share/export stay although UI retired.
+L11: T12 — `admin.planes` placeholder route/page gated with `admin.users` (no dedicated planes permission) and sidebar entry added without restyling the sidebar.
+L12: Final PHPUnit batch for T9–T11 (`DashboardTest`, `EconomyOverviewTest`, `HouseholdEconomyRouteBindingTest`, `Lists/ShoppingListTest`, `HouseholdRecipeWebTest`, `RecipeDependencyTest`) passed: 63 tests / 756 assertions.
+L13: Known leftovers after the plan: dead renders `app/Http/Controllers/Web/ProductController.php:28` (`products/Index`) and `app/Http/Controllers/Admin/AdminProductController.php:106` (`admin/Products/Pending`) left untouched (separate decision); `resources/js/components/recipes/RecipeFormSidebar.vue` no longer imported by the editor; legacy deferred dashboard props (`householdComparison`, `personalAccounts`, `pendingImports`) kept in `HouseholdController` because existing tests assert them; trade-off: economy category distribution groups by `place` (no category column in `economic_transactions`).
