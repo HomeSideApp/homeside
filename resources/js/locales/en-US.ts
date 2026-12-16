@@ -1356,6 +1356,20 @@ export default {
         roles: {
             indexTitle: 'Role Management',
             create: 'New role',
+            createTitle: 'New role',
+            createSubmit: 'Create role',
+            name: 'Role name',
+            namePlaceholder: 'E.g. Catalog editor',
+            filterLabel: 'Filter permissions',
+            filterPlaceholder:
+                'Search module or permission (e.g. recipes, economy...)',
+            selectedCount:
+                '{count} permission selected | {count} permissions selected',
+            selectAll: 'Select all',
+            deselectAll: 'Deselect all',
+            noPermissions: 'No permissions match the filter.',
+            modulesSummary:
+                '{modules} modules available · {permissions} permissions checked',
             deleteTitle: 'Delete role?',
             deleteDescription:
                 'Are you sure you want to delete the role {name}? This action cannot be undone.',
@@ -1363,6 +1377,21 @@ export default {
         users: {
             indexTitle: 'User Management',
             create: 'New user',
+            createTitle: 'New user',
+            createSubmit: 'Create user',
+            accountSectionTitle: 'Account details',
+            accountSectionDescription:
+                'Basic information to register the user in HomeSide.',
+            name: 'Name',
+            namePlaceholder: 'E.g. Laura García',
+            email: 'Email',
+            emailPlaceholder: 'E.g. laura@correo.es',
+            rolesDescription:
+                'Select the global permissions this account will have within the application.',
+            canCreateHouseholdsHint:
+                'By default, the limit defined in the user subscription plan applies.',
+            canCreateHouseholdsDelegate: 'Delegate to plan',
+            canCreateHouseholdsForbid: 'Forbid',
             suspend: 'Suspend',
             unsuspend: 'Unsuspend',
             block: 'Block',

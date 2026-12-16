@@ -1374,6 +1374,20 @@ export default {
         roles: {
             indexTitle: 'Gestión de Roles',
             create: 'Nuevo rol',
+            createTitle: 'Crear rol',
+            createSubmit: 'Crear rol',
+            name: 'Nombre del rol',
+            namePlaceholder: 'Ej. Editor de catálogo',
+            filterLabel: 'Filtrar permisos',
+            filterPlaceholder:
+                'Buscar módulo o permiso (ej. recipes, economy...)',
+            selectedCount:
+                '{count} permiso seleccionado | {count} permisos seleccionados',
+            selectAll: 'Seleccionar todo',
+            deselectAll: 'Quitar todo',
+            noPermissions: 'Ningún permiso coincide con el filtro.',
+            modulesSummary:
+                '{modules} módulos disponibles · {permissions} permisos marcados',
             deleteTitle: '¿Eliminar rol?',
             deleteDescription:
                 '¿Estás seguro de que quieres eliminar el rol {name}? Esta acción no se puede deshacer.',
@@ -1381,6 +1395,21 @@ export default {
         users: {
             indexTitle: 'Gestión de Usuarios',
             create: 'Nuevo usuario',
+            createTitle: 'Crear usuario',
+            createSubmit: 'Crear usuario',
+            accountSectionTitle: 'Datos de la cuenta',
+            accountSectionDescription:
+                'Información básica para dar de alta al usuario en HomeSide.',
+            name: 'Nombre',
+            namePlaceholder: 'Ej. Laura García',
+            email: 'Email',
+            emailPlaceholder: 'Ej. laura@correo.es',
+            rolesDescription:
+                'Selecciona los permisos globales que tendrá esta cuenta dentro de la aplicación.',
+            canCreateHouseholdsHint:
+                'Por defecto se aplica el límite definido en el plan de suscripción del usuario.',
+            canCreateHouseholdsDelegate: 'Delegar al plan',
+            canCreateHouseholdsForbid: 'Prohibido',
             suspend: 'Suspender',
             unsuspend: 'Reactivar',
             block: 'Bloquear',
