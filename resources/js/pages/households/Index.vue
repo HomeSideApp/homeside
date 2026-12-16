@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Plus, Settings } from '@lucide/vue';
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Heading from '@/components/Heading.vue';
 import InviteDialog from '@/components/households/InviteDialog.vue';
+import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useHousehold } from '@/composables/useHousehold';
 import { getFallbackColor } from '@/lib/avatarFallbackColors';
-import { create, switchMethod } from '@/routes/households';
+import { create, join, switchMethod } from '@/routes/households';
 
 const { t } = useI18n();
 const { activeHousehold } = useHousehold();
@@ -39,6 +41,32 @@ function enterHousehold(householdId: string) {
 
 function getInitial(name: string): string {
     return name.charAt(0).toUpperCase();
+}
+
+const joinForm = useForm('post', join.url(), { code: '' });
+const joinError = ref<string | null>(null);
+
+function submitJoinCode(): void {
+    joinError.value = null;
+    joinForm.clearErrors('code');
+
+    if (!joinForm.code.trim()) {
+        joinError.value = t('households.index.joinCodeRequired');
+
+        return;
+    }
+
+    joinForm.post(join.url(), {
+        preserveScroll: true,
+        onError: (errors) => {
+            joinError.value = errors.code
+                ? t('households.index.joinInvalidCode')
+                : null;
+        },
+        onSuccess: () => {
+            joinForm.reset('code');
+        },
+    });
 }
 </script>
 
@@ -192,17 +220,32 @@ function getInitial(name: string): string {
                     {{ t('households.index.joinDescription') }}
                 </p>
             </div>
-            <div class="flex w-full items-center gap-2 sm:w-80 sm:shrink-0">
-                <Input
-                    :aria-label="t('households.index.joinCodeLabel')"
-                    :placeholder="t('households.index.joinCodePlaceholder')"
-                    class="flex-1 font-code text-code uppercase"
-                    disabled
-                />
-                <Button variant="secondary" class="shrink-0" disabled>
-                    {{ t('households.index.joinSubmit') }}
-                </Button>
-            </div>
+            <form
+                class="flex w-full flex-col gap-1.5 sm:w-80 sm:shrink-0"
+                @submit.prevent="submitJoinCode"
+            >
+                <div class="flex items-center gap-2">
+                    <Input
+                        v-model="joinForm.code"
+                        :aria-label="t('households.index.joinCodeLabel')"
+                        :placeholder="t('households.index.joinCodePlaceholder')"
+                        class="flex-1 font-code text-code uppercase"
+                        :aria-invalid="
+                            Boolean(joinError || joinForm.errors.code)
+                        "
+                        autocomplete="off"
+                    />
+                    <Button
+                        type="submit"
+                        variant="secondary"
+                        class="shrink-0"
+                        :disabled="joinForm.processing"
+                    >
+                        {{ t('households.index.joinSubmit') }}
+                    </Button>
+                </div>
+                <InputError :message="joinError || joinForm.errors.code" />
+            </form>
         </section>
     </div>
 </template>

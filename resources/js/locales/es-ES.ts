@@ -279,6 +279,8 @@ export default {
             joinCodeLabel: 'Código de invitación',
             joinCodePlaceholder: 'Ej. HOME-4821',
             joinSubmit: 'Unirse',
+            joinCodeRequired: 'Introduce un código de invitación.',
+            joinInvalidCode: 'El código de invitación no es válido.',
         },
         switcher: {
             myHouseholds: 'Mis hogares',

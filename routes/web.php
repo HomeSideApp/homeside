@@ -33,6 +33,7 @@ use App\Http\Controllers\Web\EconomicTransactionController;
 use App\Http\Controllers\Web\ForkRecipeController;
 use App\Http\Controllers\Web\GoogleContactSourceController;
 use App\Http\Controllers\Web\HouseholdController;
+use App\Http\Controllers\Web\HouseholdJoinController;
 use App\Http\Controllers\Web\HouseholdRecipeController;
 use App\Http\Controllers\Web\ImageController;
 use App\Http\Controllers\Web\JobMonitoringController;
@@ -131,6 +132,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     Route::post('households', [HouseholdController::class, 'store'])->middleware('permission:households.store')->name('households.store');
     Route::post('households/switch/{household}', [HouseholdController::class, 'switchActive'])->middleware('permission:households.switch')->name('households.switch');
     Route::get('households/accept/{token}', [HouseholdController::class, 'acceptInvitation'])->name('households.accept');
+    Route::post('households/join', [HouseholdJoinController::class, 'store'])->middleware('throttle:10,1')->name('households.join');
     Route::post('households/invitations/{invitation}/accept', [HouseholdController::class, 'acceptFromList'])->name('households.invitations.accept');
     Route::delete('households/invitations/{invitation}', [HouseholdController::class, 'cancelInvitation'])->name('households.invitations.cancel');
 
