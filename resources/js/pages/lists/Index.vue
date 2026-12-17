@@ -51,7 +51,6 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { vCan } from '@/directives/can';
-import { productIconUrl } from '@/lib/product-icons';
 import {
     show as showHouseholdList,
     store as storeHouseholdList,
@@ -244,6 +243,10 @@ function checkedItemsCount(list: ShoppingListSummary): number {
     return Math.max(list.items_count - list.pending_items_count, 0);
 }
 
+function listIconComponent(icon?: string | null) {
+    return LIST_ICONS.find((option) => option.name === icon)?.component ?? null;
+}
+
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Listas', href: '/lists' }] },
 });
@@ -390,12 +393,6 @@ defineOptions({
                             :alt="list.name"
                             class="size-full object-cover"
                         />
-                        <img
-                            v-else-if="productIconUrl(list.icon)"
-                            :src="productIconUrl(list.icon) ?? undefined"
-                            :alt="list.name"
-                            class="size-14 object-contain"
-                        />
                         <div
                             v-else
                             class="flex size-full items-center justify-center"
@@ -403,8 +400,14 @@ defineOptions({
                             <div
                                 class="flex size-14 items-center justify-center rounded-full border border-border bg-card text-foreground"
                             >
+                                <component
+                                    :is="listIconComponent(list.icon)"
+                                    v-if="listIconComponent(list.icon)"
+                                    class="size-7"
+                                    aria-hidden="true"
+                                />
                                 <LockKeyhole
-                                    v-if="!list.household"
+                                    v-else-if="!list.household"
                                     class="size-7"
                                     aria-hidden="true"
                                 />

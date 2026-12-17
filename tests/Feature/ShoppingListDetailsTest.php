@@ -236,4 +236,79 @@ class ShoppingListDetailsTest extends TestCase
                 ->where('list.cover_image_url', route('households.lists.cover', [$this->household, $list]))
             );
     }
+
+    public function test_recent_exclude_list_id_ignores_other_users_lists(): void
+    {
+        Sanctum::actingAs($this->user);
+
+        $other = User::factory()->create();
+        $foreignList = ShoppingList::factory()->create(['created_by' => $other->id, 'household_id' => null]);
+        $product = Product::factory()->create();
+        ListItem::factory()->create(['list_id' => $foreignList->id, 'product_id' => $product->id, 'is_checked' => false]);
+
+        $ownList = ShoppingList::factory()->create(['created_by' => $this->user->id, 'household_id' => null]);
+        ProductUsage::create([
+            'user_id' => $this->user->id,
+            'product_id' => $product->id,
+            'list_id' => $ownList->id,
+            'usage_count' => 1,
+            'last_used_at' => now(),
+        ]);
+
+        $response = $this->getJson(route('api.v1.products.recent', ['exclude_list_id' => $foreignList->id]));
+
+        $response->assertOk();
+        $ids = collect($response->json('data'))->pluck('id')->all();
+        self::assertContains($product->id, $ids, 'a foreign list must not hide products');
+    }
+
+    public function test_update_with_only_name_preserves_description_icon_and_cover(): void
+    {
+        Sanctum::actingAs($this->user);
+
+        $list = ShoppingList::factory()->create([
+            'created_by' => $this->user->id,
+            'household_id' => $this->household->id,
+            'description' => 'Casa',
+            'icon' => 'home',
+            'cover_image' => 'list-covers/x.webp',
+        ]);
+
+        $this->putJson(route('api.v1.households.lists.update', [$this->household, $list]), [
+            'name' => 'Nuevo nombre',
+        ], ['Idempotency-Key' => 'preserve-details'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Nuevo nombre')
+            ->assertJsonPath('data.description', 'Casa')
+            ->assertJsonPath('data.icon', 'home');
+
+        self::assertSame('list-covers/x.webp', $list->fresh()->cover_image);
+    }
+
+    public function test_web_update_with_multipart_post_spoof_keeps_details_and_replaces_cover(): void
+    {
+        Storage::fake('local');
+
+        $list = ShoppingList::factory()->create([
+            'created_by' => $this->user->id,
+            'household_id' => $this->household->id,
+            'description' => 'Casa',
+            'icon' => 'home',
+        ]);
+
+        $response = $this->actingAs($this->user)->post(route('households.lists.update', [$this->household, $list]), [
+            '_method' => 'PUT',
+            'name' => 'Compra nueva',
+            'icon' => 'lock',
+            'cover_image' => UploadedFile::fake()->image('cover.jpg', 300, 200),
+        ]);
+
+        $response->assertRedirect(route('households.lists.show', [$this->household, $list]));
+        $list->refresh();
+        self::assertSame('Compra nueva', $list->name);
+        self::assertSame('Casa', $list->description);
+        self::assertSame('lock', $list->icon);
+        self::assertNotNull($list->cover_image);
+        Storage::disk('local')->assertExists($list->cover_image);
+    }
 }

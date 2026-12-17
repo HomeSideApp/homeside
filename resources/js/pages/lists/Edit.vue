@@ -48,7 +48,7 @@ const listRoutes = useShoppingListRoutes(
 
 const deleteForm = useForm({});
 
-const form = useForm('put', listRoutes.update(props.list.id), {
+const form = useForm({
     name: props.list.name,
     description: props.list.description ?? '',
     icon: props.list.icon ?? '',
@@ -82,10 +82,15 @@ function removeCover(): void {
 }
 
 function submit(): void {
-    form.put(listRoutes.update(props.list.id), {
-        forceFormData: true,
-        preserveScroll: true,
-    });
+    // Multipart PUT: PHP sólo parsea multipart en POST, así que viaja como
+    // POST con `_method=put` (mismo patrón que los ítems en la web).
+    form.transform((data) => ({ ...data, _method: 'put' })).post(
+        listRoutes.update(props.list.id),
+        {
+            forceFormData: true,
+            preserveScroll: true,
+        },
+    );
 }
 
 defineOptions({

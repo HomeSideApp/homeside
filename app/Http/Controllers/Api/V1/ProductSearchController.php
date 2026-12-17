@@ -11,6 +11,8 @@ use App\Http\Resources\Products\ProductResource;
 use App\Models\ListItem;
 use App\Models\Product;
 use App\Models\ProductUsage;
+use App\Models\ShoppingList;
+use App\Support\HouseholdAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -61,14 +63,34 @@ final class ProductSearchController extends Controller
         $excludeListId = $validated['exclude_list_id'] ?? null;
 
         if (is_string($excludeListId) && $excludeListId !== '') {
-            $excludedProductIds = ListItem::query()
-                ->where('list_id', $excludeListId)
-                ->where('is_checked', false)
-                ->whereNotNull('product_id')
-                ->pluck('product_id')
-                ->unique()
-                ->values()
-                ->all();
+            // Sólo listas accesibles para el usuario: una lista ajena se ignora
+            // (no se usa como oráculo de productos pendientes).
+            $accessibleList = ShoppingList::query()
+                ->whereKey($excludeListId)
+                ->where(function ($query) use ($user): void {
+                    $query->where(function ($personal) use ($user): void {
+                        $personal->whereNull('household_id')->where('created_by', $user->id);
+                    });
+
+                    if ($user->households_enabled) {
+                        $query->orWhere(function ($household) use ($user): void {
+                            $household->whereNotNull('household_id')
+                                ->whereIn('household_id', app(HouseholdAccess::class)->householdIds($user, 'shopping_lists'));
+                        });
+                    }
+                })
+                ->first();
+
+            if ($accessibleList !== null) {
+                $excludedProductIds = ListItem::query()
+                    ->where('list_id', $accessibleList->id)
+                    ->where('is_checked', false)
+                    ->whereNotNull('product_id')
+                    ->pluck('product_id')
+                    ->unique()
+                    ->values()
+                    ->all();
+            }
         }
 
         $products = ProductUsage::query()
