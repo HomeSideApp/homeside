@@ -68,6 +68,16 @@ final class ListShoppingLists
         return $query
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->get();
+            ->get()
+            ->each(function (ShoppingList $list): void {
+                $list->setAttribute(
+                    'cover_image_url',
+                    is_string($list->cover_image) && $list->cover_image !== ''
+                        ? ($list->household_id !== null
+                            ? route('households.lists.cover', ['household' => $list->household_id, 'list' => $list->id])
+                            : route('lists.cover', ['list' => $list->id]))
+                        : null,
+                );
+            });
     }
 }

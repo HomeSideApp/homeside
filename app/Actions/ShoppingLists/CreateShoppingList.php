@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Image;
 
 /**
  * Creates a shopping list for a user, optionally scoped to a household.
@@ -26,6 +27,8 @@ final class CreateShoppingList
         return DB::transaction(function () use ($data, $actor, $household) {
             $list = new ShoppingList([
                 'name' => $data->name,
+                'description' => $data->description,
+                'icon' => $data->icon,
                 'created_by' => $actor->id,
                 'household_id' => $household?->id,
             ]);
@@ -38,6 +41,17 @@ final class CreateShoppingList
                 // The pre-check cannot see a row another device committed in
                 // between, so the unique index is the referee for that race.
                 throw $this->idTaken();
+            }
+
+            if ($data->coverImage !== null) {
+                $list->update([
+                    'cover_image' => Image::fromUpload($data->coverImage)
+                        ->orient()
+                        ->scale(1024, 1024)
+                        ->toWebp()
+                        ->quality(80)
+                        ->store('list-covers/'.$list->id, 'local'),
+                ]);
             }
 
             return $list;

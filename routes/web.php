@@ -368,6 +368,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::post('{list}/items/{item}', [ListItemController::class, 'update'])->middleware('permission:households.lists.items.update')->name('items.update');
         Route::delete('{list}/items/{item}', [ListItemController::class, 'destroy'])->middleware('permission:households.lists.items.destroy')->name('items.destroy');
         Route::get('{list}/items/{item}/image', [ListItemController::class, 'image'])->name('items.image');
+        Route::get('{list}/cover', [PersonalShoppingListController::class, 'cover'])->name('cover');
         Route::get('{list}/search-products', [WebProductSearchController::class, 'personalSearch'])->middleware('permission:households.lists.search-products')->name('search-products');
         Route::post('{list}/search-products/quick-create', [WebProductSearchController::class, 'personalQuickCreate'])->middleware('permission:households.lists.search-products.quick-create')->name('search-products.quick-create');
     });
@@ -435,6 +436,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
                 Route::post('lists/{list}/items/{item}', [ListItemController::class, 'update'])->middleware('permission:lists.items.update')->name('lists.items.update');
                 Route::delete('lists/{list}/items/{item}', [ListItemController::class, 'destroy'])->middleware('permission:lists.items.destroy')->name('lists.items.destroy');
                 Route::get('lists/{list}/items/{item}/image', [ListItemController::class, 'image'])->middleware('auth')->name('lists.items.image');
+                Route::get('lists/{list}/cover', [ShoppingListController::class, 'cover'])->middleware('auth')->name('lists.cover');
 
                 // Búsqueda de productos (Inertia partials)
                 Route::get('lists/{list}/search-products', [WebProductSearchController::class, 'search'])->middleware('permission:lists.search-products')->scopeBindings()->name('lists.search-products');

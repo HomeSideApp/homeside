@@ -315,6 +315,7 @@ Route::prefix('v1')->as('api.v1.')->middleware(['auth:sanctum', 'locale', 'api.p
     Route::put('lists/{list}/items/{item}', [ListItemController::class, 'update'])->middleware(['idempotency', 'not-stale'])->name('lists.items.update');
     Route::delete('lists/{list}/items/{item}', [ListItemController::class, 'destroy'])->middleware(['idempotency', 'not-stale'])->name('lists.items.destroy');
     Route::get('lists/{list}/items/{item}/image', [ListItemController::class, 'image'])->name('lists.items.image');
+    Route::get('lists/{list}/cover', [PersonalShoppingListController::class, 'cover'])->name('lists.cover');
 
     // === Households ===
     Route::get('households', [HouseholdController::class, 'index'])->name('households.index');
@@ -354,6 +355,7 @@ Route::prefix('v1')->as('api.v1.')->middleware(['auth:sanctum', 'locale', 'api.p
             Route::put('lists/{list}/items/{item}', [ListItemController::class, 'update'])->middleware(['idempotency', 'not-stale'])->name('lists.items.update');
             Route::delete('lists/{list}/items/{item}', [ListItemController::class, 'destroy'])->middleware(['idempotency', 'not-stale'])->name('lists.items.destroy');
             Route::get('lists/{list}/items/{item}/image', [ListItemController::class, 'image'])->name('lists.items.image');
+            Route::get('lists/{list}/cover', [ShoppingListController::class, 'cover'])->scopeBindings()->name('lists.cover');
         });
 
         // Household shared recipes (requires recipes module enabled)

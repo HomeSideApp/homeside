@@ -27,6 +27,7 @@ class RecentProductsRequest extends FormRequest
         return [
             'household_id' => ['sometimes', 'uuid', 'exists:households,id'],
             'limit' => ['sometimes', 'integer', 'between:1,50'],
+            'exclude_list_id' => ['sometimes', 'nullable', 'uuid'],
         ];
     }
 }

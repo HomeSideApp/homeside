@@ -32,7 +32,20 @@ final class GetShoppingList
             'items.store' => fn ($query) => $query->withTranslationData(),
             'items.category' => fn ($query) => $query->withTranslationData(),
             'items.addedByUser',
+            'creator:id,name',
         ]);
+
+        $list->loadCount([
+            'items',
+            'items as pending_items_count' => fn ($itemsQuery) => $itemsQuery->where('is_checked', false),
+        ]);
+
+        $pendingProductIds = $list->items
+            ->filter(fn (ListItem $item): bool => ! $item->is_checked && $item->product_id !== null)
+            ->pluck('product_id')
+            ->unique()
+            ->values()
+            ->all();
 
         // Build icon overrides map from list items with custom icons
         $iconOverrides = $list->items
@@ -94,6 +107,7 @@ final class GetShoppingList
         $recentProducts = ProductUsage::with(['product' => fn ($query) => $query->withTranslationData(), 'product.category' => fn ($query) => $query->withTranslationData()])
             ->where('user_id', $userId)
             ->where('list_id', $list->id)
+            ->when($pendingProductIds !== [], fn ($query) => $query->whereNotIn('product_id', $pendingProductIds))
             ->orderByDesc('last_used_at')
             ->limit(20)
             ->get()

@@ -7,6 +7,9 @@ import {
     Plus,
     SearchX,
     ShoppingBasket,
+    Sparkles,
+    TentTree,
+    Utensils,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -48,6 +51,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { vCan } from '@/directives/can';
+import { productIconUrl } from '@/lib/product-icons';
 import {
     show as showHouseholdList,
     store as storeHouseholdList,
@@ -67,9 +71,21 @@ interface HouseholdSummary {
     can_write?: boolean;
 }
 
+const LIST_ICONS = [
+    { name: 'shopping-basket', component: ShoppingBasket },
+    { name: 'home', component: House },
+    { name: 'tent-tree', component: TentTree },
+    { name: 'lock', component: LockKeyhole },
+    { name: 'utensils', component: Utensils },
+    { name: 'sparkles', component: Sparkles },
+];
+
 interface ShoppingListSummary {
     id: string;
     name: string;
+    description?: string | null;
+    icon?: string | null;
+    cover_image_url?: string | null;
     created_at: string;
     items_count: number;
     pending_items_count: number;
@@ -103,8 +119,35 @@ function createListUrl(): string {
 
 const form = useForm('post', createListUrl, {
     name: '',
+    description: '',
+    icon: '',
     scope: '',
+    cover_image: null as File | null,
 });
+
+const coverPreview = ref<string | null>(null);
+
+function onCoverChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    form.cover_image = file;
+
+    if (coverPreview.value) {
+        URL.revokeObjectURL(coverPreview.value);
+    }
+
+    coverPreview.value = file ? URL.createObjectURL(file) : null;
+}
+
+function clearCover(): void {
+    form.cover_image = null;
+
+    if (coverPreview.value) {
+        URL.revokeObjectURL(coverPreview.value);
+    }
+
+    coverPreview.value = null;
+}
 
 const writableHouseholds = computed(() =>
     props.households.filter((household) => household.can_write !== false),
@@ -160,6 +203,10 @@ function resetFilters(): void {
 function openCreateDialog(): void {
     form.clearErrors();
     form.name = '';
+    form.description = '';
+    form.icon = '';
+    form.cover_image = null;
+    clearCover();
 
     const preferredHousehold =
         writableHouseholds.value.find(
@@ -174,10 +221,12 @@ function openCreateDialog(): void {
 
 function submitCreate(): void {
     form.post(createListUrl(), {
+        forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
             showCreateDialog.value = false;
             form.reset();
+            clearCover();
         },
     });
 }
@@ -336,10 +385,16 @@ defineOptions({
                         class="relative h-32 w-full overflow-hidden bg-secondary"
                     >
                         <img
-                            v-if="list.household?.image_url"
-                            :src="list.household.image_url"
-                            :alt="list.household.name"
+                            v-if="list.cover_image_url"
+                            :src="list.cover_image_url"
+                            :alt="list.name"
                             class="size-full object-cover"
+                        />
+                        <img
+                            v-else-if="productIconUrl(list.icon)"
+                            :src="productIconUrl(list.icon) ?? undefined"
+                            :alt="list.name"
+                            class="size-14 object-contain"
                         />
                         <div
                             v-else
@@ -389,9 +444,10 @@ defineOptions({
                             </CardTitle>
                             <CardDescription class="truncate">
                                 {{
-                                    list.household
+                                    list.description ||
+                                    (list.household
                                         ? list.household.name
-                                        : t('lists.index.personalOwner')
+                                        : t('lists.index.personalOwner'))
                                 }}
                             </CardDescription>
                         </div>
@@ -481,6 +537,89 @@ defineOptions({
                         @input="form.validate('name')"
                     />
                     <InputError :message="form.errors.name" />
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                    <Label for="new-list-description">
+                        {{ t('lists.index.modal.description') }}
+                    </Label>
+                    <Input
+                        id="new-list-description"
+                        v-model="form.description"
+                        :placeholder="
+                            t('lists.index.modal.descriptionPlaceholder')
+                        "
+                    />
+                    <InputError :message="form.errors.description" />
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                    <Label for="new-list-cover">
+                        {{ t('lists.index.modal.cover') }}
+                    </Label>
+                    <img
+                        v-if="coverPreview"
+                        :src="coverPreview"
+                        alt=""
+                        class="h-24 w-full rounded-md object-cover"
+                    />
+                    <div class="flex items-center gap-2">
+                        <Button type="button" variant="outline" as-child>
+                            <label for="new-list-cover" class="cursor-pointer">
+                                {{
+                                    coverPreview
+                                        ? t('lists.index.modal.coverChange')
+                                        : t('lists.index.modal.coverChoose')
+                                }}
+                            </label>
+                        </Button>
+                        <Button
+                            v-if="coverPreview"
+                            type="button"
+                            variant="ghost"
+                            @click="clearCover"
+                        >
+                            {{ t('lists.index.modal.coverRemove') }}
+                        </Button>
+                        <input
+                            id="new-list-cover"
+                            type="file"
+                            accept="image/*"
+                            class="sr-only"
+                            @change="onCoverChange"
+                        />
+                    </div>
+                    <InputError :message="form.errors.cover_image" />
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                    <Label>{{ t('lists.index.modal.icon') }}</Label>
+                    <div class="grid grid-cols-6 gap-2">
+                        <button
+                            v-for="icon in LIST_ICONS"
+                            :key="icon.name"
+                            type="button"
+                            class="flex h-10 items-center justify-center rounded-md border transition-colors"
+                            :class="
+                                form.icon === icon.name
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'border-border bg-secondary hover:bg-muted'
+                            "
+                            :aria-label="icon.name"
+                            :aria-pressed="form.icon === icon.name"
+                            @click="
+                                form.icon =
+                                    form.icon === icon.name ? '' : icon.name
+                            "
+                        >
+                            <component
+                                :is="icon.component"
+                                class="size-5"
+                                aria-hidden="true"
+                            />
+                        </button>
+                    </div>
+                    <InputError :message="form.errors.icon" />
                 </div>
 
                 <div class="flex flex-col gap-1.5">

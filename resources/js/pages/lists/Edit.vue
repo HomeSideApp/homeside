@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, Form, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { House, LockKeyhole, ShoppingBasket, Sparkles, TentTree, Utensils } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -20,11 +21,23 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useShoppingListRoutes } from '@/composables/useShoppingListRoutes';
 
+const LIST_ICONS = [
+    { name: 'shopping-basket', component: ShoppingBasket },
+    { name: 'home', component: House },
+    { name: 'tent-tree', component: TentTree },
+    { name: 'lock', component: LockKeyhole },
+    { name: 'utensils', component: Utensils },
+    { name: 'sparkles', component: Sparkles },
+];
+
 const { t } = useI18n();
 const props = defineProps<{
     list: {
         id: string;
         name: string;
+        description?: string | null;
+        icon?: string | null;
+        cover_image_url?: string | null;
     };
     household: { id: string; name: string } | null;
 }>();
@@ -34,6 +47,46 @@ const listRoutes = useShoppingListRoutes(
 );
 
 const deleteForm = useForm({});
+
+const form = useForm('put', listRoutes.update(props.list.id), {
+    name: props.list.name,
+    description: props.list.description ?? '',
+    icon: props.list.icon ?? '',
+    cover_image: null as File | null,
+    remove_cover: false,
+});
+
+const cover = ref<string | null>(props.list.cover_image_url ?? null);
+function onCoverChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    form.cover_image = file;
+    form.remove_cover = false;
+
+    if (cover.value && cover.value.startsWith('blob:')) {
+        URL.revokeObjectURL(cover.value);
+    }
+
+    cover.value = file ? URL.createObjectURL(file) : props.list.cover_image_url ?? null;
+}
+
+function removeCover(): void {
+    form.cover_image = null;
+    form.remove_cover = true;
+
+    if (cover.value && cover.value.startsWith('blob:')) {
+        URL.revokeObjectURL(cover.value);
+    }
+
+    cover.value = null;
+}
+
+function submit(): void {
+    form.put(listRoutes.update(props.list.id), {
+        forceFormData: true,
+        preserveScroll: true,
+    });
+}
 
 defineOptions({
     layout: {
@@ -59,12 +112,7 @@ function deleteList() {
             :description="t('lists.edit.description')"
         />
 
-        <Form
-            :action="listRoutes.update(list.id)"
-            method="PUT"
-            v-slot="{ errors, processing, hasErrors, validate }"
-            class="space-y-6"
-        >
+        <form class="space-y-6" @submit.prevent="submit">
             <FieldGroup>
                 <Field>
                     <FieldLabel for="name">{{
@@ -72,19 +120,93 @@ function deleteList() {
                     }}</FieldLabel>
                     <Input
                         id="name"
+                        v-model="form.name"
                         name="name"
-                        :default-value="list.name"
                         required
                         :placeholder="t('lists.edit.namePlaceholder')"
-                        @blur="validate"
-                        @input="validate"
                     />
-                    <InputError :message="errors.name" />
+                    <InputError :message="form.errors.name" />
+                </Field>
+
+                <Field>
+                    <FieldLabel for="description">{{
+                        t('lists.edit.descriptionLabel')
+                    }}</FieldLabel>
+                    <Input
+                        id="description"
+                        v-model="form.description"
+                        name="description"
+                        :placeholder="t('lists.edit.descriptionPlaceholder')"
+                    />
+                    <InputError :message="form.errors.description" />
+                </Field>
+
+                <Field>
+                    <FieldLabel>{{ t('lists.edit.cover') }}</FieldLabel>
+                    <img
+                        v-if="cover"
+                        :src="cover"
+                        alt=""
+                        class="h-32 w-full max-w-sm rounded-md object-cover"
+                    />
+                    <div class="flex items-center gap-2">
+                        <Button type="button" variant="outline" as-child>
+                            <label for="list-cover" class="cursor-pointer">
+                                {{ t('lists.edit.coverChange') }}
+                            </label>
+                        </Button>
+                        <Button
+                            v-if="cover"
+                            type="button"
+                            variant="ghost"
+                            @click="removeCover"
+                        >
+                            {{ t('lists.edit.coverRemove') }}
+                        </Button>
+                        <input
+                            id="list-cover"
+                            type="file"
+                            accept="image/*"
+                            class="sr-only"
+                            @change="onCoverChange"
+                        />
+                    </div>
+                    <InputError :message="form.errors.cover_image" />
+                </Field>
+
+                <Field>
+                    <FieldLabel>{{ t('lists.edit.icon') }}</FieldLabel>
+                    <div class="grid grid-cols-6 gap-2 sm:max-w-xs">
+                        <button
+                            v-for="icon in LIST_ICONS"
+                            :key="icon.name"
+                            type="button"
+                            class="flex h-10 items-center justify-center rounded-md border transition-colors"
+                            :class="
+                                form.icon === icon.name
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'border-border bg-secondary hover:bg-muted'
+                            "
+                            :aria-label="icon.name"
+                            :aria-pressed="form.icon === icon.name"
+                            @click="
+                                form.icon =
+                                    form.icon === icon.name ? '' : icon.name
+                            "
+                        >
+                            <component
+                                :is="icon.component"
+                                class="size-5"
+                                aria-hidden="true"
+                            />
+                        </button>
+                    </div>
+                    <InputError :message="form.errors.icon" />
                 </Field>
             </FieldGroup>
 
             <div class="flex gap-2">
-                <Button type="submit" :disabled="processing || hasErrors">{{
+                <Button type="submit" :disabled="form.processing">{{
                     t('common.actions.save')
                 }}</Button>
                 <Button variant="outline" as-child>
@@ -125,6 +247,6 @@ function deleteList() {
                     </AlertDialog>
                 </div>
             </div>
-        </Form>
+        </form>
     </div>
 </template>

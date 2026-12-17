@@ -20,6 +20,8 @@ use App\Models\ShoppingList;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Class ShoppingListController
@@ -36,7 +38,11 @@ final class ShoppingListController extends Controller
     {
         $validated = $request->validated();
         $query = ShoppingList::query()
-            ->with('household:id,name')
+            ->with(['household:id,name', 'creator:id,name'])
+            ->withCount([
+                'items',
+                'items as pending_items_count' => fn ($itemsQuery) => $itemsQuery->where('is_checked', false),
+            ])
             ->where('household_id', $household->id);
 
         if ($search = $validated['search'] ?? null) {
@@ -82,6 +88,19 @@ final class ShoppingListController extends Controller
         $list = $action->execute($list, $data);
 
         return new ShoppingListResource($list);
+    }
+
+    /**
+     * Serve the cover image of an accessible list.
+     */
+    public function cover(Household $household, ShoppingList $list, ViewShoppingListRequest $request): BinaryFileResponse
+    {
+        abort_unless(is_string($list->cover_image) && $list->cover_image !== '' && Storage::disk('local')->exists($list->cover_image), 404);
+
+        return response()->file(
+            Storage::disk('local')->path($list->cover_image),
+            ['Content-Type' => Storage::disk('local')->mimeType($list->cover_image)]
+        );
     }
 
     /**

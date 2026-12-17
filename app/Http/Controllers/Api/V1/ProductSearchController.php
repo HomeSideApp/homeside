@@ -8,6 +8,7 @@ use App\Http\Requests\QuickCreateProductRequest;
 use App\Http\Requests\RecentProductsRequest;
 use App\Http\Requests\SearchProductsRequest;
 use App\Http\Resources\Products\ProductResource;
+use App\Models\ListItem;
 use App\Models\Product;
 use App\Models\ProductUsage;
 use Illuminate\Http\JsonResponse;
@@ -56,9 +57,24 @@ final class ProductSearchController extends Controller
         $validated = $request->validated();
         $user = $this->authenticatedUser($request);
 
+        $excludedProductIds = [];
+        $excludeListId = $validated['exclude_list_id'] ?? null;
+
+        if (is_string($excludeListId) && $excludeListId !== '') {
+            $excludedProductIds = ListItem::query()
+                ->where('list_id', $excludeListId)
+                ->where('is_checked', false)
+                ->whereNotNull('product_id')
+                ->pluck('product_id')
+                ->unique()
+                ->values()
+                ->all();
+        }
+
         $products = ProductUsage::query()
             ->with(['product' => fn ($query) => $query->withTranslationData(), 'product.category' => fn ($query) => $query->withTranslationData()])
             ->where('user_id', $user->id)
+            ->when($excludedProductIds !== [], fn ($query) => $query->whereNotIn('product_id', $excludedProductIds))
             ->when($validated['household_id'] ?? null, fn ($query, string $householdId) => $query->whereHas('list', fn ($listQuery) => $listQuery->where('household_id', $householdId)))
             ->orderByDesc('last_used_at')
             ->orderByDesc('id')
