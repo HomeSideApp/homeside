@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue"
-import { computed, ref, watch } from "vue"
-import { CalendarDays, ChevronLeft, ChevronRight } from "@lucide/vue"
+import { computed, nextTick, ref, watch } from "vue"
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "@lucide/vue"
 import { useI18n } from "vue-i18n"
 import { cn } from "@/lib/utils"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -64,10 +64,15 @@ function startOfMonth(date: Date): Date {
 }
 
 const open = ref(false)
-const mode = ref<"days" | "months" | "years">("days")
+const mode = ref<"days" | "monthYear">("days")
 const viewDate = ref<Date>(
   startOfMonth(parseIsoDate(props.modelValue) ?? new Date()),
 )
+
+const monthListRef = ref<HTMLElement | null>(null)
+const yearListRef = ref<HTMLElement | null>(null)
+
+const isMonthYearView = computed(() => mode.value === "monthYear")
 
 const selectedIso = computed(() => {
   const parsed = parseIsoDate(props.modelValue)
@@ -94,9 +99,9 @@ const monthLabels = computed(() =>
 
 const weekdayLabels = computed(() =>
   Array.from({ length: 7 }, (_, offset) =>
-    new Intl.DateTimeFormat(locale.value, { weekday: "short" }).format(
-      new Date(2024, 0, 1 + offset),
-    ),
+    new Intl.DateTimeFormat(locale.value, { weekday: "narrow" })
+      .format(new Date(2024, 0, 1 + offset))
+      .toUpperCase(),
   ),
 )
 
@@ -209,8 +214,24 @@ function formatFullDate(date: Date): string {
   }).format(date)
 }
 
+function centerActiveItem(list: HTMLElement | null): void {
+  if (!list) {
+    return
+  }
+
+  const active = list.querySelector<HTMLElement>('[data-active="true"]')
+
+  if (!active) {
+    return
+  }
+
+  const listRect = list.getBoundingClientRect()
+  const activeRect = active.getBoundingClientRect()
+  list.scrollTop +=
+    activeRect.top - listRect.top - (listRect.height - activeRect.height) / 2
+}
+
 function goToPreviousMonth(): void {
-  mode.value = "days"
   viewDate.value = new Date(
     viewDate.value.getFullYear(),
     viewDate.value.getMonth() - 1,
@@ -219,7 +240,6 @@ function goToPreviousMonth(): void {
 }
 
 function goToNextMonth(): void {
-  mode.value = "days"
   viewDate.value = new Date(
     viewDate.value.getFullYear(),
     viewDate.value.getMonth() + 1,
@@ -227,22 +247,27 @@ function goToNextMonth(): void {
   )
 }
 
-function toggleMonths(): void {
-  mode.value = mode.value === "months" ? "days" : "months"
-}
+function toggleMonthYearView(): void {
+  if (isMonthYearView.value) {
+    mode.value = "days"
 
-function toggleYears(): void {
-  mode.value = mode.value === "years" ? "days" : "years"
+    return
+  }
+
+  mode.value = "monthYear"
+
+  void nextTick(() => {
+    centerActiveItem(monthListRef.value)
+    centerActiveItem(yearListRef.value)
+  })
 }
 
 function selectMonth(month: number): void {
   viewDate.value = new Date(viewDate.value.getFullYear(), month, 1)
-  mode.value = "days"
 }
 
 function selectYear(year: number): void {
   viewDate.value = new Date(year, viewDate.value.getMonth(), 1)
-  mode.value = "days"
 }
 
 function selectDate(date: Date): void {
@@ -258,6 +283,7 @@ function selectToday(): void {
   const today = new Date()
   viewDate.value = startOfMonth(today)
   emit("update:modelValue", todayIso.value)
+  open.value = false
 }
 
 function selectYesterday(): void {
@@ -269,6 +295,17 @@ function selectYesterday(): void {
   yesterday.setDate(yesterday.getDate() - 1)
   viewDate.value = startOfMonth(yesterday)
   emit("update:modelValue", yesterdayIso.value)
+  open.value = false
+}
+
+function handlePrimaryAction(): void {
+  if (isMonthYearView.value) {
+    mode.value = "days"
+
+    return
+  }
+
+  open.value = false
 }
 
 watch(open, (isOpen) => {
@@ -294,166 +331,111 @@ watch(
 
 <template>
   <Popover v-model:open="open">
-    <PopoverTrigger as-child>
-      <button
-        v-bind="$attrs"
-        :id="id"
-        type="button"
-        aria-haspopup="dialog"
-        :aria-expanded="open"
-        :class="
-          cn(
-            'flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1 text-left font-body text-body-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 disabled:cursor-not-allowed disabled:opacity-50',
-            props.class,
-          )
-        "
-      >
-        <span
-          :class="
-            cn(
-              'truncate',
-              displayValue ? 'text-foreground' : 'text-muted-foreground',
-            )
-          "
+    <div :class="cn('flex items-center gap-1.5', props.class)">
+      <PopoverTrigger as-child>
+        <button
+          v-bind="$attrs"
+          :id="id"
+          type="button"
+          aria-haspopup="dialog"
+          :aria-expanded="open"
+          class="h-10 flex-1 min-w-0 rounded-md border border-input bg-background px-3 flex items-center justify-between gap-2 text-left font-body text-body-sm text-foreground tabular-nums transition-[color,box-shadow] outline-none hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {{ displayValue || triggerPlaceholder }}
-        </span>
-        <CalendarDays
-          class="size-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
+          <span
+            :class="
+              cn(
+                'truncate',
+                displayValue ? 'text-foreground' : 'text-muted-foreground',
+              )
+            "
+          >
+            {{ displayValue || triggerPlaceholder }}
+          </span>
+          <CalendarDays
+            class="w-4 h-4 text-muted-foreground shrink-0"
+            aria-hidden="true"
+          />
+        </button>
+      </PopoverTrigger>
+      <button
+        type="button"
+        class="h-10 px-3 rounded-md bg-secondary text-secondary-foreground font-label text-label-md hover:bg-muted shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
+        :disabled="isOutOfRange(todayIso)"
+        @click="selectToday"
+      >
+        {{ t("common.datePicker.today") }}
       </button>
-    </PopoverTrigger>
+    </div>
     <PopoverContent
       align="start"
-      class="w-72 rounded-xl border border-border bg-card text-card-foreground shadow-lg p-3.5"
+      :aria-label="t('common.datePicker.selectDate')"
+      class="w-72 rounded-xl border border-border bg-card text-card-foreground shadow-lg p-3.5 flex flex-col gap-3"
     >
       <div class="flex flex-col gap-3" @keydown.esc.stop="open = false">
-        <div class="flex items-center justify-between gap-1">
+        <header class="flex items-center justify-between gap-2">
           <button
             type="button"
-            class="inline-flex w-9 h-9 items-center justify-center rounded-md border border-border bg-background hover:bg-secondary"
+            class="w-9 h-9 rounded-md border border-border bg-background text-foreground hover:bg-secondary inline-flex items-center justify-center shrink-0"
             :aria-label="t('common.datePicker.previousMonth')"
             @click="goToPreviousMonth"
           >
-            <ChevronLeft class="size-4" aria-hidden="true" />
+            <ChevronLeft class="w-4 h-4" aria-hidden="true" />
           </button>
-          <div class="flex items-center gap-1">
-            <button
-              type="button"
-              class="h-8 rounded-md px-2 font-label text-label-md text-foreground hover:bg-secondary"
-              :aria-label="t('common.datePicker.chooseMonth')"
-              aria-haspopup="listbox"
-              :aria-expanded="mode === 'months'"
-              @click="toggleMonths"
-            >
-              {{ monthLabel }}
-            </button>
-            <button
-              type="button"
-              class="h-8 rounded-md px-2 font-label text-label-md text-foreground hover:bg-secondary"
-              :aria-label="t('common.datePicker.chooseYear')"
-              aria-haspopup="listbox"
-              :aria-expanded="mode === 'years'"
-              @click="toggleYears"
-            >
-              {{ viewDate.getFullYear() }}
-            </button>
-          </div>
           <button
             type="button"
-            class="inline-flex w-9 h-9 items-center justify-center rounded-md border border-border bg-background hover:bg-secondary"
+            class="h-9 px-3 rounded-md hover:bg-secondary inline-flex items-center justify-center gap-1.5 font-label text-label-md text-foreground capitalize"
+            :aria-label="t('common.datePicker.chooseMonthYear')"
+            aria-haspopup="listbox"
+            :aria-expanded="isMonthYearView"
+            @click="toggleMonthYearView"
+          >
+            <span>{{ monthLabel }} {{ viewDate.getFullYear() }}</span>
+            <ChevronDown
+              :class="
+                cn(
+                  'w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-150',
+                  isMonthYearView ? 'rotate-180' : '',
+                )
+              "
+              aria-hidden="true"
+            />
+          </button>
+          <button
+            type="button"
+            class="w-9 h-9 rounded-md border border-border bg-background text-foreground hover:bg-secondary inline-flex items-center justify-center shrink-0"
             :aria-label="t('common.datePicker.nextMonth')"
             @click="goToNextMonth"
           >
-            <ChevronRight class="size-4" aria-hidden="true" />
+            <ChevronRight class="w-4 h-4" aria-hidden="true" />
           </button>
-        </div>
+        </header>
 
-        <div
-          v-if="mode === 'months'"
-          role="listbox"
-          :aria-label="t('common.datePicker.chooseMonth')"
-          class="grid max-h-48 grid-cols-3 gap-1 overflow-y-auto rounded-lg border border-border bg-background p-1"
-        >
-          <button
-            v-for="(label, index) in monthLabels"
-            :key="index"
-            type="button"
-            role="option"
-            :aria-selected="index === viewDate.getMonth()"
-            :class="
-              cn(
-                'h-8 rounded-md px-2 font-caption text-caption text-foreground hover:bg-secondary',
-                index === viewDate.getMonth()
-                  ? 'bg-secondary text-primary font-label'
-                  : '',
-              )
-            "
-            @click="selectMonth(index)"
+        <div v-if="!isMonthYearView" class="flex flex-col gap-2">
+          <div
+            class="grid grid-cols-7 gap-1 text-center font-caption text-caption text-muted-foreground"
           >
-            {{ label }}
-          </button>
-        </div>
-
-        <div
-          v-else-if="mode === 'years'"
-          role="listbox"
-          :aria-label="t('common.datePicker.chooseYear')"
-          class="flex max-h-48 flex-col gap-0.5 overflow-y-auto rounded-lg border border-border bg-background p-1"
-        >
-          <button
-            v-for="year in yearOptions"
-            :key="year"
-            type="button"
-            role="option"
-            :aria-selected="year === viewDate.getFullYear()"
-            :class="
-              cn(
-                'flex h-8 w-full items-center justify-center rounded-md px-2 font-caption text-caption text-foreground hover:bg-secondary',
-                year === viewDate.getFullYear()
-                  ? 'bg-secondary text-primary font-label'
-                  : '',
-              )
-            "
-            @click="selectYear(year)"
-          >
-            {{ year }}
-          </button>
-        </div>
-
-        <div v-else>
-          <div class="grid grid-cols-7 gap-1">
-            <span
-              v-for="label in weekdayLabels"
-              :key="label"
-              class="flex h-8 items-center justify-center font-caption text-caption text-muted-foreground"
-            >
-              {{ label }}
-            </span>
+            <span v-for="(label, index) in weekdayLabels" :key="index">{{ label }}</span>
           </div>
-          <div class="mt-1 grid grid-cols-7 gap-1">
+          <div class="grid grid-cols-7 gap-1">
             <template
               v-for="(cell, index) in calendarDays"
               :key="cell ? cell.iso : `empty-${index}`"
             >
-              <span v-if="!cell" class="h-8 w-full" />
+              <span v-if="!cell" class="h-9" />
               <button
                 v-else
                 type="button"
+                class="h-9 rounded-md text-body-sm tabular-nums flex items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                 :disabled="cell.isDisabled"
                 :aria-label="formatFullDate(cell.date)"
                 :aria-current="cell.isToday ? 'date' : undefined"
                 :aria-pressed="cell.isSelected"
                 :class="
-                  cn(
-                    'flex h-8 w-full items-center justify-center rounded-md font-body text-body-sm text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent',
-                    cell.isSelected
-                      ? 'bg-primary text-primary-foreground font-label hover:bg-primary'
-                      : cell.isToday
-                        ? 'bg-secondary text-primary ring-1 ring-primary/40 font-label'
-                        : '',
-                  )
+                  cell.isSelected
+                    ? 'bg-primary text-primary-foreground font-label'
+                    : cell.isToday
+                      ? 'bg-secondary text-primary ring-1 ring-primary/40 font-label'
+                      : 'text-foreground hover:bg-secondary font-body'
                 "
                 @click="selectDate(cell.date)"
               >
@@ -463,13 +445,76 @@ watch(
           </div>
         </div>
 
-        <div
-          class="flex items-center justify-between gap-2 border-t border-border pt-3"
+        <div v-else class="grid grid-cols-2 gap-2">
+          <div class="flex flex-col gap-1">
+            <span class="px-2 font-caption text-caption text-muted-foreground">
+              {{ t("common.datePicker.month") }}
+            </span>
+            <div
+              ref="monthListRef"
+              role="listbox"
+              :aria-label="t('common.datePicker.chooseMonth')"
+              class="max-h-48 overflow-y-auto rounded-lg border border-border bg-background p-1 flex flex-col gap-0.5"
+            >
+              <button
+                v-for="(label, index) in monthLabels"
+                :key="index"
+                type="button"
+                role="option"
+                :aria-selected="index === viewDate.getMonth()"
+                :data-active="index === viewDate.getMonth() ? 'true' : undefined"
+                class="h-9 px-2.5 rounded-md text-left text-body-sm capitalize shrink-0"
+                :class="
+                  index === viewDate.getMonth()
+                    ? 'bg-primary text-primary-foreground font-label'
+                    : 'text-foreground hover:bg-secondary font-body'
+                "
+                @click="selectMonth(index)"
+              >
+                {{ label }}
+              </button>
+            </div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class="px-2 font-caption text-caption text-muted-foreground">
+              {{ t("common.datePicker.year") }}
+            </span>
+            <div
+              ref="yearListRef"
+              role="listbox"
+              :aria-label="t('common.datePicker.chooseYear')"
+              class="max-h-48 overflow-y-auto rounded-lg border border-border bg-background p-1 flex flex-col gap-0.5"
+            >
+              <button
+                v-for="year in yearOptions"
+                :key="year"
+                type="button"
+                role="option"
+                :aria-selected="year === viewDate.getFullYear()"
+                :data-active="
+                  year === viewDate.getFullYear() ? 'true' : undefined
+                "
+                class="h-9 px-2.5 rounded-md text-center text-body-sm tabular-nums shrink-0"
+                :class="
+                  year === viewDate.getFullYear()
+                    ? 'bg-primary text-primary-foreground font-label'
+                    : 'text-foreground hover:bg-secondary font-body'
+                "
+                @click="selectYear(year)"
+              >
+                {{ year }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <footer
+          class="pt-2 border-t border-border flex items-center justify-between gap-2"
         >
           <div class="flex items-center gap-1.5">
             <button
               type="button"
-              class="h-8 px-2.5 rounded-md bg-secondary font-caption text-caption text-secondary-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+              class="h-8 px-2.5 rounded-md bg-secondary text-secondary-foreground font-caption text-caption hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
               :disabled="isOutOfRange(todayIso)"
               @click="selectToday"
             >
@@ -477,7 +522,7 @@ watch(
             </button>
             <button
               type="button"
-              class="h-8 px-2.5 rounded-md bg-secondary font-caption text-caption text-secondary-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+              class="h-8 px-2.5 rounded-md bg-secondary text-secondary-foreground font-caption text-caption hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
               :disabled="isOutOfRange(yesterdayIso)"
               @click="selectYesterday"
             >
@@ -486,12 +531,16 @@ watch(
           </div>
           <button
             type="button"
-            class="h-8 px-3 rounded-md bg-primary text-primary-foreground font-caption hover:bg-primary-hover"
-            @click="open = false"
+            class="h-8 px-3 rounded-md bg-primary text-primary-foreground font-caption text-caption hover:bg-primary-hover"
+            @click="handlePrimaryAction"
           >
-            {{ t("common.datePicker.done") }}
+            {{
+              isMonthYearView
+                ? t("common.datePicker.viewDays")
+                : t("common.datePicker.done")
+            }}
           </button>
-        </div>
+        </footer>
       </div>
     </PopoverContent>
   </Popover>

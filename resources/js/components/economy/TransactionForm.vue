@@ -557,25 +557,15 @@ watch(
                                 <FieldLabel for="occurred_at">
                                     {{ t('economy.transaction.date') }}
                                 </FieldLabel>
-                                <div class="flex items-center gap-1.5">
-                                    <DatePicker
-                                        id="occurred_at"
-                                        :model-value="form.occurred_at"
-                                        class="min-w-0 flex-1 tabular-nums"
-                                        :aria-invalid="
-                                            Boolean(form.errors.occurred_at)
-                                        "
-                                        @update:model-value="setOccurredAt"
-                                    />
-                                    <Button
-                                        type="button"
-                                        variant="secondary"
-                                        class="shrink-0 px-3"
-                                        @click="setOccurredAtToToday"
-                                    >
-                                        {{ t('economy.ui.today') }}
-                                    </Button>
-                                </div>
+                                <DatePicker
+                                    id="occurred_at"
+                                    :model-value="form.occurred_at"
+                                    class="tabular-nums"
+                                    :aria-invalid="
+                                        Boolean(form.errors.occurred_at)
+                                    "
+                                    @update:model-value="setOccurredAt"
+                                />
                                 <FieldError v-if="form.errors.occurred_at">
                                     {{ form.errors.occurred_at }}
                                 </FieldError>
