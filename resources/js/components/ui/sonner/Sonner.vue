@@ -12,11 +12,26 @@ const props = defineProps<ToasterProps>()
 const toastOptions = computed<NonNullable<ToasterProps["toastOptions"]>>(() => ({
   ...props.toastOptions,
   classes: {
-    toast: "rounded-lg! border! border-border! bg-card! shadow-md! p-3!",
+    toast: [
+      "rounded-lg! border! border-border! bg-card! shadow-md! p-3! dark:shadow-lg!",
+      "[&[data-type=warning]]:border-warning/40!",
+      "[&[data-type=error]]:border-destructive/40!",
+      "dark:[&[data-type=error]]:border-destructive/50!",
+      "[&[data-type=warning]>[data-icon]]:bg-warning/20!",
+      "[&[data-type=warning]>[data-icon]]:text-warning-foreground!",
+      "dark:[&[data-type=warning]>[data-icon]]:bg-warning!",
+      "[&[data-type=default]>[data-icon]]:bg-secondary!",
+      "[&[data-type=default]>[data-icon]]:text-foreground!",
+      "[&[data-type=error]>[data-icon]]:bg-destructive!",
+      "[&[data-type=error]>[data-icon]]:text-destructive-foreground!",
+      "[&[data-type=default]>[data-button]]:text-primary!",
+      "[&[data-type=error]>[data-button]]:text-destructive!",
+    ].join(" "),
     title: "font-label text-label-md!",
     description: "font-caption text-caption! text-muted-foreground!",
     closeButton: "text-muted-foreground! hover:text-foreground!",
-    icon: "w-8! h-8! justify-center! rounded-full bg-accent text-accent-foreground",
+    icon: "w-8! h-8! flex! items-center! justify-center! shrink-0! rounded-full! bg-accent! text-accent-foreground!",
+    actionButton: "h-7! px-2.5! rounded-md! font-caption! text-caption! text-foreground! hover:bg-muted! bg-secondary!",
     ...props.toastOptions?.classes,
   },
 }))

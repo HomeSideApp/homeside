@@ -24,6 +24,7 @@ export default {
         },
         pagination: {
             rowsPerPage: 'Rows per page',
+            rowsPerPageShort: 'page',
             showing: 'Showing {from} to {to} of {total} results',
             page: 'Page {current} of {last}',
             firstPage: 'First page',
@@ -43,9 +44,13 @@ export default {
             nextMonth: 'Next month',
             chooseMonth: 'Choose month',
             chooseYear: 'Choose year',
+            chooseMonthYear: 'Choose month and year',
+            month: 'Month',
+            year: 'Year',
             today: 'Today',
             yesterday: 'Yesterday',
             done: 'Done',
+            viewDays: 'View days',
         },
         quantityStepper: {
             decrease: 'Decrease quantity',
