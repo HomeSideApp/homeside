@@ -156,7 +156,7 @@ final class RecipeController extends Controller
     /**
      * Household shopping lists this recipe can be added to by the given user.
      *
-     * @return list<array{id: string, name: string, household_id: string, household_name: string|null}>
+     * @return list<array{id: string, name: string, household_id: string|null, household_name: string|null}>
      */
     private function availableShoppingLists(User $user, Recipe $recipe): array
     {
@@ -177,7 +177,7 @@ final class RecipeController extends Controller
             return [];
         }
 
-        return ShoppingList::query()
+        return array_values(ShoppingList::query()
             ->whereIn('household_id', $householdIds)
             ->with('household:id,name')
             ->orderBy('name')
@@ -188,8 +188,7 @@ final class RecipeController extends Controller
                 'household_id' => $list->household_id,
                 'household_name' => $list->household?->name,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

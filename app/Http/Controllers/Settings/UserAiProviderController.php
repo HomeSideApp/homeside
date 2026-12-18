@@ -163,6 +163,9 @@ final class UserAiProviderController extends Controller
      * @param  AiProvider  $provider  The personal provider to serialize.
      * @return array{id: string, name: string, type: string, driver: string, base_url: string, model: string, module: string, module_label: string, enabled: bool, is_default: bool, configuration: array<string, mixed>|null, privacy_level: string, fallback_policy: string, family: string|null, description: string|null, attachment: bool, reasoning: bool, reasoning_options: array<string, mixed>|null, tool_call: bool, structured_output: bool, temperature: float|null, open_weights: bool, modalities_input: array<string, string>|null, modalities_output: array<string, string>|null, context_window: int|null, max_input_tokens: int|null, max_output_tokens: int|null, cost_input: float|null, cost_output: float|null, cost_cache_read: float|null, cost_cache_write: float|null} The safe frontend provider payload.
      */
+    /**
+     * @return array<string, mixed>
+     */
     private function serializeProvider(AiProvider $provider): array
     {
         return [

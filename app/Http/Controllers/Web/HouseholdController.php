@@ -431,17 +431,16 @@ final class HouseholdController extends Controller
                 ->get();
 
         return [
-            'items' => $items
+            'items' => array_values($items
                 ->map(fn (ListItem $item): array => [
                     'id' => $item->id,
-                    'name' => $item->custom_name ?: ($item->product?->name ?? ''),
+                    'name' => $item->custom_name ?: ($item->product->name ?? ''),
                     'quantity' => $item->quantity,
                     'unit' => $item->unit,
                     'category' => $item->category?->name,
                     'list_id' => $item->list_id,
                 ])
-                ->values()
-                ->all(),
+                ->all()),
             'total' => (int) $lists->sum('pending_items_count'),
         ];
     }

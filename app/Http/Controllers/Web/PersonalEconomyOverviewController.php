@@ -91,7 +91,7 @@ final class PersonalEconomyOverviewController extends Controller
         }
 
         foreach ($participations as $participation) {
-            $place = trim((string) ($participation->transaction?->place ?? ''));
+            $place = trim((string) ($participation->transaction->place ?? ''));
             $key = $place === '' ? '__uncategorized__' : 'place:'.$place;
             $categoryTotals[$key] = ($categoryTotals[$key] ?? 0) + (int) $participation->amount_minor;
         }
