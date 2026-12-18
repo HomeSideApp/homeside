@@ -36,10 +36,13 @@ class ShoppingListTranslationsTest extends TestCase
         $product = $this->bread($user, $category);
         $this->publishName($category, 'Panadería');
         $this->publishName($store, 'Tienda');
+        // El ítem ya está comprado: los pendientes se excluyen de recientes,
+        // pero un producto comprado sigue apareciendo ahí.
         $item = ListItem::factory()->create([
             'list_id' => $list->id, 'product_id' => $product->id,
             'category_id' => $category->id, 'store_id' => $store->id,
             'image_url' => 'list-items/bread.jpg',
+            'is_checked' => true,
         ]);
         ProductUsage::create(['list_id' => $list->id, 'product_id' => $product->id, 'user_id' => $user->id, 'last_used_at' => now()]);
 
