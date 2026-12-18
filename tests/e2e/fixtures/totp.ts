@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { userSecret } from './secrets';
 
@@ -23,7 +23,9 @@ function base32Decode(secret: string): Buffer {
         const index = BASE32_ALPHABET.indexOf(character);
 
         if (index === -1) {
-            throw new Error(`Invalid base32 character in the TOTP secret (length=${clean.length}).`);
+            throw new Error(
+                `Invalid base32 character in the TOTP secret (length=${clean.length}).`,
+            );
         }
 
         value = (value << 5) | index;
@@ -41,12 +43,17 @@ function base32Decode(secret: string): Buffer {
 /**
  * Generate a six-digit TOTP for a base32 secret.
  */
-export function generateTotp(secret: string, timestamp: number = Date.now()): string {
+export function generateTotp(
+    secret: string,
+    timestamp: number = Date.now(),
+): string {
     const counter = Math.floor(timestamp / 30_000);
     const buffer = Buffer.alloc(8);
     buffer.writeBigUInt64BE(BigInt(counter));
 
-    const digest = createHmac('sha1', base32Decode(secret)).update(buffer).digest();
+    const digest = createHmac('sha1', base32Decode(secret))
+        .update(buffer)
+        .digest();
     const offset = digest[digest.length - 1] & 0x0f;
     const binary =
         ((digest[offset] & 0x7f) << 24) |
@@ -63,8 +70,10 @@ export function generateTotp(secret: string, timestamp: number = Date.now()): st
 export function secretForEmail(email: string): string {
     const secret = userSecret(email).totp_secret;
 
-    if (! secret) {
-        throw new Error(`${email} has no two-factor secret in the E2E fixtures.`);
+    if (!secret) {
+        throw new Error(
+            `${email} has no two-factor secret in the E2E fixtures.`,
+        );
     }
 
     return secret;
@@ -92,7 +101,10 @@ export async function readEnrolmentSecret(page: Page): Promise<string> {
 /**
  * Complete enrolment on the OTP setup page and submit the generated code.
  */
-export async function completeEnrolment(page: Page, secret: string): Promise<void> {
+export async function completeEnrolment(
+    page: Page,
+    secret: string,
+): Promise<void> {
     await page.getByLabel('Verification code').fill(generateTotp(secret));
     await page.getByRole('button', { name: 'Verify and activate' }).click();
 }
@@ -100,7 +112,16 @@ export async function completeEnrolment(page: Page, secret: string): Promise<voi
 /**
  * Answer the login two-factor challenge with a code generated from the secret.
  */
-export async function completeLoginChallenge(page: Page, secret: string): Promise<void> {
-    await page.locator('input[data-input-otp]').fill(generateTotp(secret));
+export async function completeLoginChallenge(
+    page: Page,
+    secret: string,
+): Promise<void> {
+    const code = generateTotp(secret);
+
+    await page.locator('input[data-input-otp]').fill(code);
+    // The OTP widget mirrors its value into a hidden `code` input on Vue's
+    // next render. Clicking before that sync submits an empty code and the
+    // error redirect can land back on /login, which reads as a failed login.
+    await expect(page.locator('input[name="code"]')).toHaveValue(code);
     await page.getByRole('button', { name: 'Continue' }).click();
 }
