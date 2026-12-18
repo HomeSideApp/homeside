@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { House, LockKeyhole, ShoppingBasket, Sparkles, TentTree, Utensils } from '@lucide/vue';
+import {
+    House,
+    LockKeyhole,
+    ShoppingBasket,
+    Sparkles,
+    TentTree,
+    Utensils,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Heading from '@/components/Heading.vue';
@@ -67,7 +74,9 @@ function onCoverChange(event: Event): void {
         URL.revokeObjectURL(cover.value);
     }
 
-    cover.value = file ? URL.createObjectURL(file) : props.list.cover_image_url ?? null;
+    cover.value = file
+        ? URL.createObjectURL(file)
+        : (props.list.cover_image_url ?? null);
 }
 
 function removeCover(): void {
