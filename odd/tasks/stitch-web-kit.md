@@ -47,11 +47,11 @@ S16 — Kit chrome is NOT part of the component work: the kit's sidebar, header 
 
 ## Tasks
 
-- T1 (S1,S2,S3,S4,S6,S7) tokens + fonts + shared primitives: `vite.config.ts`, `resources/css/app.css`, `ui/button`, `ui/badge`, `ui/input`, `ui/textarea` — route: worker — commit:
-- T2 (S5,S8) select + date-picker rework: `ui/select/**`, `ui/date-picker/**`, `resources/js/locales/**` — route: worker — commit:
-- T3 (S9,S10,S11) DataTable header page-size + Sonner 4 variants + dialog/alert-dialog overlay: `components/DataTable.vue`, `ui/sonner/**`, `ui/dialog/**`, `ui/alert-dialog/**` — route: worker — commit:
-- T4 (S12) new `ui/media-card` + `ui/selection-card` — route: parent inline — commit:
-- T5 (S14,S15) tabs list/trigger + select chevron rotation — route: parent inline — commit:
+- T1 (S1,S2,S3,S4,S6,S7) tokens + fonts + shared primitives: `vite.config.ts`, `resources/css/app.css`, `ui/button`, `ui/badge`, `ui/input`, `ui/textarea` — route: worker — commit: de68b68
+- T2 (S5,S8,S15) select + date-picker rework: `ui/select/**`, `ui/date-picker/**`, `resources/js/locales/**`, `components/economy/TransactionForm.vue` — route: worker + parent — commit: 2a4f0f8
+- T3 (S9,S10,S11) DataTable header page-size + Sonner 4 variants + dialog/alert-dialog overlay: `components/DataTable.vue`, `ui/sonner/**`, `ui/dialog/**`, `ui/alert-dialog/**`, `resources/js/locales/**` — route: worker + parent — commit: 3bc8b04
+- T4 (S12) new `ui/media-card` + `ui/selection-card` — route: parent inline — commit: d9bc4b8
+- T5 (S14,S15) tabs list/trigger + select chevron rotation — route: parent inline — commit: d9bc4b8
 
 ## Log
 
@@ -70,3 +70,5 @@ L12 (user request, verbatim): "si falta algo del kit implementalo y si hay algo 
 L13 (audit after verification): remaining kit gaps were tabs (S14) and the select trigger chevron rotation (S15); both implemented. Everything else in kit sections 1-7 is implemented. Sonner default (undo) variant: vue-sonner renders the `[data-icon]` element only when the toast type is not `default`, or when the caller passes an explicit `icon` (`vue-sonner/lib/index.js:697`); the `[data-type=default]` hook in `Sonner.vue` styles that icon circle as soon as a default toast is fired with an icon, and no app code fires an undo toast today. `info` toasts are not in the kit and keep the accent icon.
 L14 (scope decision, S16): the kit's sidebar/header/household dropdown is demo chrome; the project shell and `HouseholdSwitcher` are left untouched.
 L15 (MCP feasibility): Stitch has no HTML upload tool, but `update_screen` accepts `htmlCodeBase64` (and `screenshotBase64`), so local markup can be pushed into a Stitch screen and then restyled with `edit_screens`/`generate_variants`; the style itself can be registered in Stitch through `upload_design_md` (project `DESIGN.md`) + `create_design_system_from_design_md` and then reused by `generate_screen_from_text` (designSystem argument) or `apply_design_system` for the project-only components (accordion, avatar, breadcrumb, carousel, chart, collapsible, combobox, dropdown-menu, field, input-otp, navigation-menu, popover, scroll-area, separator, sheet, sidebar, skeleton, spinner, tooltip, invite dialog, password input, search input).
+L16 (verification): independent `gentle-ai-verify` returned PASS on S1-S12 and FAIL only on the prettier gate of S13 (DataTable formatting, fixed afterwards). Browser gate `make e2e-test-critical`: 20 passed / 2 failed / 0 flaky in 21m — `e2e-03-administrative-rejection` (named pre-existing `expectLoginError` timing fragility) and `e2e-04-google-approval` (shared Google simulator on 8011 killed by a concurrent sibling Playwright run); neither touches the changed components. Not exercised in the browser: date picker month/year view, admin page-size selector, sonner variants, dark mode, dialog overlays, the two new cards.
+L17 (delivery shape): the four work-unit commits (`de68b68`, `2a4f0f8`, `3bc8b04`, `d9bc4b8`) total ~1223 authored changed lines on `feat/stitch-web-kit`, past the ~400-line review slice; nothing pushed. Slice boundaries for review/publishing: (1) `de68b68` primitives+tokens+fonts, (2) `2a4f0f8` select+date picker, (3) `3bc8b04` table+toasts+overlays, (4) `d9bc4b8` new cards+tabs+doc.
