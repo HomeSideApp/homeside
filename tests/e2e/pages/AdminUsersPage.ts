@@ -14,7 +14,9 @@ export class AdminUsersPage {
     async goto(email?: string): Promise<void> {
         const query = email ? `?search=${encodeURIComponent(email)}` : '';
         await this.page.goto(`/admin/users${query}`);
-        await expect(this.page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
+        await expect(
+            this.page.getByRole('heading', { name: 'Users' }),
+        ).toBeVisible();
     }
 
     /** The table row whose email cell matches exactly. */
@@ -47,7 +49,9 @@ export class AdminUsersPage {
                     candidate.request().method() === 'POST' &&
                     candidate.url().includes(urlFragment),
             ),
-            row.getByRole('button', { name: `${actionLabel}: ${userName}` }).click(),
+            row
+                .getByRole('button', { name: `${actionLabel}: ${userName}` })
+                .click(),
         ]);
 
         expect(response.status()).toBeLessThan(400);
@@ -59,11 +63,23 @@ export class AdminUsersPage {
     }
 
     async suspend(email: string, name: string): Promise<void> {
-        await this.clickLifecycle(email, name, '/suspend', 'Suspend', 'Unsuspend');
+        await this.clickLifecycle(
+            email,
+            name,
+            '/suspend',
+            'Suspend',
+            'Unsuspend',
+        );
     }
 
     async unsuspend(email: string, name: string): Promise<void> {
-        await this.clickLifecycle(email, name, '/unsuspend', 'Unsuspend', 'Suspend');
+        await this.clickLifecycle(
+            email,
+            name,
+            '/unsuspend',
+            'Unsuspend',
+            'Suspend',
+        );
     }
 
     async block(email: string, name: string, reason?: string): Promise<void> {
@@ -92,7 +108,13 @@ export class AdminUsersPage {
     }
 
     async unblock(email: string, name: string): Promise<void> {
-        await this.clickLifecycle(email, name, '/unblock', 'Unblock', 'Suspend');
+        await this.clickLifecycle(
+            email,
+            name,
+            '/unblock',
+            'Unblock',
+            'Suspend',
+        );
     }
 
     /**
@@ -138,12 +160,16 @@ export class AdminUsersPage {
 
     /** Assert the row offers a control with the given accessible name. */
     async expectControl(email: string, label: string): Promise<void> {
-        await expect(this.row(email).getByRole('button', { name: label })).toBeVisible();
+        await expect(
+            this.row(email).getByRole('button', { name: label }),
+        ).toBeVisible();
     }
 
     /** Assert the row does NOT offer a control with the given accessible name. */
     async expectNoControl(email: string, label: string): Promise<void> {
-        await expect(this.row(email).getByRole('button', { name: label })).toHaveCount(0);
+        await expect(
+            this.row(email).getByRole('button', { name: label }),
+        ).toHaveCount(0);
     }
 
     /**
@@ -154,11 +180,17 @@ export class AdminUsersPage {
      * and `canAccessApplication()` refuses a Google-linked account that has none,
      * so the approval and the role assignment are one control in the panel.
      */
-    async approveGoogle(email: string, name: string, roleLabel = 'Usuario'): Promise<void> {
+    async approveGoogle(
+        email: string,
+        name: string,
+        roleLabel = 'Usuario',
+    ): Promise<void> {
         await this.goto(email);
         await expect(this.row(email)).toBeVisible();
 
-        await this.row(email).getByRole('button', { name: `Revisar solicitud: ${name}` }).click();
+        await this.row(email)
+            .getByRole('button', { name: `Revisar solicitud: ${name}` })
+            .click();
 
         const dialog = this.page.getByRole('dialog');
         await expect(dialog).toBeVisible();
@@ -169,9 +201,9 @@ export class AdminUsersPage {
         const [response] = await Promise.all([
             this.page.waitForResponse(
                 (candidate) =>
-                    candidate.request().method() === 'POST'
-                    && candidate.url().includes('/admin/users/')
-                    && candidate.url().includes('/approve'),
+                    candidate.request().method() === 'POST' &&
+                    candidate.url().includes('/admin/users/') &&
+                    candidate.url().includes('/approve'),
             ),
             dialog.getByRole('button', { name: 'Aprobar acceso' }).click(),
         ]);

@@ -221,7 +221,10 @@ function providerTestUrl(providerId: string): string {
             </Button>
         </header>
 
-        <Tabs default-value="general" class="w-full">
+        <Tabs
+            :default-value="page.props.errors?.google ? 'security' : 'general'"
+            class="w-full"
+        >
             <TabsList
                 class="grid h-auto w-full grid-cols-1 gap-1 p-1 sm:grid-cols-3"
             >

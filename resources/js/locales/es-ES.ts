@@ -474,7 +474,7 @@ export default {
             title: 'Invitar miembro',
             description:
                 'Introduce el email de la persona que quieres invitar a tu hogar.',
-            emailPlaceholder: 'correo@ejemplo.com',
+            emailPlaceholder: "correo{'@'}ejemplo.com",
             submit: 'Enviar invitación',
         },
         aiProviders: {
@@ -1592,13 +1592,21 @@ export default {
             create: 'Nuevo usuario',
             createTitle: 'Crear usuario',
             createSubmit: 'Crear usuario',
+            unsuspend: 'Reactivar',
+            unblock: 'Desbloquear',
+            blockTitle: '¿Bloquear usuario?',
+            blockDescription:
+                '¿Bloquear a {name}? La cuenta pierde acceso y el correo no podrá registrarse de nuevo hasta liberar el bloqueo.',
+            blockReason: 'Motivo',
+            deleteAlsoBlock:
+                'Bloquear también este correo para que no pueda registrarse de nuevo',
             accountSectionTitle: 'Datos de la cuenta',
             accountSectionDescription:
                 'Información básica para dar de alta al usuario en HomeSide.',
             name: 'Nombre',
             namePlaceholder: 'Ej. Laura García',
             email: 'Email',
-            emailPlaceholder: 'Ej. laura@correo.es',
+            emailPlaceholder: "Ej. laura{'@'}correo.es",
             rolesDescription:
                 'Selecciona los permisos globales que tendrá esta cuenta dentro de la aplicación.',
             canCreateHouseholdsHint:

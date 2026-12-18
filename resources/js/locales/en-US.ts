@@ -462,7 +462,7 @@ export default {
             title: 'Invite member',
             description:
                 'Enter the email of the person you want to invite to your household.',
-            emailPlaceholder: 'email@example.com',
+            emailPlaceholder: "email{'@'}example.com",
             submit: 'Send invitation',
         },
         aiProviders: {
@@ -1572,13 +1572,20 @@ export default {
             create: 'New user',
             createTitle: 'New user',
             createSubmit: 'Create user',
+            unsuspend: 'Unsuspend',
+            unblock: 'Unblock',
+            blockTitle: 'Block user?',
+            blockDescription:
+                'Block {name}? The account loses access and the email cannot register again until the block is released.',
+            blockReason: 'Reason',
+            deleteAlsoBlock: 'Also block this email from registering again',
             accountSectionTitle: 'Account details',
             accountSectionDescription:
                 'Basic information to register the user in HomeSide.',
             name: 'Name',
             namePlaceholder: 'E.g. Laura García',
             email: 'Email',
-            emailPlaceholder: 'E.g. laura@correo.es',
+            emailPlaceholder: "E.g. laura{'@'}correo.es",
             rolesDescription:
                 'Select the global permissions this account will have within the application.',
             canCreateHouseholdsHint:

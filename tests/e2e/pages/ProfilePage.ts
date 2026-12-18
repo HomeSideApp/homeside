@@ -16,17 +16,22 @@ export class ProfilePage {
     async confirmPassword(password: string): Promise<void> {
         await this.page.goto('/confirm-password');
         await this.page.getByLabel('Password', { exact: true }).fill(password);
-        await this.page.getByRole('button', { name: 'Confirm password' }).click();
+        await this.page
+            .getByRole('button', { name: 'Confirm password' })
+            .click();
     }
 
     /** Begin the authenticated link by following the profile's Google button. */
     async connectGoogle(): Promise<void> {
-        await this.page.getByRole('link', { name: 'Vincular Google' }).click();
+        await this.page.getByRole('tab', { name: 'Security' }).click();
+        await this.page.getByRole('link', { name: 'Link Google' }).click();
         await this.page.waitForURL(/\/oauth2\/auth/);
     }
 
     async expectLinked(): Promise<void> {
-        await expect(this.page.getByText('Cuenta Google vinculada.')).toBeVisible();
+        await expect(
+            this.page.getByText('Cuenta Google vinculada.'),
+        ).toBeVisible();
     }
 
     async expectLinkRefused(): Promise<void> {
@@ -34,6 +39,8 @@ export class ProfilePage {
         // refusal (a subject that already belongs to someone else, or a verified
         // email that does not match) surfaces as this neutral message. The
         // scenario proves the refusal through the persisted link state.
-        await expect(this.page.getByText('No se pudo vincular la cuenta Google.')).toBeVisible();
+        await expect(
+            this.page.getByText('No se pudo vincular la cuenta Google.'),
+        ).toBeVisible();
     }
 }

@@ -1,23 +1,54 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ArrowUpDown, Ban, Pause, Pencil, Plus, Trash2 } from '@lucide/vue';
+import {
+    ArrowUpDown,
+    Ban,
+    Pause,
+    Pencil,
+    Play,
+    Plus,
+    ShieldCheck,
+    Trash2,
+} from '@lucide/vue';
 import { createColumnHelper } from '@tanstack/vue-table';
 import type { ColumnDef } from '@tanstack/vue-table';
 import { h, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import IconAction from '@/components/admin/IconAction.vue';
-import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import DataTable from '@/components/DataTable.vue';
 import Heading from '@/components/Heading.vue';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useAuthorization } from '@/composables/useAuthorization';
 import { users as usersIndex } from '@/routes/admin';
 import {
     create as createUser,
     edit as editUser,
     suspend as suspendUser,
+    unsuspend as unsuspendUser,
     block as blockUser,
+    unblock as unblockUser,
     deleteMethod as deleteUser,
     deleteAndBlock as deleteAndBlockUser,
 } from '@/routes/admin/users';
@@ -262,6 +293,23 @@ const columns: ColumnDef<any, User, any>[] = [
                 );
             }
 
+            if (
+                user.account_status === 'suspended' &&
+                can('admin.users.suspend')
+            ) {
+                actions.push(
+                    h(
+                        IconAction,
+                        {
+                            label: `${t('admin.users.unsuspend')}: ${user.name}`,
+                            onClick: () =>
+                                confirmLifecycle(unsuspendUser, user),
+                        },
+                        { default: () => h(Play, { 'aria-hidden': 'true' }) },
+                    ),
+                );
+            }
+
             if (user.account_status !== 'blocked' && can('admin.users.block')) {
                 actions.push(
                     h(
@@ -269,9 +317,28 @@ const columns: ColumnDef<any, User, any>[] = [
                         {
                             label: `${t('admin.users.block')}: ${user.name}`,
                             variant: 'destructive',
-                            onClick: () => confirmLifecycle(blockUser, user),
+                            onClick: () => openBlockDialog(user),
                         },
                         { default: () => h(Ban, { 'aria-hidden': 'true' }) },
+                    ),
+                );
+            }
+
+            if (
+                user.account_status === 'blocked' &&
+                can('admin.users.unblock')
+            ) {
+                actions.push(
+                    h(
+                        IconAction,
+                        {
+                            label: `${t('admin.users.unblock')}: ${user.name}`,
+                            onClick: () => confirmLifecycle(unblockUser, user),
+                        },
+                        {
+                            default: () =>
+                                h(ShieldCheck, { 'aria-hidden': 'true' }),
+                        },
                     ),
                 );
             }
@@ -324,12 +391,44 @@ function confirmLifecycle(
     );
 }
 
+const showBlockDialog = ref(false);
+const userToBlock = ref<User | null>(null);
+const blockReason = ref('');
+
+function openBlockDialog(user: User): void {
+    userToBlock.value = user;
+    blockReason.value = '';
+    showBlockDialog.value = true;
+}
+
+function confirmBlock(): void {
+    if (!userToBlock.value) {
+        return;
+    }
+
+    router.post(
+        blockUser({ id: String(userToBlock.value.id) }).url,
+        { reason: blockReason.value || undefined },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                showBlockDialog.value = false;
+                userToBlock.value = null;
+                blockReason.value = '';
+            },
+        },
+    );
+}
+
 const showDeleteDialog = ref(false);
-const deleting = ref(false);
 const userToDelete = ref<User | null>(null);
+const deleteAlsoBlock = ref(false);
+const deleteReason = ref('');
 
 function openDeleteDialog(user: User): void {
     userToDelete.value = user;
+    deleteAlsoBlock.value = false;
+    deleteReason.value = '';
     showDeleteDialog.value = true;
 }
 
@@ -339,18 +438,24 @@ function confirmDelete(): void {
     }
 
     const user = userToDelete.value;
-    const route = can('admin.users.delete') ? deleteUser : deleteAndBlockUser;
+    const alsoBlock =
+        deleteAlsoBlock.value && can('admin.users.delete-and-block');
 
-    deleting.value = true;
+    if (alsoBlock) {
+        router.delete(deleteAndBlockUser({ id: String(user.id) }).url, {
+            data: { reason: deleteReason.value || undefined },
+            preserveScroll: true,
+        });
+    } else {
+        router.delete(deleteUser({ id: String(user.id) }).url, {
+            preserveScroll: true,
+        });
+    }
 
-    router.delete(route({ id: String(user.id) }).url, {
-        preserveScroll: true,
-        onFinish: () => {
-            deleting.value = false;
-            showDeleteDialog.value = false;
-            userToDelete.value = null;
-        },
-    });
+    showDeleteDialog.value = false;
+    userToDelete.value = null;
+    deleteAlsoBlock.value = false;
+    deleteReason.value = '';
 }
 </script>
 
@@ -445,16 +550,94 @@ function confirmDelete(): void {
         </DataTable>
     </div>
 
-    <ConfirmDialog
-        :open="showDeleteDialog"
-        :title="t('admin.users.deleteTitle')"
-        :description="
-            t('admin.users.deleteDescription', {
-                name: userToDelete?.name,
-            })
+    <Dialog
+        :open="showBlockDialog"
+        @update:open="
+            (open) => {
+                if (!open) {
+                    showBlockDialog = false;
+                    userToBlock = null;
+                }
+            }
         "
-        :processing="deleting"
-        @update:open="showDeleteDialog = $event"
-        @confirm="confirmDelete"
-    />
+    >
+        <DialogContent class="sm:max-w-lg">
+            <DialogHeader>
+                <DialogTitle>{{ t('admin.users.blockTitle') }}</DialogTitle>
+                <DialogDescription>
+                    {{
+                        t('admin.users.blockDescription', {
+                            name: userToBlock?.name,
+                        })
+                    }}
+                </DialogDescription>
+            </DialogHeader>
+
+            <div class="grid gap-2">
+                <Label for="block-reason">
+                    {{ t('admin.users.blockReason') }}
+                </Label>
+                <Input
+                    id="block-reason"
+                    v-model="blockReason"
+                    maxlength="500"
+                />
+            </div>
+
+            <DialogFooter>
+                <Button variant="outline" @click="showBlockDialog = false">
+                    {{ t('common.actions.cancel') }}
+                </Button>
+                <Button variant="destructive" @click="confirmBlock">
+                    {{ t('admin.users.block') }}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
+    <AlertDialog v-model:open="showDeleteDialog">
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>{{
+                    t('admin.users.deleteTitle')
+                }}</AlertDialogTitle>
+                <AlertDialogDescription>
+                    {{
+                        t('admin.users.deleteDescription', {
+                            name: userToDelete?.name,
+                        })
+                    }}
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+
+            <div
+                v-if="can('admin.users.delete-and-block')"
+                class="grid gap-3 rounded-lg border bg-muted/30 p-4"
+            >
+                <Label class="flex items-center gap-2 text-sm">
+                    <Checkbox v-model="deleteAlsoBlock" />
+                    {{ t('admin.users.deleteAlsoBlock') }}
+                </Label>
+                <div v-if="deleteAlsoBlock" class="grid gap-2">
+                    <Label for="delete-reason">
+                        {{ t('admin.users.blockReason') }}
+                    </Label>
+                    <Input
+                        id="delete-reason"
+                        v-model="deleteReason"
+                        maxlength="500"
+                    />
+                </div>
+            </div>
+
+            <AlertDialogFooter>
+                <AlertDialogCancel>{{
+                    t('common.actions.cancel')
+                }}</AlertDialogCancel>
+                <AlertDialogAction @click="confirmDelete">{{
+                    t('common.actions.delete')
+                }}</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
 </template>

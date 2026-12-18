@@ -13,7 +13,7 @@ export class AdminUsersCreatePage {
     async goto(): Promise<void> {
         await this.page.goto('/admin/users/create');
         await expect(
-            this.page.getByRole('heading', { name: 'Crear Usuario' }),
+            this.page.getByRole('heading', { name: 'New user' }),
         ).toBeVisible();
     }
 
@@ -25,14 +25,14 @@ export class AdminUsersCreatePage {
         email: string,
         roleName?: string,
     ): Promise<void> {
-        await this.page.getByLabel('Nombre').fill(name);
-        await this.page.getByLabel('Email').fill(email);
+        await this.page.getByLabel('Name', { exact: true }).fill(name);
+        await this.page.getByLabel('Email', { exact: true }).fill(email);
 
         if (roleName) {
             await this.page.getByRole('checkbox', { name: roleName }).click();
         }
 
-        await this.page.getByRole('button', { name: 'Crear' }).click();
+        await this.page.getByRole('button', { name: 'Create user' }).click();
         await this.page.waitForURL(/\/admin\/users(?!\/create)/);
     }
 }

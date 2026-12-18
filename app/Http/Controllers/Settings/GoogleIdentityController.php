@@ -7,6 +7,7 @@ use App\Http\Requests\DeleteGoogleIdentityRequest;
 use App\Services\Auth\GoogleIdentityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
 
@@ -42,7 +43,12 @@ class GoogleIdentityController extends Controller
             return to_route('profile.edit')->withErrors(['google' => 'No se pudo vincular la cuenta Google.']);
         }
 
-        return to_route('profile.edit')->with('status', 'Cuenta Google vinculada.');
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Cuenta Google vinculada.',
+        ]);
+
+        return to_route('profile.edit');
     }
 
     public function destroy(DeleteGoogleIdentityRequest $request): RedirectResponse
@@ -50,6 +56,11 @@ class GoogleIdentityController extends Controller
         $user = $this->authenticatedUser($request);
         $user->googleIdentity()->delete();
 
-        return to_route('profile.edit')->with('status', 'Cuenta Google desvinculada.');
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Cuenta Google desvinculada.',
+        ]);
+
+        return to_route('profile.edit');
     }
 }
