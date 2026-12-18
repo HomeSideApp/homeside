@@ -96,6 +96,9 @@
     --transition-duration-state-change: 150ms;
     --transition-duration-surface-enter: 200ms;
     --transition-duration-surface-exit: 150ms;
+    --transition-delay-state-change: 0ms;
+    --transition-delay-surface-enter: 0ms;
+    --transition-delay-surface-exit: 0ms;
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
