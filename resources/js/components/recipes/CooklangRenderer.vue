@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { Tag, CookingPot, Clock, BookOpen } from '@lucide/vue';
+import { Clock, BookOpen } from '@lucide/vue';
 import { computed } from 'vue';
-import { Badge } from '@/components/ui/badge';
 import {
     hasCooklangSyntax,
     parseCooklangSegments,
@@ -151,31 +150,29 @@ function formatQuantity(quantity: number | null, unit: string | null): string {
 </script>
 
 <template>
-    <div class="cooklang-renderer space-y-2">
+    <div class="cooklang-renderer whitespace-pre-line">
         <template v-for="(segment, idx) in segments" :key="idx">
             <!-- Section header -->
-            <h4
+            <p
                 v-if="segment.type === 'section'"
-                class="mt-4 text-lg font-semibold"
+                class="mt-4 font-title text-title-md text-foreground"
             >
                 {{ segment.content }}
-            </h4>
+            </p>
 
             <!-- Note block -->
             <blockquote
                 v-else-if="segment.type === 'note'"
-                class="border-l-4 border-muted-foreground/30 pl-4 text-muted-foreground italic"
+                class="border-l-4 border-muted-foreground/30 pl-4 font-body text-body-sm text-muted-foreground italic"
             >
                 {{ segment.content }}
             </blockquote>
 
             <!-- Ingredient chip -->
-            <Badge
+            <span
                 v-else-if="segment.type === 'ingredient'"
-                variant="secondary"
-                class="mx-0.5 gap-1"
+                class="mx-0.5 inline-flex items-baseline gap-1 rounded-xs bg-accent px-1.5 py-0.5 font-label text-body-sm text-accent-foreground"
             >
-                <Tag class="h-3 w-3" />
                 {{ segment.content }}
                 <span
                     v-if="segment.quantity != null"
@@ -191,15 +188,13 @@ function formatQuantity(quantity: number | null, unit: string | null): string {
                 <span v-if="segment.preparation" class="font-normal opacity-75">
                     ({{ segment.preparation }})
                 </span>
-            </Badge>
+            </span>
 
             <!-- Cookware chip -->
-            <Badge
+            <span
                 v-else-if="segment.type === 'cookware'"
-                variant="outline"
-                class="mx-0.5 gap-1"
+                class="mx-0.5 inline-flex items-baseline gap-1 rounded-xs bg-secondary px-1.5 py-0.5 font-label text-body-sm text-secondary-foreground"
             >
-                <CookingPot class="h-3 w-3" />
                 {{ segment.content }}
                 <span
                     v-if="segment.quantity != null"
@@ -212,15 +207,14 @@ function formatQuantity(quantity: number | null, unit: string | null): string {
                         )
                     }}
                 </span>
-            </Badge>
+            </span>
 
             <!-- Timer chip -->
-            <Badge
+            <span
                 v-else-if="segment.type === 'timer'"
-                variant="secondary"
-                class="mx-0.5 gap-1"
+                class="mx-0.5 inline-flex items-center gap-1 rounded-xs bg-secondary px-1.5 py-0.5 font-label text-body-sm text-secondary-foreground"
             >
-                <Clock class="h-3 w-3" />
+                <Clock class="size-3.5" aria-hidden="true" />
                 <span v-if="segment.content && segment.durationSeconds != null">
                     {{ segment.content }}:
                     {{ formatDuration(segment.durationSeconds ?? 0) }}
@@ -228,20 +222,19 @@ function formatQuantity(quantity: number | null, unit: string | null): string {
                 <span v-else-if="segment.durationSeconds != null">
                     {{ formatDuration(segment.durationSeconds ?? 0) }}
                 </span>
-            </Badge>
+            </span>
 
             <!-- Referenced recipe chip -->
-            <Badge
+            <span
                 v-else-if="segment.type === 'recipe'"
-                variant="outline"
-                class="mx-0.5 gap-1 border-primary/40 text-primary"
-                as-child
+                class="mx-0.5 inline-flex items-center gap-1 rounded-xs border border-primary/40 px-1.5 py-0.5 font-label text-body-sm text-primary"
             >
                 <Link
                     v-if="resolvedRecipe(segment.content)"
                     :href="show(resolvedRecipe(segment.content)!.id).url"
+                    class="inline-flex items-center gap-1 hover:underline"
                 >
-                    <BookOpen class="h-3 w-3" />
+                    <BookOpen class="size-3.5" aria-hidden="true" />
                     {{ resolvedRecipe(segment.content)!.name }}
                     <span
                         v-if="segment.quantity != null"
@@ -256,14 +249,14 @@ function formatQuantity(quantity: number | null, unit: string | null): string {
                         }}
                     </span>
                 </Link>
-                <span v-else>
-                    <BookOpen class="h-3 w-3" />
+                <span v-else class="inline-flex items-center gap-1">
+                    <BookOpen class="size-3.5" aria-hidden="true" />
                     {{ segment.content.replace(/^\.\//, '') }}
                 </span>
-            </Badge>
+            </span>
 
             <!-- Plain text -->
-            <span v-else class="text-sm">{{ segment.content }} </span>
+            <span v-else>{{ segment.content }}</span>
         </template>
     </div>
 </template>

@@ -60,3 +60,38 @@ export interface PersonalEconomyOverview {
     monthly: PersonalMonthlyPoint[];
     by_household: PersonalHouseholdPoint[];
 }
+
+export interface DashboardOnboarding {
+    is_empty: boolean;
+    completed: number;
+    steps: {
+        product: boolean;
+        recipe: boolean;
+        member: boolean;
+    };
+    members_count: number;
+    recipes_count: number;
+}
+
+export interface DashboardRecipeOfDay {
+    id: string;
+    name: string;
+    description: string | null;
+    cover_image_url: string | null;
+    total_time_seconds: number | null;
+    servings: number | null;
+}
+
+export interface DashboardShoppingItem {
+    id: string;
+    name: string;
+    quantity: number;
+    unit: string | null;
+    category: string | null;
+    list_id: string;
+}
+
+export interface DashboardShoppingToday {
+    items: DashboardShoppingItem[];
+    total: number;
+}

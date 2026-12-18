@@ -27,7 +27,7 @@ final class UserAiProviderTest extends TestCase
      */
     public function test_guest_is_redirected_from_personal_provider_settings(): void
     {
-        $this->get(route('settings.ai-providers.index'))
+        $this->get(route('profile.edit'))
             ->assertRedirect(route('login'));
     }
 
@@ -50,9 +50,9 @@ final class UserAiProviderTest extends TestCase
         AiProvider::factory()->create(['household_id' => null]);
 
         $this->actingAs($user)
-            ->get(route('settings.ai-providers.index'))
+            ->get(route('profile.edit'))
             ->assertInertia(fn (Assert $page): Assert => $page
-                ->component('settings/AiProviders')
+                ->component('settings/Profile')
                 ->has('providers', 1)
                 ->where('providers.0.id', $personalProvider->id)
             );
@@ -72,7 +72,7 @@ final class UserAiProviderTest extends TestCase
         $this->actingAs($user)
             ->get(route('settings.ai-providers.catalog.search'))
             ->assertInertia(fn (Assert $page): Assert => $page
-                ->component('settings/AiProviders')
+                ->component('settings/Profile')
                 ->where('providers.0.modules', ['general', 'recipes'])
                 ->where('providers.0.default_modules', ['recipes'])
             );
@@ -96,7 +96,7 @@ final class UserAiProviderTest extends TestCase
                 'context_window' => 128000,
             ])
             ->assertSessionHasNoErrors()
-            ->assertRedirect();
+            ->assertRedirect(route('profile.edit'));
 
         $provider = AiProvider::query()->where('user_id', $user->id)->firstOrFail();
         $this->assertNull($provider->household_id);
@@ -160,7 +160,7 @@ final class UserAiProviderTest extends TestCase
         $this->actingAs($user)
             ->put(route('settings.ai-providers.update', $provider), $payload)
             ->assertSessionHasNoErrors()
-            ->assertRedirect();
+            ->assertRedirect(route('profile.edit'));
 
         $provider->refresh();
         $this->assertSame('Updated personal provider', $provider->name);
@@ -234,7 +234,7 @@ final class UserAiProviderTest extends TestCase
 
         $this->actingAs($user)
             ->delete(route('settings.ai-providers.destroy', $provider))
-            ->assertRedirect();
+            ->assertRedirect(route('profile.edit'));
 
         $this->assertModelMissing($provider);
     }
@@ -262,7 +262,7 @@ final class UserAiProviderTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('settings.ai-providers.default', $provider))
-            ->assertRedirect();
+            ->assertRedirect(route('profile.edit'));
 
         $this->assertTrue($provider->fresh()->is_default);
         $this->assertFalse($previousDefault->fresh()->is_default);

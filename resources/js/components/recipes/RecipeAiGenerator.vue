@@ -171,7 +171,7 @@ async function generate() {
                                 {{ generationStatus }}
                             </p>
                             <p class="text-xs text-muted-foreground">
-                                Tiempo transcurrido:
+                                {{ t('recipes.aiGenerator.elapsed') }}
                                 <span class="tabular-nums">{{
                                     formatElapsed(elapsedSeconds)
                                 }}</span>
@@ -189,7 +189,7 @@ async function generate() {
                             @click="showModal = false"
                             :disabled="loading"
                         >
-                            Cancelar
+                            {{ t('common.actions.cancel') }}
                         </Button>
                         <Button
                             @click="generate"
@@ -199,7 +199,11 @@ async function generate() {
                                 v-if="loading"
                                 class="mr-2 h-4 w-4 animate-spin"
                             />
-                            {{ loading ? 'Generando…' : 'Generar' }}
+                            {{
+                                loading
+                                    ? t('recipes.aiGenerator.generating')
+                                    : t('recipes.aiGenerator.generateAction')
+                            }}
                         </Button>
                     </div>
                 </div>

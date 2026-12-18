@@ -20,7 +20,7 @@ const delegatedProps = reactiveOmit(props, "class")
     <TableCell
       :class="
         cn(
-          'p-4 whitespace-nowrap align-middle text-sm text-foreground',
+          'px-5 py-3.5 whitespace-nowrap align-middle font-body text-body-sm text-foreground',
           props.class,
         )
       "

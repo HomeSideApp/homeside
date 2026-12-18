@@ -33,6 +33,7 @@ use App\Http\Controllers\Web\EconomicTransactionController;
 use App\Http\Controllers\Web\ForkRecipeController;
 use App\Http\Controllers\Web\GoogleContactSourceController;
 use App\Http\Controllers\Web\HouseholdController;
+use App\Http\Controllers\Web\HouseholdJoinController;
 use App\Http\Controllers\Web\HouseholdRecipeController;
 use App\Http\Controllers\Web\ImageController;
 use App\Http\Controllers\Web\JobMonitoringController;
@@ -52,6 +53,7 @@ use App\Http\Controllers\Web\RecipeShoppingListController;
 use App\Http\Controllers\Web\ShoppingListController;
 use App\Http\Middleware\EnsureRegistrationInvitationsEnabled;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::get('/', function () {
     /**
@@ -131,6 +133,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     Route::post('households', [HouseholdController::class, 'store'])->middleware('permission:households.store')->name('households.store');
     Route::post('households/switch/{household}', [HouseholdController::class, 'switchActive'])->middleware('permission:households.switch')->name('households.switch');
     Route::get('households/accept/{token}', [HouseholdController::class, 'acceptInvitation'])->name('households.accept');
+    Route::post('households/join', [HouseholdJoinController::class, 'store'])->middleware('throttle:10,1')->name('households.join');
     Route::post('households/invitations/{invitation}/accept', [HouseholdController::class, 'acceptFromList'])->name('households.invitations.accept');
     Route::delete('households/invitations/{invitation}', [HouseholdController::class, 'cancelInvitation'])->name('households.invitations.cancel');
 
@@ -225,9 +228,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // Admin: Categorías (no necesitan household)
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('categories', [AdminCategoryController::class, 'index'])->middleware('permission:admin.categories')->name('categories');
-        Route::get('categories/create', [AdminCategoryController::class, 'create'])->middleware('permission:admin.categories.create')->name('categories.create');
         Route::post('categories', [AdminCategoryController::class, 'store'])->middleware('permission:admin.categories.store')->name('categories.store');
-        Route::get('categories/{category}/edit', [AdminCategoryController::class, 'edit'])->middleware('permission:admin.categories.edit')->name('categories.edit');
         Route::put('categories/{category}', [AdminCategoryController::class, 'update'])->middleware('permission:admin.categories.update')->name('categories.update');
         Route::delete('categories/{category}', [AdminCategoryController::class, 'destroy'])->middleware('permission:admin.categories.destroy')->name('categories.destroy');
     });
@@ -246,12 +247,9 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // Admin: Productos (no necesitan household)
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('products', [AdminProductController::class, 'index'])->middleware('permission:admin.products')->name('products');
-        Route::get('products/create', [AdminProductController::class, 'create'])->middleware('permission:admin.products.create')->name('products.create');
         Route::post('products', [AdminProductController::class, 'store'])->middleware('permission:admin.products.store')->name('products.store');
-        Route::get('products/{product}/edit', [AdminProductController::class, 'edit'])->middleware('permission:admin.products.edit')->name('products.edit');
         Route::put('products/{product}', [AdminProductController::class, 'update'])->middleware('permission:admin.products.update')->name('products.update');
         Route::delete('products/{product}', [AdminProductController::class, 'destroy'])->middleware('permission:admin.products.destroy')->name('products.destroy');
-        Route::get('products/pending', [AdminProductController::class, 'pending'])->middleware('permission:admin.products.pending')->name('products.pending');
         Route::post('products/{product}/generate-images', [AdminProductController::class, 'generateImages'])->middleware('permission:admin.products.generate-images')->name('products.generate-images');
         Route::post('images/{image}/approve', [AdminProductController::class, 'approveImage'])->middleware('permission:admin.images.approve')->name('images.approve');
         Route::get('personal-products', [AdminPersonalProductController::class, 'index'])->middleware('permission:admin.personal-products.index')->name('personal-products');
@@ -277,6 +275,13 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::get('ai-providers/catalog/search', [CatalogController::class, 'searchProvidersAdmin'])->middleware('permission:admin.ai-providers')->name('ai-providers.catalog.search');
     });
 
+    // Admin: Planes (placeholder de diseño, sin backend de facturación)
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('planes', fn () => Inertia::render('admin/Planes/Index'))
+            ->middleware('permission:admin.users')
+            ->name('planes');
+    });
+
     // === Cookbook personal (fuera de household context) ===
     Route::prefix('recipes')->name('recipes.')->middleware('entitlement:recipes')->group(function () {
         Route::get('/', [RecipeController::class, 'index'])->name('index');
@@ -289,10 +294,9 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::delete('collections/{recipeCollection}', [RecipeCollectionController::class, 'destroy'])->name('collections.destroy');
 
         // Importación (ANTES de {recipe} para evitar conflicto con wildcard)
-        Route::get('import', [RecipeImportController::class, 'create'])->name('import');
         Route::post('import/json-ld', [RecipeImportController::class, 'previewJsonLd'])->name('import.json-ld');
         Route::post('import/cooklang', [RecipeImportController::class, 'previewCooklang'])->name('import.cooklang');
-        Route::match(['get', 'post'], 'import/review', [RecipeImportController::class, 'review'])->name('import.review');
+        Route::post('import/review', [RecipeImportController::class, 'review'])->name('import.review');
 
         // Generación con IA (ANTES de {recipe} para evitar conflicto con wildcard)
         Route::post('ai-generate', [RecipeAiController::class, 'generate'])->name('ai-generate');
@@ -326,9 +330,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::put('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update'])->middleware('permission:economy.me.payment-methods.update')->name('payment-methods.update');
         Route::delete('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'destroy'])->middleware('permission:economy.me.payment-methods.destroy')->name('payment-methods.destroy');
 
-        // Ruta fija ANTES del comodín {transaction} para evitar shadowing
-        Route::get('imports', [EconomicImportController::class, 'index'])->middleware('permission:economy.me.imports.index')->name('imports.index');
-
         Route::get('create', [EconomicTransactionController::class, 'create'])->middleware('permission:economy.me.create')->name('create');
         Route::post('/', [EconomicTransactionController::class, 'store'])->middleware('permission:economy.me.store')->name('store');
         Route::get('{transaction}', [EconomicTransactionController::class, 'show'])->middleware('permission:economy.me.show')->name('show');
@@ -356,7 +357,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     // === Listas privadas del usuario (fuera del contexto de hogar) ===
     Route::prefix('lists')->name('lists.')->group(function () {
         Route::get('/', [PersonalShoppingListController::class, 'index'])->middleware('permission:households.lists.index')->name('index');
-        Route::get('create', [PersonalShoppingListController::class, 'create'])->middleware('permission:households.lists.create')->name('create');
         Route::post('/', [PersonalShoppingListController::class, 'store'])->middleware('permission:households.lists.store')->name('store');
         Route::get('{list}', [PersonalShoppingListController::class, 'show'])->middleware('permission:households.lists.show')->name('show');
         Route::get('{list}/edit', [PersonalShoppingListController::class, 'edit'])->middleware('permission:households.lists.edit')->name('edit');
@@ -368,6 +368,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::post('{list}/items/{item}', [ListItemController::class, 'update'])->middleware('permission:households.lists.items.update')->name('items.update');
         Route::delete('{list}/items/{item}', [ListItemController::class, 'destroy'])->middleware('permission:households.lists.items.destroy')->name('items.destroy');
         Route::get('{list}/items/{item}/image', [ListItemController::class, 'image'])->name('items.image');
+        Route::get('{list}/cover', [PersonalShoppingListController::class, 'cover'])->name('cover');
         Route::get('{list}/search-products', [WebProductSearchController::class, 'personalSearch'])->middleware('permission:households.lists.search-products')->name('search-products');
         Route::post('{list}/search-products/quick-create', [WebProductSearchController::class, 'personalQuickCreate'])->middleware('permission:households.lists.search-products.quick-create')->name('search-products.quick-create');
     });
@@ -424,7 +425,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
             // Listas (requiere módulo shopping_lists activo)
             Route::middleware('module:shopping_lists')->group(function () {
                 Route::get('lists', [ShoppingListController::class, 'index'])->middleware('permission:lists.index')->name('lists.index');
-                Route::get('lists/create', [ShoppingListController::class, 'create'])->middleware('permission:lists.create')->name('lists.create');
                 Route::post('lists', [ShoppingListController::class, 'store'])->middleware('permission:lists.store')->name('lists.store');
                 Route::get('lists/{list}', [ShoppingListController::class, 'show'])->middleware('permission:lists.show')->scopeBindings()->name('lists.show');
                 Route::get('lists/{list}/edit', [ShoppingListController::class, 'edit'])->middleware('permission:lists.edit')->scopeBindings()->name('lists.edit');
@@ -436,6 +436,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
                 Route::post('lists/{list}/items/{item}', [ListItemController::class, 'update'])->middleware('permission:lists.items.update')->name('lists.items.update');
                 Route::delete('lists/{list}/items/{item}', [ListItemController::class, 'destroy'])->middleware('permission:lists.items.destroy')->name('lists.items.destroy');
                 Route::get('lists/{list}/items/{item}/image', [ListItemController::class, 'image'])->middleware('auth')->name('lists.items.image');
+                Route::get('lists/{list}/cover', [ShoppingListController::class, 'cover'])->middleware('auth')->name('lists.cover');
 
                 // Búsqueda de productos (Inertia partials)
                 Route::get('lists/{list}/search-products', [WebProductSearchController::class, 'search'])->middleware('permission:lists.search-products')->scopeBindings()->name('lists.search-products');
@@ -454,8 +455,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
             Route::middleware('module:economy')->group(function () {
                 // Transacciones
                 Route::get('economy', [EconomicTransactionController::class, 'index'])->middleware('permission:economy.index')->name('economy.index');
-                // Ruta fija ANTES del comodín {transaction} para evitar shadowing
-                Route::get('economy/imports', [EconomicImportController::class, 'index'])->middleware('permission:economy.imports.index')->name('economy.imports.index');
 
                 Route::get('economy/create', [EconomicTransactionController::class, 'create'])->middleware('permission:economy.create')->name('economy.create');
                 Route::post('economy', [EconomicTransactionController::class, 'store'])->middleware('permission:economy.store')->name('economy.store');

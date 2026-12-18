@@ -7,7 +7,6 @@ use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class CooklangImportTest extends TestCase
@@ -122,7 +121,7 @@ class CooklangImportTest extends TestCase
         $response->assertUnauthorized();
     }
 
-    public function test_review_renders_import_confirm_page(): void
+    public function test_review_accepts_valid_recipe(): void
     {
         $recipeData = [
             'name' => 'Receta de prueba',
@@ -144,19 +143,6 @@ class CooklangImportTest extends TestCase
                 'recipe' => json_encode($recipeData),
             ])
             ->assertRedirect();
-
-        $response = $this->actingAs($this->user)
-            ->get(route('recipes.import.review'));
-
-        $response->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('recipes/ImportConfirm')
-                ->has('recipe')
-                ->has('products')
-                ->has('cookware')
-                ->where('recipe.name', 'Receta de prueba')
-                ->where('recipe.servings', 4)
-            );
     }
 
     public function test_review_validates_recipe_required(): void

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, setLayoutProps } from '@inertiajs/vue3';
-import { watchEffect } from 'vue';
+import { computed, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import TransactionForm from '@/components/economy/TransactionForm.vue';
 import type {
@@ -21,6 +21,15 @@ const props = defineProps<{
     accounts?: EconomicAccount[];
 }>();
 
+const description = computed(() =>
+    props.household
+        ? t('economy.editSubtitle', {
+              title: props.transaction.title,
+              household: props.household.name,
+          })
+        : props.transaction.title,
+);
+
 watchEffect(() => {
     setLayoutProps({
         breadcrumbs: [
@@ -39,19 +48,21 @@ watchEffect(() => {
 <template>
     <Head :title="t('economy.edit')" />
 
-    <div class="flex flex-col gap-6 px-8 py-6">
-        <Heading
-            variant="small"
-            :title="t('economy.edit')"
-            :description="t('economy.editDescription')"
-        />
+    <div class="flex flex-col gap-6 px-4 py-6 sm:px-8">
+        <div class="mx-auto flex w-full max-w-content-max flex-col gap-6">
+            <Heading
+                variant="small"
+                :title="t('economy.edit')"
+                :description="description"
+            />
 
-        <TransactionForm
-            :household="household"
-            :transaction="transaction"
-            :members="members"
-            :split-types-by-household="splitTypesByHousehold ?? {}"
-            :accounts="accounts ?? []"
-        />
+            <TransactionForm
+                :household="household"
+                :transaction="transaction"
+                :members="members"
+                :split-types-by-household="splitTypesByHousehold ?? {}"
+                :accounts="accounts ?? []"
+            />
+        </div>
     </div>
 </template>

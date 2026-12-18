@@ -51,12 +51,6 @@ async function mountSearch(t, householdId = null) {
                         Vue.h('button', slots.default?.()),
             }),
         }),
-        './ProductCard.vue': stub({
-            default: Vue.defineComponent({
-                props: ['product'],
-                setup: (props) => () => Vue.h('product', props.product.name),
-            }),
-        }),
         '@/composables/useShoppingListRoutes': stub({
             useShoppingListRoutes: () => ({
                 searchProducts: (_, query) =>

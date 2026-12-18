@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { X, Upload } from '@lucide/vue';
+import { Camera, Image as ImageIcon, X } from '@lucide/vue';
 import { ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 
@@ -13,6 +14,8 @@ const props = defineProps<{
 const emit = defineEmits<{
     'update:modelValue': [value: File | null];
 }>();
+
+const { t } = useI18n();
 
 const previewUrl = ref<string | null>(props.currentUrl ?? null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
@@ -42,42 +45,68 @@ function triggerUpload() {
 </script>
 
 <template>
-    <div class="space-y-2">
+    <div class="overflow-hidden rounded-lg border border-border bg-card">
         <input
             ref="fileInputRef"
             type="file"
             accept="image/*"
-            class="hidden"
+            class="sr-only"
             @change="handleFileChange"
         />
 
-        <div v-if="previewUrl" class="relative inline-block">
+        <div v-if="previewUrl" class="relative">
             <img
                 :src="previewUrl"
-                alt="Vista previa"
-                class="h-40 w-40 rounded-md border object-cover"
+                :alt="t('recipes.form.imageCover')"
+                class="h-44 w-full object-cover"
             />
             <Button
                 type="button"
                 variant="destructive"
-                size="icon"
-                class="absolute -top-2 -right-2 h-6 w-6 rounded-full"
+                size="icon-sm"
+                class="absolute top-2 right-2 rounded-full"
+                :aria-label="t('recipes.form.removePhoto')"
                 @click="removeImage"
             >
-                <X class="h-3 w-3" />
+                <X aria-hidden="true" />
+            </Button>
+        </div>
+        <div
+            v-else
+            class="flex h-44 w-full items-center justify-center bg-secondary text-muted-foreground"
+        >
+            <ImageIcon class="size-8" aria-hidden="true" />
+        </div>
+
+        <div
+            class="flex items-center justify-between gap-2 border-t border-border p-3"
+        >
+            <div class="min-w-0">
+                <p class="truncate font-caption text-caption text-foreground">
+                    {{ t('recipes.form.imageCover') }}
+                </p>
+                <p class="font-caption text-caption text-muted-foreground">
+                    {{ t('recipes.form.imageCoverHint') }}
+                </p>
+            </div>
+            <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                class="shrink-0"
+                @click="triggerUpload"
+            >
+                <Camera aria-hidden="true" />
+                {{
+                    previewUrl
+                        ? t('recipes.form.changePhoto')
+                        : t('recipes.form.choosePhoto')
+                }}
             </Button>
         </div>
 
-        <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            @click="triggerUpload"
-        >
-            <Upload class="mr-2 h-4 w-4" />
-            {{ previewUrl ? 'Cambiar imagen' : 'Subir imagen' }}
-        </Button>
-
-        <InputError :message="error" />
+        <div v-if="error" class="px-3 pb-3">
+            <InputError :message="error" />
+        </div>
     </div>
 </template>

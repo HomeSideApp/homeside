@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
+import { AlertCircle, Repeat, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import ContactPicker from '@/components/contacts/ContactPicker.vue';
 import {
     Accordion,
@@ -11,22 +13,9 @@ import {
 } from '@/components/ui/accordion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import {
-    Field,
-    FieldContent,
-    FieldDescription,
-    FieldError,
-    FieldGroup,
-    FieldLabel,
-} from '@/components/ui/field';
+import { Card } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -39,20 +28,33 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { useEconomyDestinations } from '@/composables/useEconomyDestinations';
 import {
+    destroy as personalDestroy,
     store as personalStore,
     update as personalUpdate,
 } from '@/routes/economy/me';
 import {
+    destroy as personalAttachmentDestroy,
+    file as personalAttachmentFile,
+    store as personalAttachmentStore,
+} from '@/routes/economy/me/attachments';
+import {
+    destroy as householdDestroy,
     store as householdStore,
     update as householdUpdate,
 } from '@/routes/households/economy';
+import {
+    destroy as householdAttachmentDestroy,
+    file as householdAttachmentFile,
+    store as householdAttachmentStore,
+} from '@/routes/households/economy/attachments';
+import AttachmentGallery from './AttachmentGallery.vue';
 import ItemEditor from './ItemEditor.vue';
 import ParticipantSelector from './ParticipantSelector.vue';
 import TaxEditor from './TaxEditor.vue';
 import type {
     EconomicAccount,
+    EconomyAttachment,
     EconomyItem,
     EconomyMember,
     EconomyParticipant,
@@ -61,44 +63,25 @@ import type {
     RecurrenceFrequency,
 } from './types';
 
-/**
- * Radix Select cannot carry a `null` value, so the private scope travels as a sentinel.
- */
-const PRIVATE_DESTINATION = '__private__';
-
-const { t } = useI18n();
-const props = defineProps<{
-    household: { id: string; name: string } | null;
-    transaction?: EconomyTransaction | null;
-    members: EconomyMember[];
-    membersByHousehold?: Record<string, EconomyMember[]>;
-    splitTypesByHousehold?: Record<string, 'equal' | 'fixed' | 'percentage'>;
-    accounts?: EconomicAccount[];
-}>();
-
-const availableAccounts = computed<EconomicAccount[]>(
-    () => props.accounts ?? [],
-);
-const selectedAccount = computed(() =>
-    availableAccounts.value.find((account) => account.id === form.account_id),
-);
-const amountStep = computed(() =>
-    selectedAccount.value
-        ? String(1 / 10 ** selectedAccount.value.decimal_places)
-        : '0.01',
-);
-const isEditing = Boolean(props.transaction?.id);
-const isGeneratedOccurrence = Boolean(props.transaction?.recurrence_parent_id);
-const recurrenceEnabled = ref(Boolean(props.transaction?.recurrence_frequency));
-const weekdayOptions = [
-    { value: 1, key: 'monday' },
-    { value: 2, key: 'tuesday' },
-    { value: 3, key: 'wednesday' },
-    { value: 4, key: 'thursday' },
-    { value: 5, key: 'friday' },
-    { value: 6, key: 'saturday' },
-    { value: 7, key: 'sunday' },
-] as const;
+interface TransactionFormData {
+    type: 'expense' | 'income';
+    scope: 'personal' | 'shared';
+    title: string;
+    amount: string;
+    currency: string;
+    account_id: string;
+    place: string;
+    occurred_at: string;
+    recurrence_frequency: RecurrenceFrequency | null;
+    recurrence_interval: string;
+    recurrence_weekdays: number[];
+    recurrence_ends_at: string;
+    notes: string;
+    contact_id?: string | null;
+    items: EconomyItem[];
+    taxes: EconomyTax[];
+    participants: EconomyParticipant[];
+}
 
 function isoWeekdayFromDate(date: string | null | undefined): number {
     if (!date) {
@@ -123,38 +106,21 @@ function localTodayDate(): string {
     return `${year}-${month}-${day}`;
 }
 
-/**
- * Destination selector state.
- *
- * A context route (household economy) locks the destination to that household; elsewhere the
- * selector is editable and defaults to the user's preferred destination, so the same form serves
- * private and every household without duplicating screens.
- */
-const { destinations, defaultDestinationId } = useEconomyDestinations();
-const destinationLocked = computed(() => props.household !== null);
-const destination = ref<string>(
-    props.household?.id ??
-        (defaultDestinationId.value === null
-            ? PRIVATE_DESTINATION
-            : defaultDestinationId.value),
-);
+const { t } = useI18n();
+const props = defineProps<{
+    household: { id: string; name: string } | null;
+    transaction?: EconomyTransaction | null;
+    members: EconomyMember[];
+    splitTypesByHousehold?: Record<string, 'equal' | 'fixed' | 'percentage'>;
+    accounts?: EconomicAccount[];
+}>();
 
-const destinationOptions = computed(() => {
-    if (destinationLocked.value) {
-        return destinations.value.filter(
-            (option) => option.id === props.household!.id,
-        );
-    }
+const isEditing = Boolean(props.transaction?.id);
+const isGeneratedOccurrence = Boolean(props.transaction?.recurrence_parent_id);
+const recurrenceEnabled = ref(Boolean(props.transaction?.recurrence_frequency));
 
-    return destinations.value;
-});
-
-const isHouseholdDestination = computed(
-    () => destination.value !== PRIVATE_DESTINATION,
-);
-
-const currentHouseholdId = computed<string | null>(() =>
-    isHouseholdDestination.value ? destination.value : null,
+const currentHouseholdId = computed<string | null>(
+    () => props.household?.id ?? null,
 );
 
 const submitUrl = computed(() =>
@@ -170,21 +136,54 @@ const submitUrl = computed(() =>
           : personalStore.url(),
 );
 
-/**
- * Members of the destination household, needed by the participant selector. Members of households
- * the user is not currently viewing are provided by the controller in one eager-loaded query.
- */
-const destinationMembers = computed<EconomyMember[]>(() =>
+const destroyUrl = computed(() =>
     currentHouseholdId.value
-        ? (props.membersByHousehold?.[currentHouseholdId.value] ??
-          props.members)
-        : [],
+        ? householdDestroy.url({
+              household: currentHouseholdId.value,
+              transaction: props.transaction!.id,
+          })
+        : personalDestroy.url(props.transaction!.id),
 );
 
-/**
- * The split default configured for the current destination household, falling back to equal
- * shares so the selector stays usable when no household is selected yet.
- */
+const attachmentStoreUrl = computed(() =>
+    currentHouseholdId.value
+        ? householdAttachmentStore.url({
+              household: currentHouseholdId.value,
+              transaction: props.transaction!.id,
+          })
+        : personalAttachmentStore.url(props.transaction!.id),
+);
+
+function attachmentFileUrl(attachment: EconomyAttachment): string {
+    return currentHouseholdId.value
+        ? householdAttachmentFile.url({
+              household: currentHouseholdId.value,
+              transaction: props.transaction!.id,
+              attachment: attachment.id,
+          })
+        : personalAttachmentFile.url({
+              transaction: props.transaction!.id,
+              attachment: attachment.id,
+          });
+}
+
+function attachmentDestroyUrl(attachment: EconomyAttachment): string {
+    return currentHouseholdId.value
+        ? householdAttachmentDestroy.url({
+              household: currentHouseholdId.value,
+              transaction: props.transaction!.id,
+              attachment: attachment.id,
+          })
+        : personalAttachmentDestroy.url({
+              transaction: props.transaction!.id,
+              attachment: attachment.id,
+          });
+}
+
+const destinationMembers = computed<EconomyMember[]>(() =>
+    currentHouseholdId.value ? props.members : [],
+);
+
 const destinationSplitType = computed<'equal' | 'fixed' | 'percentage'>(
     () =>
         (currentHouseholdId.value
@@ -192,18 +191,10 @@ const destinationSplitType = computed<'equal' | 'fixed' | 'percentage'>(
             : undefined) ?? 'equal',
 );
 
-/**
- * Switching destination changes the scope options that make sense: a private transaction is always
- * personal, so participants are cleared and scope forced back to `personal`.
- */
-function onDestinationChange(): void {
-    if (!isHouseholdDestination.value) {
-        form.scope = 'personal';
-        form.participants = [];
-    }
+const availableAccounts = computed<EconomicAccount[]>(
+    () => props.accounts ?? [],
+);
 
-    form.validate('scope');
-}
 const items: EconomyItem[] = (props.transaction?.items ?? []).map((item) => ({
     ...item,
 }));
@@ -223,7 +214,7 @@ const participants: EconomyParticipant[] = (
     percentage: participant.percentage,
 }));
 
-const form = useForm(isEditing ? 'put' : 'post', () => submitUrl.value, {
+const initialForm: TransactionFormData = {
     type: props.transaction?.type ?? 'expense',
     scope: props.household
         ? (props.transaction?.scope ?? 'personal')
@@ -240,19 +231,39 @@ const form = useForm(isEditing ? 'put' : 'post', () => submitUrl.value, {
         props.transaction?.recurrence_frequency ??
         (null as RecurrenceFrequency | null),
     recurrence_interval: String(props.transaction?.recurrence_interval ?? 1),
-    recurrence_weekdays:
-        props.transaction?.recurrence_weekdays ??
-        (props.transaction?.recurrence_frequency === 'weekly'
-            ? [isoWeekdayFromDate(props.transaction.occurred_at)]
-            : []),
+    recurrence_weekdays: props.transaction?.recurrence_weekdays?.length
+        ? props.transaction.recurrence_weekdays
+        : props.transaction?.recurrence_frequency === 'weekly'
+          ? [isoWeekdayFromDate(props.transaction.occurred_at)]
+          : [],
     recurrence_ends_at: props.transaction?.recurrence_ends_at ?? '',
     notes: props.transaction?.notes ?? '',
-    contact_id: props.transaction?.contact?.id ?? null,
-    contact_name: props.transaction?.contact?.display_name ?? null,
+    ...(isEditing
+        ? {}
+        : { contact_id: props.transaction?.contact?.id ?? null }),
     items,
     taxes,
     participants,
-});
+};
+
+const form = useForm<TransactionFormData>(
+    isEditing ? 'put' : 'post',
+    () => submitUrl.value,
+    initialForm,
+);
+
+const deleteForm = useForm({});
+const confirmDeleteOpen = ref(false);
+
+const selectedAccount = computed(() =>
+    availableAccounts.value.find((account) => account.id === form.account_id),
+);
+const amountStep = computed(() =>
+    selectedAccount.value
+        ? String(1 / 10 ** selectedAccount.value.decimal_places)
+        : '0.01',
+);
+
 /**
  * Reka UI forbids an empty `SelectItem` value, so "no account" travels as a sentinel.
  */
@@ -267,6 +278,23 @@ const accountSelectValue = computed<string>({
     },
 });
 
+const sharedEnabled = computed<boolean>({
+    get: () => form.scope === 'shared',
+    set: (enabled: boolean) => {
+        form.scope = enabled ? 'shared' : 'personal';
+
+        if (!enabled) {
+            form.participants = [];
+        }
+
+        form.validate('scope');
+    },
+});
+
+function toggleShared(enabled: boolean): void {
+    sharedEnabled.value = enabled;
+}
+
 function validateField(field?: string): void {
     if (field) {
         form.validate(field as never);
@@ -275,6 +303,11 @@ function validateField(field?: string): void {
     }
 
     form.validate();
+}
+
+function setOccurredAt(value: string): void {
+    form.occurred_at = value;
+    form.validate('occurred_at');
 }
 
 function setOccurredAtToToday(): void {
@@ -307,13 +340,12 @@ function toggleRecurrence(enabled: boolean): void {
     );
 }
 
-function toggleWeekday(weekday: number, selected: boolean): void {
-    form.recurrence_weekdays = selected
-        ? [...new Set([...form.recurrence_weekdays, weekday])].sort(
-              (first, second) => first - second,
-          )
-        : form.recurrence_weekdays.filter((value) => value !== weekday);
-    form.validate('recurrence_weekdays');
+function confirmDelete(): void {
+    deleteForm.delete(destroyUrl.value, {
+        onFinish: () => {
+            confirmDeleteOpen.value = false;
+        },
+    });
 }
 
 watch(
@@ -324,166 +356,159 @@ watch(
         }
 
         form.validate('recurrence_frequency');
-        form.validate('recurrence_weekdays');
     },
 );
 
 watch(
-    () => form.scope,
-    (scope) => {
-        if (scope === 'personal') {
-            form.participants = [];
+    () => form.occurred_at,
+    (occurredAt) => {
+        if (!isEditing && form.recurrence_frequency === 'weekly') {
+            form.recurrence_weekdays = [isoWeekdayFromDate(occurredAt)];
         }
     },
 );
 </script>
 
 <template>
-    <form class="max-w-4xl" @submit.prevent="form.submit()">
-        <Card>
-            <CardHeader
-                ><CardTitle class="text-base">{{
-                    t('economy.transaction.formTitle')
-                }}</CardTitle></CardHeader
+    <form
+        class="mx-auto flex w-full max-w-content-max flex-col gap-5"
+        @submit.prevent="form.submit()"
+    >
+        <div class="flex flex-wrap items-center justify-end gap-3">
+            <Button
+                v-if="isEditing"
+                type="button"
+                variant="destructive"
+                @click="confirmDeleteOpen = true"
             >
-            <CardContent class="flex flex-col gap-6">
-                <Alert v-if="form.hasErrors" variant="destructive">
-                    <AlertTitle>{{
-                        t('economy.ui.validationErrors')
-                    }}</AlertTitle>
-                    <AlertDescription>
-                        <ul class="list-disc pl-4">
-                            <li
-                                v-for="(message, field) in form.errors"
-                                :key="field"
-                            >
-                                {{ message }}
-                            </li>
-                        </ul>
-                    </AlertDescription>
-                </Alert>
-                <FieldGroup>
-                    <div class="grid gap-4 md:grid-cols-2">
-                        <Field
-                            ><FieldLabel>{{ t('economy.ui.type') }}</FieldLabel
-                            ><Select
+                <Trash2 aria-hidden="true" />
+                {{ t('economy.ui.delete') }}
+            </Button>
+            <Button type="submit" :disabled="form.processing">
+                <Spinner v-if="form.processing" data-icon="inline-start" />
+                {{
+                    isEditing
+                        ? t('economy.transaction.saveChanges')
+                        : t('economy.transaction.saveMovement')
+                }}
+            </Button>
+        </div>
+
+        <Alert
+            v-if="form.hasErrors"
+            variant="destructive"
+            class="border-destructive bg-card"
+        >
+            <AlertCircle aria-hidden="true" />
+            <AlertTitle class="font-label text-label-md text-destructive">
+                {{ t('economy.ui.validationErrors') }}
+            </AlertTitle>
+            <AlertDescription
+                class="font-caption text-caption text-destructive"
+            >
+                <ul class="list-disc pl-4">
+                    <li v-for="(message, field) in form.errors" :key="field">
+                        {{ message }}
+                    </li>
+                </ul>
+            </AlertDescription>
+        </Alert>
+
+        <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            <section class="flex flex-col gap-5 lg:col-span-5">
+                <Card class="gap-4 p-5">
+                    <h2 class="font-title text-title-md text-foreground">
+                        {{ t('economy.transaction.formTitle') }}
+                    </h2>
+
+                    <div class="flex flex-col gap-4">
+                        <Field>
+                            <FieldLabel for="type">
+                                {{ t('economy.ui.type') }}
+                            </FieldLabel>
+                            <Select
                                 v-model="form.type"
                                 @update:model-value="form.validate('type')"
-                                ><SelectTrigger><SelectValue /></SelectTrigger
-                                ><SelectContent
-                                    ><SelectGroup
-                                        ><SelectItem value="expense">{{
-                                            t('economy.transaction.typeExpense')
-                                        }}</SelectItem
-                                        ><SelectItem value="income">{{
-                                            t('economy.transaction.typeIncome')
-                                        }}</SelectItem></SelectGroup
-                                    ></SelectContent
-                                ></Select
-                            ></Field
-                        >
-                        <Field
-                            ><FieldLabel>{{
-                                t('economy.destination.label')
-                            }}</FieldLabel
-                            ><Select
-                                v-model="destination"
-                                :disabled="destinationLocked"
-                                @update:model-value="onDestinationChange"
-                                ><SelectTrigger><SelectValue /></SelectTrigger
-                                ><SelectContent
-                                    ><SelectGroup
-                                        ><SelectItem
-                                            v-for="option in destinationOptions"
-                                            :key="
-                                                option.id ?? PRIVATE_DESTINATION
-                                            "
-                                            :value="
-                                                option.id ?? PRIVATE_DESTINATION
-                                            "
-                                            >{{ option.label }}</SelectItem
-                                        ></SelectGroup
-                                    ></SelectContent
-                                ></Select
-                            ></Field
-                        >
-                        <Field v-if="isHouseholdDestination"
-                            ><FieldLabel>{{ t('economy.ui.scope') }}</FieldLabel
-                            ><Select
-                                v-model="form.scope"
-                                @update:model-value="form.validate('scope')"
-                                ><SelectTrigger><SelectValue /></SelectTrigger
-                                ><SelectContent
-                                    ><SelectGroup
-                                        ><SelectItem value="personal">{{
-                                            t('economy.transaction.personal')
-                                        }}</SelectItem
-                                        ><SelectItem value="shared">{{
-                                            t('economy.transaction.shared')
-                                        }}</SelectItem></SelectGroup
-                                    ></SelectContent
-                                ></Select
-                            ></Field
-                        >
-                        <Field :data-invalid="Boolean(form.errors.title)"
-                            ><FieldLabel for="title">{{
-                                t('economy.transaction.title')
-                            }}</FieldLabel
-                            ><Input
+                            >
+                                <SelectTrigger id="type" class="w-full">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        <SelectItem value="expense">
+                                            {{
+                                                t(
+                                                    'economy.transaction.typeExpense',
+                                                )
+                                            }}
+                                        </SelectItem>
+                                        <SelectItem value="income">
+                                            {{
+                                                t(
+                                                    'economy.transaction.typeIncome',
+                                                )
+                                            }}
+                                        </SelectItem>
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                            <FieldError v-if="form.errors.type">
+                                {{ form.errors.type }}
+                            </FieldError>
+                        </Field>
+
+                        <Field :data-invalid="Boolean(form.errors.title)">
+                            <FieldLabel for="title">
+                                {{ t('economy.transaction.title') }}
+                            </FieldLabel>
+                            <Input
                                 id="title"
                                 v-model="form.title"
+                                maxlength="255"
+                                required
                                 :aria-invalid="Boolean(form.errors.title)"
                                 @blur="form.validate('title')"
                                 @input="form.validate('title')"
-                            /><FieldError v-if="form.errors.title">{{
-                                form.errors.title
-                            }}</FieldError></Field
-                        >
-                        <Field :data-invalid="Boolean(form.errors.amount)"
-                            ><FieldLabel for="amount">{{
-                                t('economy.transaction.amount')
-                            }}</FieldLabel
-                            ><Input
+                            />
+                            <FieldError v-if="form.errors.title">
+                                {{ form.errors.title }}
+                            </FieldError>
+                        </Field>
+
+                        <Field :data-invalid="Boolean(form.errors.amount)">
+                            <FieldLabel for="amount">
+                                {{ t('economy.transaction.amount') }}
+                            </FieldLabel>
+                            <Input
                                 id="amount"
                                 v-model="form.amount"
+                                class="tabular-nums"
                                 type="number"
                                 :step="amountStep"
                                 :min="amountStep"
                                 :aria-invalid="Boolean(form.errors.amount)"
                                 @blur="form.validate('amount')"
                                 @input="form.validate('amount')"
-                            /><FieldError v-if="form.errors.amount">{{
-                                form.errors.amount
-                            }}</FieldError></Field
-                        >
-                        <Field :data-invalid="Boolean(form.errors.currency)"
-                            ><FieldLabel for="currency">{{
-                                t('economy.transaction.currency')
-                            }}</FieldLabel
-                            ><Input
-                                id="currency"
-                                v-model="form.currency"
-                                maxlength="10"
-                                :aria-invalid="Boolean(form.errors.currency)"
-                                @blur="form.validate('currency')"
-                                @input="form.validate('currency')"
-                            /><FieldError v-if="form.errors.currency">{{
-                                form.errors.currency
-                            }}</FieldError></Field
-                        >
+                            />
+                            <FieldError v-if="form.errors.amount">
+                                {{ form.errors.amount }}
+                            </FieldError>
+                        </Field>
+
                         <Field
                             v-if="availableAccounts.length"
                             :data-invalid="Boolean(form.errors.account_id)"
-                            ><FieldLabel for="account_id">{{
-                                t('economy.account.label')
-                            }}</FieldLabel
-                            ><Select
+                        >
+                            <FieldLabel for="account_id">
+                                {{ t('economy.account.label') }}
+                            </FieldLabel>
+                            <Select
                                 v-model="accountSelectValue"
                                 @update:model-value="
                                     form.validate('account_id')
                                 "
                             >
-                                <SelectTrigger id="account_id">
+                                <SelectTrigger id="account_id" class="w-full">
                                     <SelectValue
                                         :placeholder="t('economy.account.none')"
                                     />
@@ -504,316 +529,346 @@ watch(
                                     </SelectGroup>
                                 </SelectContent>
                             </Select>
-                            <FieldDescription>{{
-                                t('economy.account.help')
-                            }}</FieldDescription><FieldError
-                                v-if="form.errors.account_id"
-                                >{{ form.errors.account_id }}</FieldError
-                            ></Field
-                        >
-                        <Field
-                            ><FieldLabel for="place">{{
-                                t('economy.transaction.place')
-                            }}</FieldLabel
-                            ><Input
-                                id="place"
-                                v-model="form.place"
-                                @blur="form.validate('place')"
-                                @input="form.validate('place')"
-                        /></Field>
-                        <Field
-                            ><FieldLabel for="occurred_at">{{
-                                t('economy.transaction.date')
-                            }}</FieldLabel>
-                            <div class="flex gap-2">
-                                <Input
-                                    id="occurred_at"
-                                    v-model="form.occurred_at"
-                                    class="min-w-0 flex-1"
-                                    type="date"
-                                    @blur="form.validate('occurred_at')"
-                                    @input="form.validate('occurred_at')"
-                                />
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    @click="setOccurredAtToToday"
-                                >
-                                    {{ t('economy.ui.today') }}
-                                </Button>
-                            </div></Field
-                        >
-                        <Alert
-                            v-if="isGeneratedOccurrence"
-                            class="md:col-span-2"
-                        >
-                            <AlertTitle>{{
-                                t('economy.recurrence.generatedTitle')
-                            }}</AlertTitle>
-                            <AlertDescription>{{
-                                t('economy.recurrence.generatedDescription')
-                            }}</AlertDescription>
-                        </Alert>
-                        <Field
-                            v-else
-                            orientation="horizontal"
-                            class="rounded-lg border p-4 md:col-span-2"
-                        >
-                            <FieldContent>
-                                <FieldLabel for="recurrence-enabled">{{
-                                    t('economy.recurrence.enabled')
-                                }}</FieldLabel>
-                                <FieldDescription>{{
-                                    t('economy.recurrence.description')
-                                }}</FieldDescription>
-                            </FieldContent>
-                            <Switch
-                                id="recurrence-enabled"
-                                :checked="recurrenceEnabled"
-                                @update:checked="toggleRecurrence"
-                            />
+                            <FieldError v-if="form.errors.account_id">
+                                {{ form.errors.account_id }}
+                            </FieldError>
                         </Field>
-                        <div
-                            v-if="recurrenceEnabled && !isGeneratedOccurrence"
-                            class="grid gap-4 rounded-lg border p-4 md:col-span-2 md:grid-cols-3"
-                        >
+
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <Field>
+                                <FieldLabel for="place">
+                                    {{ t('economy.transaction.place') }}
+                                </FieldLabel>
+                                <Input
+                                    id="place"
+                                    v-model="form.place"
+                                    maxlength="255"
+                                    @blur="form.validate('place')"
+                                    @input="form.validate('place')"
+                                />
+                                <FieldError v-if="form.errors.place">
+                                    {{ form.errors.place }}
+                                </FieldError>
+                            </Field>
+
                             <Field
-                                :data-invalid="
-                                    Boolean(form.errors.recurrence_frequency)
-                                "
+                                :data-invalid="Boolean(form.errors.occurred_at)"
                             >
-                                <FieldLabel>{{
-                                    t('economy.recurrence.frequency')
-                                }}</FieldLabel>
-                                <Select v-model="form.recurrence_frequency">
-                                    <SelectTrigger
+                                <FieldLabel for="occurred_at">
+                                    {{ t('economy.transaction.date') }}
+                                </FieldLabel>
+                                <div class="flex items-center gap-1.5">
+                                    <DatePicker
+                                        id="occurred_at"
+                                        :model-value="form.occurred_at"
+                                        class="min-w-0 flex-1 tabular-nums"
                                         :aria-invalid="
-                                            Boolean(
-                                                form.errors
-                                                    .recurrence_frequency,
-                                            )
+                                            Boolean(form.errors.occurred_at)
                                         "
+                                        @update:model-value="setOccurredAt"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        class="shrink-0 px-3"
+                                        @click="setOccurredAtToToday"
                                     >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            <SelectItem value="daily">{{
+                                        {{ t('economy.ui.today') }}
+                                    </Button>
+                                </div>
+                                <FieldError v-if="form.errors.occurred_at">
+                                    {{ form.errors.occurred_at }}
+                                </FieldError>
+                            </Field>
+                        </div>
+
+                        <Field :data-invalid="Boolean(form.errors.notes)">
+                            <FieldLabel for="notes">
+                                {{ t('economy.ui.notes') }}
+                            </FieldLabel>
+                            <Textarea
+                                id="notes"
+                                v-model="form.notes"
+                                rows="2"
+                                maxlength="1000"
+                                :aria-invalid="Boolean(form.errors.notes)"
+                                @blur="form.validate('notes')"
+                                @input="form.validate('notes')"
+                            />
+                            <FieldError v-if="form.errors.notes">
+                                {{ form.errors.notes }}
+                            </FieldError>
+                        </Field>
+                    </div>
+                </Card>
+
+                <Card v-if="isEditing && transaction" class="gap-3 p-5">
+                    <div
+                        class="[&>div>p:first-child]:font-title [&>div>p:first-child]:text-title-md [&>div>p:first-child]:text-foreground"
+                    >
+                        <AttachmentGallery
+                            :attachments="transaction.attachments ?? []"
+                            :store-url="attachmentStoreUrl"
+                            :file-url-for="attachmentFileUrl"
+                            :destroy-url-for="attachmentDestroyUrl"
+                        />
+                    </div>
+                </Card>
+
+                <Card
+                    v-if="!isEditing && (!currentHouseholdId || !sharedEnabled)"
+                    class="gap-3 p-5"
+                >
+                    <h2 class="font-title text-title-md text-foreground">
+                        {{ t('economy.ui.linkedContact') }}
+                    </h2>
+                    <ContactPicker
+                        :model-value="form.contact_id ?? null"
+                        :placeholder="t('economy.ui.linkedContactPlaceholder')"
+                        :scope="currentHouseholdId"
+                        :error="form.errors.contact_id"
+                        @update:model-value="form.contact_id = $event"
+                    />
+                </Card>
+            </section>
+
+            <section class="flex flex-col gap-5 lg:col-span-7">
+                <Alert
+                    v-if="isGeneratedOccurrence"
+                    role="status"
+                    class="border-border bg-secondary p-4"
+                >
+                    <Repeat class="text-primary" aria-hidden="true" />
+                    <AlertTitle
+                        class="font-label text-label-md text-foreground"
+                    >
+                        {{ t('economy.recurrence.generatedTitle') }}
+                    </AlertTitle>
+                    <AlertDescription
+                        class="font-caption text-caption text-muted-foreground"
+                    >
+                        {{ t('economy.recurrence.generatedDescription') }}
+                    </AlertDescription>
+                </Alert>
+
+                <Card v-if="!isEditing" class="gap-4 p-5">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex flex-col gap-0.5">
+                            <h2
+                                class="font-title text-title-md text-foreground"
+                            >
+                                {{ t('economy.recurrence.title') }}
+                            </h2>
+                            <p
+                                class="font-caption text-caption text-muted-foreground"
+                            >
+                                {{ t('economy.recurrence.description') }}
+                            </p>
+                        </div>
+                        <Switch
+                            id="recurrence-enabled"
+                            :checked="recurrenceEnabled"
+                            :aria-label="t('economy.recurrence.enabled')"
+                            @update:checked="toggleRecurrence"
+                        />
+                    </div>
+
+                    <div
+                        v-if="recurrenceEnabled"
+                        class="grid gap-3 border-t border-border pt-3 sm:grid-cols-2"
+                    >
+                        <Field
+                            :data-invalid="
+                                Boolean(form.errors.recurrence_frequency)
+                            "
+                        >
+                            <FieldLabel for="recurrence_frequency">
+                                {{ t('economy.recurrence.frequency') }}
+                            </FieldLabel>
+                            <Select v-model="form.recurrence_frequency">
+                                <SelectTrigger
+                                    id="recurrence_frequency"
+                                    class="w-full"
+                                    :aria-invalid="
+                                        Boolean(
+                                            form.errors.recurrence_frequency,
+                                        )
+                                    "
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        <SelectItem value="daily">
+                                            {{
                                                 t(
                                                     'economy.recurrence.frequencies.daily',
                                                 )
-                                            }}</SelectItem>
-                                            <SelectItem value="weekly">{{
+                                            }}
+                                        </SelectItem>
+                                        <SelectItem value="weekly">
+                                            {{
                                                 t(
                                                     'economy.recurrence.frequencies.weekly',
                                                 )
-                                            }}</SelectItem>
-                                            <SelectItem value="monthly">{{
+                                            }}
+                                        </SelectItem>
+                                        <SelectItem value="monthly">
+                                            {{
                                                 t(
                                                     'economy.recurrence.frequencies.monthly',
                                                 )
-                                            }}</SelectItem>
-                                            <SelectItem value="yearly">{{
+                                            }}
+                                        </SelectItem>
+                                        <SelectItem value="yearly">
+                                            {{
                                                 t(
                                                     'economy.recurrence.frequencies.yearly',
                                                 )
-                                            }}</SelectItem>
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                                <FieldError
-                                    v-if="form.errors.recurrence_frequency"
-                                    >{{
-                                        form.errors.recurrence_frequency
-                                    }}</FieldError
-                                >
-                            </Field>
-                            <Field
-                                :data-invalid="
+                                            }}
+                                        </SelectItem>
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                            <FieldError v-if="form.errors.recurrence_frequency">
+                                {{ form.errors.recurrence_frequency }}
+                            </FieldError>
+                        </Field>
+
+                        <Field
+                            :data-invalid="
+                                Boolean(form.errors.recurrence_interval)
+                            "
+                        >
+                            <FieldLabel for="recurrence_interval">
+                                {{ t('economy.recurrence.interval') }}
+                            </FieldLabel>
+                            <Input
+                                id="recurrence_interval"
+                                v-model="form.recurrence_interval"
+                                class="tabular-nums"
+                                type="number"
+                                min="1"
+                                max="365"
+                                :aria-invalid="
                                     Boolean(form.errors.recurrence_interval)
                                 "
-                            >
-                                <FieldLabel for="recurrence_interval">{{
-                                    t('economy.recurrence.interval')
-                                }}</FieldLabel>
-                                <Input
-                                    id="recurrence_interval"
-                                    v-model="form.recurrence_interval"
-                                    type="number"
-                                    min="1"
-                                    max="365"
-                                    :aria-invalid="
-                                        Boolean(form.errors.recurrence_interval)
-                                    "
-                                    @blur="form.validate('recurrence_interval')"
-                                    @input="
-                                        form.validate('recurrence_interval')
-                                    "
-                                />
-                                <FieldError
-                                    v-if="form.errors.recurrence_interval"
-                                    >{{
-                                        form.errors.recurrence_interval
-                                    }}</FieldError
-                                >
-                            </Field>
-                            <Field
-                                :data-invalid="
-                                    Boolean(form.errors.recurrence_ends_at)
-                                "
-                            >
-                                <FieldLabel for="recurrence_ends_at">{{
-                                    t('economy.recurrence.endsAt')
-                                }}</FieldLabel>
-                                <Input
-                                    id="recurrence_ends_at"
-                                    v-model="form.recurrence_ends_at"
-                                    type="date"
-                                    :min="form.occurred_at || undefined"
-                                    :aria-invalid="
-                                        Boolean(form.errors.recurrence_ends_at)
-                                    "
-                                    @blur="form.validate('recurrence_ends_at')"
-                                    @input="form.validate('recurrence_ends_at')"
-                                />
-                                <FieldDescription>{{
-                                    t('economy.recurrence.noEnd')
-                                }}</FieldDescription>
-                                <FieldError
-                                    v-if="form.errors.recurrence_ends_at"
-                                    >{{
-                                        form.errors.recurrence_ends_at
-                                    }}</FieldError
-                                >
-                            </Field>
-                            <Field
-                                v-if="form.recurrence_frequency === 'weekly'"
-                                class="md:col-span-3"
-                                :data-invalid="
-                                    Boolean(form.errors.recurrence_weekdays)
-                                "
-                            >
-                                <FieldLabel>{{
-                                    t('economy.recurrence.weekdaysLabel')
-                                }}</FieldLabel>
-                                <FieldDescription>{{
-                                    t('economy.recurrence.weekdaysDescription')
-                                }}</FieldDescription>
-                                <div
-                                    class="grid gap-3 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7"
-                                >
-                                    <Field
-                                        v-for="weekday in weekdayOptions"
-                                        :key="weekday.value"
-                                        orientation="horizontal"
-                                        class="rounded-md border p-3"
-                                    >
-                                        <Checkbox
-                                            :id="`recurrence-weekday-${weekday.value}`"
-                                            :model-value="
-                                                form.recurrence_weekdays.includes(
-                                                    weekday.value,
-                                                )
-                                            "
-                                            @update:model-value="
-                                                toggleWeekday(
-                                                    weekday.value,
-                                                    Boolean($event),
-                                                )
-                                            "
-                                        />
-                                        <FieldContent>
-                                            <FieldLabel
-                                                :for="`recurrence-weekday-${weekday.value}`"
-                                                >{{
-                                                    t(
-                                                        `economy.recurrence.weekdays.${weekday.key}`,
-                                                    )
-                                                }}</FieldLabel
-                                            >
-                                        </FieldContent>
-                                    </Field>
-                                </div>
-                                <FieldError
-                                    v-if="form.errors.recurrence_weekdays"
-                                    >{{
-                                        form.errors.recurrence_weekdays
-                                    }}</FieldError
-                                >
-                            </Field>
-                        </div>
+                                @blur="form.validate('recurrence_interval')"
+                                @input="form.validate('recurrence_interval')"
+                            />
+                            <FieldError v-if="form.errors.recurrence_interval">
+                                {{ form.errors.recurrence_interval }}
+                            </FieldError>
+                        </Field>
                     </div>
-                    <Field
-                        ><FieldLabel for="notes">{{
-                            t('economy.ui.notes')
-                        }}</FieldLabel
-                        ><Textarea
-                            id="notes"
-                            v-model="form.notes"
-                            @blur="form.validate('notes')"
-                            @input="form.validate('notes')"
-                    /></Field>
-                    <div
-                        v-if="
-                            !isHouseholdDestination || form.scope === 'personal'
-                        "
-                        class="max-w-80"
-                    >
-                        <ContactPicker
-                            v-model="form.contact_id"
-                            :label="t('economy.ui.linkedContact')"
-                            :placeholder="
-                                t('economy.ui.linkedContactPlaceholder')
-                            "
-                            :selected-name="form.contact_name"
-                            :scope="currentHouseholdId"
-                            :error="form.errors.contact_id"
+                </Card>
+
+                <Card v-if="currentHouseholdId" class="gap-4 p-5">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex flex-col gap-0.5">
+                            <h2
+                                class="font-title text-title-md text-foreground"
+                            >
+                                {{ t('economy.transaction.participantsTitle') }}
+                            </h2>
+                            <p
+                                class="font-caption text-caption text-muted-foreground"
+                            >
+                                {{
+                                    t(
+                                        'economy.transaction.participantsDescription',
+                                    )
+                                }}
+                            </p>
+                        </div>
+                        <Switch
+                            id="shared-enabled"
+                            :checked="sharedEnabled"
+                            :aria-label="t('economy.transaction.sharedEnabled')"
+                            @update:checked="toggleShared"
                         />
                     </div>
-                </FieldGroup>
-                <ParticipantSelector
-                    v-if="isHouseholdDestination && form.scope === 'shared'"
-                    v-model="form.participants"
-                    :members="destinationMembers"
-                    :amount="form.amount"
-                    :currency="form.currency"
-                    :default-split-type="destinationSplitType"
-                    :error="form.errors.participants"
-                    :validate="validateField"
-                />
-                <Accordion type="multiple">
-                    <AccordionItem value="items"
-                        ><AccordionTrigger
-                            >{{ t('economy.transaction.items') }} ({{
+
+                    <div
+                        v-if="sharedEnabled"
+                        class="border-t border-border pt-3"
+                    >
+                        <ParticipantSelector
+                            v-model="form.participants"
+                            :members="destinationMembers"
+                            :amount="form.amount"
+                            :currency="form.currency"
+                            :default-split-type="destinationSplitType"
+                            :error="form.errors.participants"
+                            :validate="validateField"
+                        />
+                    </div>
+                </Card>
+
+                <Accordion
+                    type="multiple"
+                    :default-value="['items', 'taxes']"
+                    class="flex flex-col gap-5"
+                >
+                    <AccordionItem
+                        value="items"
+                        class="overflow-hidden rounded-lg border border-b-0 border-border bg-card"
+                    >
+                        <AccordionTrigger
+                            class="px-5 py-4 font-title text-title-md text-foreground hover:no-underline"
+                        >
+                            {{ t('economy.transaction.items') }} ({{
                                 form.items.length
-                            }})</AccordionTrigger
-                        ><AccordionContent
-                            ><ItemEditor
+                            }})
+                        </AccordionTrigger>
+                        <AccordionContent
+                            class="border-t border-border px-5 pt-3 pb-5"
+                        >
+                            <ItemEditor
                                 v-model="form.items"
                                 :errors="form.errors"
-                                :validate="validateField" /></AccordionContent
-                    ></AccordionItem>
-                    <AccordionItem value="taxes"
-                        ><AccordionTrigger
-                            >{{ t('economy.transaction.taxes') }} ({{
+                                :validate="validateField"
+                            />
+                        </AccordionContent>
+                    </AccordionItem>
+
+                    <AccordionItem
+                        value="taxes"
+                        class="overflow-hidden rounded-lg border border-b-0 border-border bg-card"
+                    >
+                        <AccordionTrigger
+                            class="px-5 py-4 font-title text-title-md text-foreground hover:no-underline"
+                        >
+                            {{ t('economy.transaction.taxes') }} ({{
                                 form.taxes.length
-                            }})</AccordionTrigger
-                        ><AccordionContent
-                            ><TaxEditor
+                            }})
+                        </AccordionTrigger>
+                        <AccordionContent
+                            class="border-t border-border px-5 pt-3 pb-5"
+                        >
+                            <TaxEditor
                                 v-model="form.taxes"
                                 :errors="form.errors"
-                                :validate="validateField" /></AccordionContent
-                    ></AccordionItem>
+                                :validate="validateField"
+                            />
+                        </AccordionContent>
+                    </AccordionItem>
                 </Accordion>
-            </CardContent>
-            <CardFooter class="justify-end"
-                ><Button type="submit" :disabled="form.processing"
-                    ><Spinner
-                        v-if="form.processing"
-                        data-icon="inline-start"
-                    />{{ t('common.actions.save') }}</Button
-                ></CardFooter
-            >
-        </Card>
+            </section>
+        </div>
     </form>
+
+    <ConfirmDialog
+        :open="confirmDeleteOpen"
+        :title="t('economy.ui.deleteTransactionTitle')"
+        :description="
+            t('economy.ui.deleteTransactionDescription', {
+                title: props.transaction?.title ?? '',
+            })
+        "
+        :confirm-label="t('economy.ui.delete')"
+        :processing="deleteForm.processing"
+        @update:open="confirmDeleteOpen = $event"
+        @confirm="confirmDelete"
+    />
 </template>

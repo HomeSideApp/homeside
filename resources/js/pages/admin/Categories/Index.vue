@@ -1,27 +1,37 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import { ArrowUpDown, Pencil, Plus, Trash2, Tags } from '@lucide/vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ArrowUpDown, Pencil, Plus, Tag, Trash2 } from '@lucide/vue';
 import { createColumnHelper } from '@tanstack/vue-table';
 import type { ColumnDef } from '@tanstack/vue-table';
-import { h, ref } from 'vue';
+import { computed, h, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import IconAction from '@/components/admin/IconAction.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import DataTable from '@/components/DataTable.vue';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { products as productsIndex } from '@/routes/admin';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker';
 import {
-    create as createCategory,
-    edit as editCategory,
+    Dialog,
+    DialogContent,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useAuthorization } from '@/composables/useAuthorization';
+import {
+    categories as categoriesIndex,
+    products as productsIndex,
+} from '@/routes/admin';
+import {
+    destroy as destroyCategory,
+    store as storeCategory,
+    update as updateCategory,
 } from '@/routes/admin/categories';
 import type { Paginated } from '@/types';
 
@@ -33,9 +43,24 @@ interface Category {
     products_count: number;
 }
 
-const { t } = useI18n();
+const DEFAULT_COLOR = '#26A69A';
 
-defineProps<{
+const COLOR_SWATCHES = [
+    { value: '#26A69A', key: 'teal' },
+    { value: '#42A5F5', key: 'blue' },
+    { value: '#EF5350', key: 'red' },
+    { value: '#FFA726', key: 'orange' },
+    { value: '#AB47BC', key: 'purple' },
+    { value: '#26C6DA', key: 'cyan' },
+    { value: '#66BB6A', key: 'green' },
+    { value: '#EC407A', key: 'pink' },
+    { value: '#5C6BC0', key: 'indigo' },
+    { value: '#FF7043', key: 'coral' },
+    { value: '#8D6E63', key: 'brown' },
+    { value: '#FBC02D', key: 'amber' },
+] as const;
+
+const props = defineProps<{
     categories: Paginated<Category>;
     filters: {
         search?: string;
@@ -49,6 +74,97 @@ defineOptions({
     },
 });
 
+const { t } = useI18n();
+const { can } = useAuthorization();
+
+const showFormDialog = ref(false);
+const editingCategory = ref<Category | null>(null);
+const form = useForm('post', storeCategory.url(), {
+    name: '',
+    color: DEFAULT_COLOR,
+    is_active: true,
+});
+
+function openCreateDialog(): void {
+    editingCategory.value = null;
+    form.reset();
+    form.clearErrors();
+    form.name = '';
+    form.color = DEFAULT_COLOR;
+    form.is_active = true;
+    showFormDialog.value = true;
+}
+
+function openEditDialog(category: Category): void {
+    editingCategory.value = category;
+    form.clearErrors();
+    form.name = category.name;
+    form.color = category.color.toUpperCase();
+    form.is_active = category.is_active;
+    showFormDialog.value = true;
+}
+
+function selectColor(color: string): void {
+    form.color = color;
+    form.clearErrors('color');
+}
+
+const colorOptions = computed(() =>
+    COLOR_SWATCHES.map((swatch) => ({
+        value: swatch.value,
+        label: t(`admin.categories.colors.${swatch.key}`),
+    })),
+);
+
+function submitForm(): void {
+    if (editingCategory.value) {
+        form.put(updateCategory(editingCategory.value.id).url, {
+            preserveScroll: true,
+            onSuccess: () => {
+                showFormDialog.value = false;
+                editingCategory.value = null;
+                form.reset();
+            },
+        });
+
+        return;
+    }
+
+    form.post(storeCategory().url, {
+        preserveScroll: true,
+        onSuccess: () => {
+            showFormDialog.value = false;
+            form.reset();
+        },
+    });
+}
+
+const showDeleteDialog = ref(false);
+const deleting = ref(false);
+const categoryToDelete = ref<Category | null>(null);
+
+function openDeleteDialog(category: Category): void {
+    categoryToDelete.value = category;
+    showDeleteDialog.value = true;
+}
+
+function confirmDelete(): void {
+    if (!categoryToDelete.value) {
+        return;
+    }
+
+    deleting.value = true;
+
+    router.delete(destroyCategory(categoryToDelete.value.id).url, {
+        preserveScroll: true,
+        onFinish: () => {
+            deleting.value = false;
+            showDeleteDialog.value = false;
+            categoryToDelete.value = null;
+        },
+    });
+}
+
 const columnHelper = createColumnHelper<any, Category>();
 
 const columns: ColumnDef<any, Category, any>[] = [
@@ -61,22 +177,33 @@ const columns: ColumnDef<any, Category, any>[] = [
                     onClick: () =>
                         column.toggleSorting(column.getIsSorted() === 'asc'),
                 },
-                () => ['Nombre', h(ArrowUpDown, { class: 'ml-2 h-4 w-4' })],
+                () => [
+                    t('admin.categories.name'),
+                    h(ArrowUpDown, { class: 'ml-2 h-4 w-4' }),
+                ],
             ),
         cell: ({ row }) =>
-            h('div', { class: 'font-medium' }, row.getValue('name')),
+            h(
+                'div',
+                { class: 'font-label text-label-md text-foreground' },
+                row.getValue('name'),
+            ),
     }),
     columnHelper.accessor('color', {
-        header: 'Color',
+        header: () => t('admin.categories.color'),
         cell: ({ row }) => {
             const color = row.getValue('color') as string;
 
-            return h('div', { class: 'flex items-center gap-2' }, [
-                h('div', {
-                    class: 'h-4 w-4 rounded-full border',
+            return h('div', { class: 'inline-flex items-center gap-2' }, [
+                h('span', {
+                    class: 'size-3.5 shrink-0 rounded-full',
                     style: { backgroundColor: color },
                 }),
-                h('span', { class: 'text-sm text-muted-foreground' }, color),
+                h(
+                    'span',
+                    { class: 'font-code text-code text-muted-foreground' },
+                    color,
+                ),
             ]);
         },
     }),
@@ -89,35 +216,43 @@ const columns: ColumnDef<any, Category, any>[] = [
                     onClick: () =>
                         column.toggleSorting(column.getIsSorted() === 'asc'),
                 },
-                () => ['Productos', h(ArrowUpDown, { class: 'ml-2 h-4 w-4' })],
+                () => [
+                    t('admin.categories.products'),
+                    h(ArrowUpDown, { class: 'ml-2 h-4 w-4' }),
+                ],
             ),
         cell: ({ row }) =>
             h(
-                'div',
-                { class: 'text-center' },
+                'span',
+                { class: 'font-body text-body-sm tabular-nums' },
                 String(row.getValue('products_count')),
             ),
     }),
     columnHelper.accessor('is_active', {
-        header: 'Estado',
+        header: () => t('admin.categories.status'),
         cell: ({ row }) => {
             const isActive = row.getValue('is_active') as boolean;
 
             return h(
-                'span',
+                Badge,
                 {
+                    variant: 'secondary',
                     class: isActive
-                        ? 'inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-300'
-                        : 'inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900 dark:text-red-300',
+                        ? 'bg-accent text-accent-foreground'
+                        : 'bg-muted text-muted-foreground',
                 },
-                () => (isActive ? 'Activo' : 'Inactivo'),
+                () =>
+                    isActive
+                        ? t('admin.categories.active')
+                        : t('admin.categories.inactive'),
             );
         },
     }),
     columnHelper.display({
         id: 'actions',
         enableHiding: false,
-        header: () => h('div', { class: 'text-right' }, 'Acciones'),
+        header: () =>
+            h('div', { class: 'text-right' }, t('common.actions.title')),
         cell: ({ row }) => {
             const category = row.original;
 
@@ -132,13 +267,13 @@ const columns: ColumnDef<any, Category, any>[] = [
                             name: category.name,
                         }),
                     },
-                    { default: () => h(Tags, { 'aria-hidden': 'true' }) },
+                    { default: () => h(Tag, { 'aria-hidden': 'true' }) },
                 ),
                 h(
                     IconAction,
                     {
-                        href: editCategory.url(category.id),
                         label: `${t('common.actions.edit')}: ${category.name}`,
+                        onClick: () => openEditDialog(category),
                     },
                     { default: () => h(Pencil, { 'aria-hidden': 'true' }) },
                 ),
@@ -155,41 +290,37 @@ const columns: ColumnDef<any, Category, any>[] = [
         },
     }),
 ];
-
-const showDeleteDialog = ref(false);
-const categoryToDelete = ref<Category | null>(null);
-
-function openDeleteDialog(category: Category) {
-    categoryToDelete.value = category;
-    showDeleteDialog.value = true;
-}
-
-function confirmDelete() {
-    if (categoryToDelete.value) {
-        router.delete(`/admin/categories/${categoryToDelete.value.id}`);
-    }
-
-    showDeleteDialog.value = false;
-    categoryToDelete.value = null;
-}
 </script>
 
 <template>
     <Head :title="t('admin.categories.indexTitle')" />
 
     <div class="flex flex-col gap-6 px-8 py-6">
-        <div class="flex items-center justify-between gap-3">
-            <h1 class="text-2xl font-bold">
-                {{ t('admin.categories.title') }}
-            </h1>
-            <IconAction
-                :href="createCategory.url()"
-                :label="t('admin.categories.create')"
-                permission="admin.categories"
-                variant="default"
+        <div
+            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+        >
+            <div class="flex min-w-0 items-start gap-2.5">
+                <Heading
+                    variant="small"
+                    :title="t('admin.categories.heading')"
+                    :description="t('admin.categories.description')"
+                />
+                <Badge variant="secondary" class="mt-0.5 shrink-0 tabular-nums">
+                    {{
+                        t('admin.categories.count', { count: categories.total })
+                    }}
+                </Badge>
+            </div>
+
+            <Button
+                v-if="can('admin.categories')"
+                type="button"
+                class="shrink-0"
+                @click="openCreateDialog"
             >
                 <Plus aria-hidden="true" />
-            </IconAction>
+                {{ t('admin.categories.create') }}
+            </Button>
         </div>
 
         <DataTable
@@ -205,31 +336,128 @@ function confirmDelete() {
             }"
             :filters="filters"
             :search-placeholder="t('admin.categories.searchPlaceholder')"
-        />
+        >
+            <template #filters>
+                <nav
+                    class="inline-flex shrink-0 gap-1 rounded-md bg-secondary p-1"
+                    :aria-label="t('admin.categories.catalogSections')"
+                >
+                    <Link
+                        :href="productsIndex.url()"
+                        class="rounded-sm px-3.5 py-1.5 font-caption text-caption text-muted-foreground hover:text-foreground"
+                    >
+                        {{ t('sidebar.products') }}
+                    </Link>
+                    <Link
+                        :href="categoriesIndex.url()"
+                        aria-current="page"
+                        class="rounded-sm bg-card px-3.5 py-1.5 font-caption text-caption text-foreground shadow-sm"
+                    >
+                        {{
+                            t('admin.categories.count', {
+                                count: props.categories.total,
+                            })
+                        }}
+                    </Link>
+                </nav>
+            </template>
+        </DataTable>
     </div>
 
-    <AlertDialog v-model:open="showDeleteDialog">
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>{{
-                    t('admin.categories.deleteTitle')
-                }}</AlertDialogTitle>
-                <AlertDialogDescription>
+    <Dialog v-model:open="showFormDialog">
+        <DialogContent class="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>
                     {{
-                        t('admin.categories.deleteDescription', {
-                            name: categoryToDelete?.name,
-                        })
+                        editingCategory
+                            ? t('admin.categories.editTitle')
+                            : t('admin.categories.createTitle')
                     }}
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>{{
-                    t('common.actions.cancel')
-                }}</AlertDialogCancel>
-                <AlertDialogAction @click="confirmDelete">{{
-                    t('common.actions.delete')
-                }}</AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-    </AlertDialog>
+                </DialogTitle>
+            </DialogHeader>
+
+            <form class="flex flex-col gap-4" @submit.prevent="submitForm">
+                <div class="flex flex-col gap-1.5">
+                    <Label for="category-name">
+                        {{ t('admin.categories.name') }}
+                    </Label>
+                    <Input
+                        id="category-name"
+                        v-model="form.name"
+                        required
+                        :placeholder="t('admin.categories.namePlaceholder')"
+                        @blur="form.validate('name')"
+                        @input="form.validate('name')"
+                    />
+                    <InputError :message="form.errors.name" />
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <Label>{{ t('admin.categories.color') }}</Label>
+                        <div
+                            class="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2 py-0.5"
+                        >
+                            <span
+                                class="size-2.5 shrink-0 rounded-full"
+                                :style="{ backgroundColor: form.color }"
+                            />
+                            <span
+                                class="font-code text-code text-muted-foreground"
+                            >
+                                {{ form.color }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <ColorSwatchPicker
+                        :model-value="form.color"
+                        :options="colorOptions"
+                        :aria-label="t('admin.categories.colorAria')"
+                        class="pt-0.5"
+                        @update:model-value="selectColor"
+                    />
+                    <InputError :message="form.errors.color" />
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                    <Label class="cursor-pointer pt-1">
+                        <Checkbox v-model="form.is_active" />
+                        {{ t('admin.categories.activeCategory') }}
+                    </Label>
+                    <InputError :message="form.errors.is_active" />
+                </div>
+
+                <DialogFooter class="gap-2 border-t border-border pt-3">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="showFormDialog = false"
+                    >
+                        {{ t('common.actions.cancel') }}
+                    </Button>
+                    <Button type="submit" :disabled="form.processing">
+                        {{
+                            editingCategory
+                                ? t('admin.categories.saveChanges')
+                                : t('admin.categories.createSubmit')
+                        }}
+                    </Button>
+                </DialogFooter>
+            </form>
+        </DialogContent>
+    </Dialog>
+
+    <ConfirmDialog
+        :open="showDeleteDialog"
+        :title="t('admin.categories.deleteTitle')"
+        :description="
+            t('admin.categories.deleteDescription', {
+                name: categoryToDelete?.name,
+            })
+        "
+        :processing="deleting"
+        @update:open="showDeleteDialog = $event"
+        @confirm="confirmDelete"
+    />
 </template>

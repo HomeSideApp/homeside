@@ -40,7 +40,7 @@ class ShoppingList extends Model
     /** @use HasFactory<ShoppingListFactory> */
     use HasFactory, HasUuids, SoftDeletes;
 
-    protected $fillable = ['name', 'created_by', 'household_id'];
+    protected $fillable = ['name', 'description', 'icon', 'cover_image', 'created_by', 'household_id'];
 
     /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo

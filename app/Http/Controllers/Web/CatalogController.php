@@ -213,7 +213,7 @@ final class CatalogController extends Controller
                 ->prefill($providerSlug, $modelId);
         }
 
-        return Inertia::render('settings/AiProviders', [
+        return Inertia::render('settings/Profile', [
             'catalogProviders' => $catalogProviders,
             'catalogModels' => $catalogModels,
             'catalogPrefill' => $catalogPrefill,

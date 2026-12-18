@@ -19,6 +19,8 @@ use App\Models\ShoppingList;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Handles the authenticated user's private shopping lists.
@@ -30,6 +32,11 @@ final class PersonalShoppingListController extends Controller
         $validated = $request->validated();
 
         $query = ShoppingList::query()
+            ->with('creator:id,name')
+            ->withCount([
+                'items',
+                'items as pending_items_count' => fn ($itemsQuery) => $itemsQuery->where('is_checked', false),
+            ])
             ->where('created_by', $this->authenticatedUser($request)->id)
             ->whereNull('household_id');
 
@@ -68,6 +75,16 @@ final class PersonalShoppingListController extends Controller
         $data = UpdateShoppingListData::fromArray($request->validated());
 
         return new ShoppingListResource($action->execute($list, $data));
+    }
+
+    public function cover(ShoppingList $list, ViewShoppingListRequest $request): BinaryFileResponse
+    {
+        abort_unless(is_string($list->cover_image) && $list->cover_image !== '' && Storage::disk('local')->exists($list->cover_image), 404);
+
+        return response()->file(
+            Storage::disk('local')->path($list->cover_image),
+            ['Content-Type' => Storage::disk('local')->mimeType($list->cover_image)]
+        );
     }
 
     public function destroy(ShoppingList $list, DeleteShoppingList $action, DeleteShoppingListRequest $request): Response

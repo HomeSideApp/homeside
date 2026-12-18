@@ -21,8 +21,10 @@ use App\Http\Resources\ShoppingLists\ShoppingListResource;
 use App\Models\ShoppingList;
 use App\Support\HouseholdAccess;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Handles the unified list catalog and private shopping-list CRUD.
@@ -56,13 +58,6 @@ final class PersonalShoppingListController extends Controller
         ]);
     }
 
-    public function create(): Response
-    {
-        return Inertia::render('lists/Create', [
-            'household' => null,
-        ]);
-    }
-
     public function store(StoreListRequest $request, CreateShoppingList $action): RedirectResponse
     {
         $data = CreateShoppingListData::fromArray($request->validated());
@@ -91,11 +86,29 @@ final class PersonalShoppingListController extends Controller
 
     public function edit(ShoppingList $list, ManageShoppingListRequest $request): Response
     {
+        $list->load('creator:id,name');
+        $list->loadCount([
+            'items',
+            'items as pending_items_count' => fn ($itemsQuery) => $itemsQuery->where('is_checked', false),
+        ]);
 
         return Inertia::render('lists/Edit', [
-            'list' => $list,
+            'list' => ShoppingListResource::make($list)->response($request)->getData(true)['data'],
             'household' => null,
         ]);
+    }
+
+    /**
+     * Serve the cover image of an accessible list.
+     */
+    public function cover(ShoppingList $list, ViewShoppingListRequest $request): BinaryFileResponse
+    {
+        abort_unless(is_string($list->cover_image) && $list->cover_image !== '' && Storage::disk('local')->exists($list->cover_image), 404);
+
+        return response()->file(
+            Storage::disk('local')->path($list->cover_image),
+            ['Content-Type' => Storage::disk('local')->mimeType($list->cover_image)]
+        );
     }
 
     public function update(UpdateListRequest $request, ShoppingList $list, UpdateShoppingList $action): RedirectResponse

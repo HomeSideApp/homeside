@@ -12,6 +12,7 @@ use App\Actions\Economy\ListEconomicTransactions;
 use App\Actions\Economy\UpdateEconomicTransaction;
 use App\Data\Economy\CreateEconomicTransactionData;
 use App\Data\Economy\UpdateEconomicTransactionData;
+use App\Enums\TransactionType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateEconomicTransactionFormRequest;
 use App\Http\Requests\DeleteEconomicTransactionRequest;
@@ -24,9 +25,10 @@ use App\Http\Resources\Economy\EconomicTransactionResource;
 use App\Http\Resources\Households\HouseholdMemberResource;
 use App\Models\EconomicTransaction;
 use App\Models\Household;
-use App\Services\Contacts\ContactResolutionService;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -61,7 +63,93 @@ final class EconomicTransactionController extends Controller
                 : null,
             'personalTotals' => (new GetPersonalTotalsStats)->execute($request->user()),
             'members' => HouseholdMemberResource::collection($household?->members->load('user') ?? [])->resolve(),
+            'summary' => $household !== null
+                ? $this->economySummary($household, $this->authenticatedUser($request))
+                : $this->emptySummary(),
         ]);
+    }
+
+    /**
+     * Build the current month balance summary and category distribution for a household.
+     *
+     * Transactions have no category column, so the distribution groups expenses by their place,
+     * leaving movements without a place uncategorized.
+     *
+     * @return array{period: string, expenses_minor: int, income_minor: int, balance_minor: int, categories: list<array{name: string|null, total_minor: int, percentage: float}>}
+     */
+    private function economySummary(Household $household, User $user): array
+    {
+        $start = Carbon::now()->startOfMonth();
+        $end = Carbon::now()->endOfMonth();
+
+        $transactions = EconomicTransaction::query()
+            ->where('household_id', $household->id)
+            ->visibleToMember($user->id)
+            ->effectiveOccurredBetween($start, $end)
+            ->get(['type', 'place', 'amount_minor', 'currency']);
+
+        $expenses = $transactions->where('type', TransactionType::Expense);
+        $expensesMinor = (int) $expenses->sum('amount_minor');
+        $incomeMinor = (int) $transactions->where('type', TransactionType::Income)->sum('amount_minor');
+        $categoryTotals = [];
+
+        foreach ($expenses as $transaction) {
+            $place = trim((string) ($transaction->place ?? ''));
+            $key = $place === '' ? '__uncategorized__' : 'place:'.$place;
+            $categoryTotals[$key] = ($categoryTotals[$key] ?? 0) + (int) $transaction->amount_minor;
+        }
+
+        return [
+            'period' => Carbon::now()->format('Y-m'),
+            'expenses_minor' => $expensesMinor,
+            'income_minor' => $incomeMinor,
+            'balance_minor' => $incomeMinor - $expensesMinor,
+            'categories' => $this->categoryDistribution($categoryTotals, $expensesMinor),
+        ];
+    }
+
+    /**
+     * Build an empty summary for routes without a household context.
+     *
+     * @return array{period: string, expenses_minor: int, income_minor: int, balance_minor: int, categories: list<array{name: string|null, total_minor: int, percentage: float}>}
+     */
+    private function emptySummary(): array
+    {
+        return [
+            'period' => Carbon::now()->format('Y-m'),
+            'expenses_minor' => 0,
+            'income_minor' => 0,
+            'balance_minor' => 0,
+            'categories' => [],
+        ];
+    }
+
+    /**
+     * Turn category totals into a sorted percentage distribution.
+     *
+     * @param  array<string, int>  $totals  The accumulated expense totals keyed by category token.
+     * @param  int  $expensesMinor  The total expenses used to compute each percentage.
+     * @return list<array{name: string|null, total_minor: int, percentage: float}>
+     */
+    private function categoryDistribution(array $totals, int $expensesMinor): array
+    {
+        if ($expensesMinor <= 0) {
+            return [];
+        }
+
+        $categories = [];
+
+        foreach ($totals as $key => $totalMinor) {
+            $categories[] = [
+                'name' => str_starts_with((string) $key, 'place:') ? substr((string) $key, 6) : null,
+                'total_minor' => $totalMinor,
+                'percentage' => round($totalMinor / $expensesMinor * 100, 1),
+            ];
+        }
+
+        usort($categories, fn (array $left, array $right): int => $right['total_minor'] <=> $left['total_minor']);
+
+        return $categories;
     }
 
     /**
@@ -76,10 +164,7 @@ final class EconomicTransactionController extends Controller
         return Inertia::render('economy/Create', [
             'household' => $household,
             'members' => HouseholdMemberResource::collection($household?->members->load('user') ?? [])->resolve(),
-            // The destination selector can target any household the user belongs to, so the
-            // participant selector needs every household's members in one payload.
-            'membersByHousehold' => $this->membersByHousehold($request),
-            // The split default is stored per household, so every destination needs its own value.
+            // The split default is stored per household.
             'splitTypesByHousehold' => $this->splitTypesByHousehold($request),
             'accounts' => $this->availableAccounts($request),
         ]);
@@ -113,40 +198,6 @@ final class EconomicTransactionController extends Controller
                         : 'equal',
                 ];
             })
-            ->all();
-    }
-
-    /**
-     * Resolve the members of every household the authenticated user belongs to, keyed by household.
-     *
-     * @return array<string, array<int, array<string, mixed>>> The serialized members per household.
-     */
-    private function membersByHousehold(Request $request): array
-    {
-        $user = $this->authenticatedUser($request);
-
-        if (! $user->households_enabled) {
-            return [];
-        }
-
-        $contacts = app(ContactResolutionService::class);
-
-        return $user->households()
-            ->with('members.user')
-            ->get()
-            ->mapWithKeys(fn (Household $household): array => [
-                $household->id => $household->members
-                    ->map(fn ($member): array => [
-                        'id' => $member->id,
-                        'user' => [
-                            'id' => $member->user->id,
-                            'name' => $member->user->name,
-                        ],
-                        'contact' => $contacts->summary($contacts->forHouseholdMember($member, $user)),
-                    ])
-                    ->values()
-                    ->all(),
-            ])
             ->all();
     }
 

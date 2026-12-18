@@ -13,10 +13,6 @@ const { t } = useI18n();
 const props = defineProps<{
     household: { id: string; name: string } | null;
     members: Array<{ id: string; user: { id: string; name: string } }>;
-    membersByHousehold?: Record<
-        string,
-        Array<{ id: string; user: { id: string; name: string } }>
-    >;
     splitTypesByHousehold?: Record<string, 'equal' | 'fixed' | 'percentage'>;
     accounts?: EconomicAccount[];
 }>();
@@ -39,20 +35,19 @@ watchEffect(() => {
 <template>
     <Head :title="t('economy.create')" />
 
-    <div class="flex flex-col gap-6 px-8 py-6">
-        <Heading
-            variant="small"
-            :title="
-                household ? t('economy.create') : t('economy.createPrivate')
-            "
-            :description="t('economy.createDescription')"
-        />
+    <div class="flex flex-col gap-6 px-4 py-6 sm:px-8">
+        <div class="mx-auto flex w-full max-w-content-max flex-col gap-6">
+            <Heading
+                variant="small"
+                :title="
+                    household ? t('economy.create') : t('economy.createPrivate')
+                "
+                :description="t('economy.createDescription')"
+            />
 
-        <div class="max-w-4xl">
             <TransactionForm
                 :household="household"
                 :members="members"
-                :members-by-household="membersByHousehold ?? {}"
                 :split-types-by-household="splitTypesByHousehold ?? {}"
                 :accounts="accounts ?? []"
             />

@@ -16,7 +16,7 @@ type Props = {
 
 const {
     placeholder = '',
-    inputClass = 'w-full sm:w-64',
+    inputClass = 'w-full sm:w-72',
     alwaysOpen = false,
 } = defineProps<Props>();
 
@@ -81,7 +81,7 @@ watch(showInput, (visible) => {
                 ref="inputRef"
                 v-model="model"
                 type="search"
-                class="pl-9"
+                class="pl-10"
                 :placeholder="placeholder || t('common.actions.search')"
             />
             <Button

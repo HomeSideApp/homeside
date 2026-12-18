@@ -130,14 +130,14 @@ const tiles = computed<ModuleTile[]>(() => {
 
 <template>
     <section v-if="tiles.length" class="flex flex-col gap-3">
-        <h3 class="text-lg font-medium">
+        <h3 class="font-title text-title-md text-foreground">
             {{ t('dashboard.moduleTiles.title') }}
         </h3>
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card
                 v-for="tile in tiles"
                 :key="tile.key"
-                class="transition-colors hover:border-primary/40"
+                class="gap-0 p-0 transition-colors hover:border-primary/40"
             >
                 <Link
                     :href="tile.href"
@@ -145,12 +145,9 @@ const tiles = computed<ModuleTile[]>(() => {
                 >
                     <div class="flex items-start justify-between gap-2">
                         <span
-                            class="flex size-9 items-center justify-center rounded-lg bg-muted"
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground"
                         >
-                            <component
-                                :is="tile.icon"
-                                class="size-5 text-muted-foreground"
-                            />
+                            <component :is="tile.icon" class="size-4" />
                         </span>
                         <span
                             v-if="tile.badge"
@@ -171,17 +168,19 @@ const tiles = computed<ModuleTile[]>(() => {
                     </div>
 
                     <div class="flex flex-col gap-1">
-                        <span class="font-medium">{{ tile.label }}</span>
+                        <span class="font-label text-label-md text-foreground">
+                            {{ tile.label }}
+                        </span>
                         <span
                             v-if="tile.description"
-                            class="text-xs text-muted-foreground"
+                            class="font-body text-caption text-muted-foreground"
                         >
                             {{ tile.description }}
                         </span>
                     </div>
 
                     <span
-                        class="flex items-center gap-1 text-xs text-muted-foreground"
+                        class="flex items-center gap-1 font-body text-caption text-muted-foreground"
                     >
                         {{ t('dashboard.moduleTiles.open') }}
                         <ArrowRight class="size-3" />

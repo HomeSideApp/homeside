@@ -6,13 +6,17 @@ import {
     CookingPot,
     PiggyBank,
     Plus,
+    Settings,
+    Sparkles,
+    UserPlus,
 } from '@lucide/vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Button } from '@/components/ui/button';
 import { useHousehold } from '@/composables/useHousehold';
 import { useShoppingListRoutes } from '@/composables/useShoppingListRoutes';
 import { index as personalEconomyIndex } from '@/routes/economy/me';
+import { edit as householdSettingsEdit } from '@/routes/households/settings';
+import { edit as profileEdit } from '@/routes/profile';
 import {
     create as createRecipe,
     index as recipesIndex,
@@ -31,88 +35,119 @@ const listRoutes = useShoppingListRoutes(
         props.canLists ? (activeHousehold.value?.id ?? null) : null,
     ),
 );
+const householdSettingsUrl = computed(() =>
+    activeHousehold.value
+        ? householdSettingsEdit.url(activeHousehold.value.id)
+        : null,
+);
+
+const quickLinkClass =
+    'inline-flex h-10 items-center gap-2 rounded-md bg-secondary px-3 font-caption text-caption text-secondary-foreground transition-colors hover:bg-muted';
 </script>
 
 <template>
-    <div class="flex flex-col gap-4">
-        <div v-if="canLists">
-            <h3 class="mb-3 text-lg font-medium">
-                {{ t('dashboard.shoppingLists') }}
-            </h3>
-            <div class="flex flex-wrap gap-3">
-                <Button
+    <section
+        v-if="
+            canLists ||
+            canRecipes ||
+            hasPersonalEconomy ||
+            activeHousehold !== null
+        "
+        class="flex flex-col gap-3 rounded-lg border border-border bg-card p-5"
+    >
+        <h2 class="font-title text-title-md text-foreground">
+            {{ t('dashboard.quickAccess.title') }}
+        </h2>
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <template v-if="canLists">
+                <Link
                     v-can="'households.lists.index'"
-                    as-child
-                    variant="outline"
-                    size="sm"
+                    :href="listRoutes.index()"
+                    :class="quickLinkClass"
                 >
-                    <Link :href="listRoutes.index()">
-                        <ClipboardList class="mr-2 size-4" />
-                        {{ t('dashboard.viewLists') }}
-                    </Link>
-                </Button>
-                <Button
+                    <ClipboardList class="size-4 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{{ t('dashboard.viewLists') }}</span>
+                </Link>
+                <Link
                     v-can="'households.lists.create'"
-                    as-child
-                    variant="outline"
-                    size="sm"
+                    :href="listRoutes.index()"
+                    :class="quickLinkClass"
                 >
-                    <Link :href="listRoutes.create()">
-                        <Plus class="mr-2 size-4" />
-                        {{ t('dashboard.createList') }}
-                    </Link>
-                </Button>
-            </div>
-        </div>
+                    <Plus class="size-4 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{{
+                        t('dashboard.createList')
+                    }}</span>
+                </Link>
+            </template>
 
-        <div v-if="canRecipes">
-            <h3 class="mb-3 text-lg font-medium">
-                {{ t('dashboard.recipes') }}
-            </h3>
-            <div class="flex flex-wrap gap-3">
-                <Button
+            <template v-if="canRecipes">
+                <Link
                     v-if="activeHousehold"
-                    as-child
-                    variant="outline"
-                    size="sm"
+                    :href="householdUrl('/recipes')"
+                    :class="quickLinkClass"
                 >
-                    <Link :href="householdUrl('/recipes')">
-                        <CookingPot class="mr-2 size-4" />
+                    <CookingPot class="size-4 shrink-0" aria-hidden="true" />
+                    <span class="truncate">
                         {{ t('dashboard.viewHouseholdRecipes') }}
-                    </Link>
-                </Button>
-                <Button as-child variant="outline" size="sm">
-                    <Link :href="recipesIndex()">
-                        <BookUser class="mr-2 size-4" />
-                        {{ t('dashboard.myCookbook') }}
-                    </Link>
-                </Button>
-                <Button
+                    </span>
+                </Link>
+                <Link :href="recipesIndex.url()" :class="quickLinkClass">
+                    <BookUser class="size-4 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{{
+                        t('dashboard.myCookbook')
+                    }}</span>
+                </Link>
+                <Link
                     v-can="'recipes.create'"
-                    as-child
-                    variant="outline"
-                    size="sm"
+                    :href="createRecipe.url()"
+                    :class="quickLinkClass"
                 >
-                    <Link :href="createRecipe()">
-                        <Plus class="mr-2 size-4" />
-                        {{ t('dashboard.createRecipe') }}
-                    </Link>
-                </Button>
-            </div>
-        </div>
+                    <Plus class="size-4 shrink-0" aria-hidden="true" />
+                    <span class="truncate">{{
+                        t('dashboard.createRecipe')
+                    }}</span>
+                </Link>
+            </template>
 
-        <div v-if="hasPersonalEconomy">
-            <h3 class="mb-3 text-lg font-medium">
-                {{ t('dashboard.myEconomy') }}
-            </h3>
-            <div class="flex flex-wrap gap-3">
-                <Button as-child variant="outline" size="sm">
-                    <Link :href="personalEconomyIndex.url()">
-                        <PiggyBank class="mr-2 size-4" />
-                        {{ t('dashboard.viewMyEconomy') }}
-                    </Link>
-                </Button>
-            </div>
+            <Link
+                v-if="hasPersonalEconomy"
+                :href="personalEconomyIndex.url()"
+                :class="quickLinkClass"
+            >
+                <PiggyBank class="size-4 shrink-0" aria-hidden="true" />
+                <span class="truncate">{{ t('dashboard.viewMyEconomy') }}</span>
+            </Link>
+
+            <Link
+                v-if="householdSettingsUrl"
+                v-can="'households.edit'"
+                :href="householdSettingsUrl"
+                :class="quickLinkClass"
+            >
+                <Settings class="size-4 shrink-0" aria-hidden="true" />
+                <span class="truncate">
+                    {{ t('dashboard.quickAccess.householdSettings') }}
+                </span>
+            </Link>
+
+            <Link
+                v-if="householdSettingsUrl"
+                v-can="'households.edit'"
+                :href="householdSettingsUrl"
+                :class="quickLinkClass"
+            >
+                <UserPlus class="size-4 shrink-0" aria-hidden="true" />
+                <span class="truncate">
+                    {{ t('dashboard.quickAccess.inviteMember') }}
+                </span>
+            </Link>
+
+            <Link :href="profileEdit.url()" :class="quickLinkClass">
+                <Sparkles class="size-4 shrink-0" aria-hidden="true" />
+                <span class="truncate">
+                    {{ t('dashboard.quickAccess.privacyAi') }}
+                </span>
+            </Link>
         </div>
-    </div>
+    </section>
 </template>

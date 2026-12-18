@@ -21,8 +21,10 @@ use App\Models\Household;
 use App\Models\ShoppingList;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Handles the shopping list CRUD.
@@ -51,19 +53,6 @@ final class ShoppingListController extends Controller
             'households' => [$household->only(['id', 'name', 'color', 'image_url'])],
             'activeHouseholdId' => $user->active_household_id,
             'filters' => $filters,
-        ]);
-    }
-
-    /**
-     * Show the shopping list creation form.
-     *
-     * @param  Household  $household  The household model instance.
-     * @return Response The HTTP response.
-     */
-    public function create(Household $household): Response
-    {
-        return Inertia::render('lists/Create', [
-            'household' => $household,
         ]);
     }
 
@@ -119,11 +108,29 @@ final class ShoppingListController extends Controller
      */
     public function edit(Household $household, ShoppingList $list, ManageShoppingListRequest $request): Response
     {
+        $list->load('creator:id,name');
+        $list->loadCount([
+            'items',
+            'items as pending_items_count' => fn ($itemsQuery) => $itemsQuery->where('is_checked', false),
+        ]);
 
         return Inertia::render('lists/Edit', [
-            'list' => $list,
+            'list' => ShoppingListResource::make($list)->response($request)->getData(true)['data'],
             'household' => $household,
         ]);
+    }
+
+    /**
+     * Serve the cover image of an accessible list.
+     */
+    public function cover(Household $household, ShoppingList $list, ViewShoppingListRequest $request): BinaryFileResponse
+    {
+        abort_unless(is_string($list->cover_image) && $list->cover_image !== '' && Storage::disk('local')->exists($list->cover_image), 404);
+
+        return response()->file(
+            Storage::disk('local')->path($list->cover_image),
+            ['Content-Type' => Storage::disk('local')->mimeType($list->cover_image)]
+        );
     }
 
     /**

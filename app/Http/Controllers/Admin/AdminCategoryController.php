@@ -46,16 +46,6 @@ class AdminCategoryController extends Controller
     }
 
     /**
-     * Show the category creation form.
-     *
-     * @return Response The HTTP response.
-     */
-    public function create(): Response
-    {
-        return Inertia::render('admin/Categories/Create');
-    }
-
-    /**
      * Create a new category.
      *
      * @param  StoreCategoryRequest  $request  The incoming HTTP request.
@@ -70,19 +60,6 @@ class AdminCategoryController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('app.toast.category_created')]);
 
         return to_route('admin.categories');
-    }
-
-    /**
-     * Show the category editing form.
-     *
-     * @param  Category  $category  The category model instance.
-     * @return Response The HTTP response.
-     */
-    public function edit(Category $category): Response
-    {
-        return Inertia::render('admin/Categories/Edit', [
-            'category' => $category,
-        ]);
     }
 
     /**

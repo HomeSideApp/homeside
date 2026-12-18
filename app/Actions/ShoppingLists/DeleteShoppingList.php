@@ -5,6 +5,7 @@ namespace App\Actions\ShoppingLists;
 use App\Models\ListItem;
 use App\Models\ShoppingList;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Deletes a shopping list and tombstones the items it owned.
@@ -24,6 +25,10 @@ final class DeleteShoppingList
             $list->items()->get()->each(function (ListItem $item): void {
                 $item->delete();
             });
+
+            if (is_string($list->cover_image) && $list->cover_image !== '') {
+                Storage::disk('local')->delete($list->cover_image);
+            }
 
             $list->delete();
         });

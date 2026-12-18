@@ -277,7 +277,6 @@ class HouseholdPermissionsTest extends TestCase
             ->has('households', 2)->has('lists', 1)->where('lists.0.id', $private->id)
             ->where('households', fn ($homes) => collect($homes)->keyBy('id')->get($reader->household_id)['can_write'] === false
                 && collect($homes)->keyBy('id')->get($writer->household_id)['can_write'] === true));
-        $this->get(route('lists.create'))->assertOk();
     }
 
     public function test_contact_destinations_require_write_access_and_source_destinations_require_administration(): void

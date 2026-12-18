@@ -8,8 +8,11 @@ use App\Http\Requests\QuickCreateProductRequest;
 use App\Http\Requests\RecentProductsRequest;
 use App\Http\Requests\SearchProductsRequest;
 use App\Http\Resources\Products\ProductResource;
+use App\Models\ListItem;
 use App\Models\Product;
 use App\Models\ProductUsage;
+use App\Models\ShoppingList;
+use App\Support\HouseholdAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -56,9 +59,44 @@ final class ProductSearchController extends Controller
         $validated = $request->validated();
         $user = $this->authenticatedUser($request);
 
+        $excludedProductIds = [];
+        $excludeListId = $validated['exclude_list_id'] ?? null;
+
+        if (is_string($excludeListId) && $excludeListId !== '') {
+            // Sólo listas accesibles para el usuario: una lista ajena se ignora
+            // (no se usa como oráculo de productos pendientes).
+            $accessibleList = ShoppingList::query()
+                ->whereKey($excludeListId)
+                ->where(function ($query) use ($user): void {
+                    $query->where(function ($personal) use ($user): void {
+                        $personal->whereNull('household_id')->where('created_by', $user->id);
+                    });
+
+                    if ($user->households_enabled) {
+                        $query->orWhere(function ($household) use ($user): void {
+                            $household->whereNotNull('household_id')
+                                ->whereIn('household_id', app(HouseholdAccess::class)->householdIds($user, 'shopping_lists'));
+                        });
+                    }
+                })
+                ->first();
+
+            if ($accessibleList !== null) {
+                $excludedProductIds = ListItem::query()
+                    ->where('list_id', $accessibleList->id)
+                    ->where('is_checked', false)
+                    ->whereNotNull('product_id')
+                    ->pluck('product_id')
+                    ->unique()
+                    ->values()
+                    ->all();
+            }
+        }
+
         $products = ProductUsage::query()
             ->with(['product' => fn ($query) => $query->withTranslationData(), 'product.category' => fn ($query) => $query->withTranslationData()])
             ->where('user_id', $user->id)
+            ->when($excludedProductIds !== [], fn ($query) => $query->whereNotIn('product_id', $excludedProductIds))
             ->when($validated['household_id'] ?? null, fn ($query, string $householdId) => $query->whereHas('list', fn ($listQuery) => $listQuery->where('household_id', $householdId)))
             ->orderByDesc('last_used_at')
             ->orderByDesc('id')

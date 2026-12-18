@@ -21,8 +21,8 @@ use HomeSide\AiAgents\Providers\AiProviderTester;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
-use Inertia\Response;
 
 /**
  * Handles AI provider settings owned by the authenticated user.
@@ -30,23 +30,18 @@ use Inertia\Response;
 final class UserAiProviderController extends Controller
 {
     /**
-     * Display the authenticated user's personal AI providers.
+     * Serialize the personal providers owned by the given user.
      *
-     * @return Response The Inertia settings page response.
+     * @return Collection<int, array<string, mixed>>
      */
-    public function index(Request $request): Response
+    public function personalProviders(User $user): Collection
     {
-        $user = $this->authenticatedUser($request);
-        $providers = AiProvider::query()
+        return AiProvider::query()
             ->whereNull('household_id')
             ->where('user_id', $user->id)
             ->oldest()
             ->get()
             ->map($this->serializeProvider(...));
-
-        return Inertia::render('settings/AiProviders', [
-            'providers' => $providers,
-        ]);
     }
 
     /**
@@ -68,7 +63,7 @@ final class UserAiProviderController extends Controller
             'message' => __('app.toast.user_ai_provider_created'),
         ]);
 
-        return back();
+        return to_route('profile.edit');
     }
 
     /**
@@ -92,7 +87,7 @@ final class UserAiProviderController extends Controller
             'message' => __('app.toast.user_ai_provider_updated'),
         ]);
 
-        return back();
+        return to_route('profile.edit');
     }
 
     /**
@@ -110,7 +105,7 @@ final class UserAiProviderController extends Controller
             'message' => __('app.toast.user_ai_provider_deleted'),
         ]);
 
-        return back();
+        return to_route('profile.edit');
     }
 
     /**
@@ -133,7 +128,7 @@ final class UserAiProviderController extends Controller
             'message' => __('app.toast.ai_provider_marked_default'),
         ]);
 
-        return back();
+        return to_route('profile.edit');
     }
 
     /**

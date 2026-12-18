@@ -20,7 +20,7 @@ use Inertia\Response;
 
 class AdminProductController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, ListIcons $listIcons): Response
     {
         $query = Product::with('category');
 
@@ -40,13 +40,6 @@ class AdminProductController extends Controller
             'products' => $products,
             'categories' => Category::orderBy('sort_order')->get(['id', 'name']),
             'filters' => $request->only(['search', 'perPage', 'category']),
-        ]);
-    }
-
-    public function create(ListIcons $listIcons): Response
-    {
-        return Inertia::render('admin/Products/Create', [
-            'categories' => Category::orderBy('sort_order')->get(),
             'icons' => Inertia::optional(fn () => $listIcons->execute())->once(),
         ]);
     }
@@ -61,15 +54,6 @@ class AdminProductController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Producto creado correctamente.']);
 
         return to_route('admin.products');
-    }
-
-    public function edit(Product $product, ListIcons $listIcons): Response
-    {
-        return Inertia::render('admin/Products/Edit', [
-            'product' => $product->load('category'),
-            'categories' => Category::orderBy('sort_order')->get(),
-            'icons' => Inertia::optional(fn () => $listIcons->execute())->once(),
-        ]);
     }
 
     public function update(UpdateAdminProductRequest $request, Product $product, UpdateProduct $action): RedirectResponse
@@ -94,18 +78,6 @@ class AdminProductController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('app.toast.product_deleted')]);
 
         return to_route('admin.products');
-    }
-
-    public function pending(): Response
-    {
-        $products = Product::where('needs_image', true)
-            ->where('is_approved', false)
-            ->with('images')
-            ->get();
-
-        return Inertia::render('admin/Products/Pending', [
-            'products' => $products,
-        ]);
     }
 
     public function generateImages(Product $product, ImageGenerationService $imageService): RedirectResponse
