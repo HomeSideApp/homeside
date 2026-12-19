@@ -27,11 +27,11 @@ S9 — Verification: `vendor/bin/sail npm run build`, `vendor/bin/sail npm run t
 
 ## Tasks
 
-- T1 (S1,S2,S3,S4) migration + models + validation + sync + web/API controllers + seeders — route: worker — commit:
-- T2 (S5) locale files (vue-i18n + Laravel lang) for 221 permissions and 11 groups — route: worker — commit:
-- T3 (S6) admin Roles Index/Create/Edit aligned to the designs + translated permission labels — route: worker — commit:
-- T4 (S8) tests sweep to route_name / group key — route: worker — commit:
-- T5 (S7) saas package PermissionRegistry + its tests — route: parent inline — commit:
+- T1 (S1,S2,S3,S4) migration + models + validation + sync + web/API controllers + seeders — route: worker — commit: 03e2439
+- T2 (S5) locale files (vue-i18n + Laravel lang) for 221 permissions and 11 groups — route: worker + parent (8 SaaS entries) — commit: 9ab1f12
+- T3 (S6) admin Roles Index/Create/Edit aligned to the designs + translated permission labels — route: worker — commit: 2f17a68
+- T4 (S8) tests sweep to route_name / group key — route: worker — commit: bfa9535
+- T5 (S7) saas package PermissionRegistry + its tests — route: parent inline — commit: saas repo branch `feat/permissions-route-name` (separate repo)
 
 ## Log
 
@@ -41,3 +41,4 @@ L3 (user decision): move permission title + description to language files keyed 
 L4 (user decision): include the sibling package `/home/developer/saas` in the cleanup (it writes `name`/`description` for the SaaS permissions and group).
 L5 (evidence): the Stitch screens "Gestión de Roles (Web)" and "Crear Rol (Web)" downloaded today show no role-description field nor description column (table is Nombre | Tipo | Usuarios | Permisos | Acciones; create form has "Nombre del rol" + "Filtrar permisos"); the role-description column decision stays open and is NOT part of this feature. `Edit.vue` has no Stitch screen.
 L6 (catalogue): `/tmp/permissions-catalogue.json` holds the 221 permissions (`route_name`, `name`, `description`, `group`) and the 10 groups dumped from the dev DB before the drop, as the source for the i18n files.
+L7 (integration + verification): migration applied to the dev DB; the 8 SaaS permissions (`saas.*` + `admin.saas.*`, defined by the package registry) were added to the same 4 locale/lang files by the parent (229 items total, 11 groups). Gates: `npm run lint:check`, `npm run format:check`, `npm run types:check`, `npm run build` (7.25s), Pint, PHPStan (needed `TMPDIR=/tmp/sail-phpstan`; the only error, a PHPStan nullsafe complaint on the API controller group key, was fixed by an explicit null check) all green; full PHP suite 1675 tests / 1653 passed / 22 skipped / 8873 assertions. The `homeside/saas` package test suite could NOT run here: `make test-saas` fails because the package is not installed in the app vendor dir (`vendor/homeside/saas/phpunit.xml.dist` missing, `make dev-install` not performed) — saas change is committed unverified by its own suite. Screenshots of the redesigned views captured with a temporary Playwright spec (deleted after the run, isolated `testing_e2e` DB, admin fixture): `storage/app/screenshots/roles-index-{light,dark}.png` and `roles-create-{light,dark}.png` (gitignored). Known visual gaps vs the design reported by T3: DataTable's search is the collapsed icon trigger instead of an always-open field, and its footer shows Anterior/Siguiente without the kit's "Filas por página"/"Página X de Y" labels (DataTable itself was out of T3 surfaces).
