@@ -59,14 +59,14 @@ class AdminRoleController extends Controller
      */
     public function show(Role $role): Response
     {
-        $groupMap = PermissionGroup::pluck('name', 'id')->toArray();
+        $groupMap = PermissionGroup::pluck('key', 'id')->toArray();
 
         return Inertia::render('admin/Roles/Edit', [
             'role' => $role->load('permissions'),
             'permissions' => Permission::all()->map(fn (Permission $permission) => [
                 'id' => $permission->id,
-                'name' => $permission->name,
-                'group' => $groupMap[$permission->permission_group_id] ?? 'Otros',
+                'route_name' => $permission->route_name,
+                'group' => $groupMap[$permission->permission_group_id] ?? 'other',
             ]),
         ]);
     }
@@ -78,13 +78,13 @@ class AdminRoleController extends Controller
      */
     public function create(): Response
     {
-        $groupMap = PermissionGroup::pluck('name', 'id')->toArray();
+        $groupMap = PermissionGroup::pluck('key', 'id')->toArray();
 
         return Inertia::render('admin/Roles/Create', [
             'permissions' => Permission::all()->map(fn (Permission $permission) => [
                 'id' => $permission->id,
-                'name' => $permission->name,
-                'group' => $groupMap[$permission->permission_group_id] ?? 'Otros',
+                'route_name' => $permission->route_name,
+                'group' => $groupMap[$permission->permission_group_id] ?? 'other',
             ]),
         ]);
     }
@@ -116,14 +116,14 @@ class AdminRoleController extends Controller
      */
     public function edit(Role $role): Response
     {
-        $groupMap = PermissionGroup::pluck('name', 'id')->toArray();
+        $groupMap = PermissionGroup::pluck('key', 'id')->toArray();
 
         return Inertia::render('admin/Roles/Edit', [
             'role' => $role->load('permissions'),
             'permissions' => Permission::all()->map(fn (Permission $permission) => [
                 'id' => $permission->id,
-                'name' => $permission->name,
-                'group' => $groupMap[$permission->permission_group_id] ?? 'Otros',
+                'route_name' => $permission->route_name,
+                'group' => $groupMap[$permission->permission_group_id] ?? 'other',
             ]),
         ]);
     }

@@ -30,7 +30,7 @@ trait RoleValidationRules
                     : Rule::unique('roles', 'name')->ignore($roleId),
             ],
             'permissions' => ['required', 'array'],
-            'permissions.*' => ['exists:permissions,name'],
+            'permissions.*' => ['exists:permissions,route_name'],
         ];
     }
 }

@@ -18,9 +18,7 @@ use Illuminate\Support\Carbon;
  * Properties:
  *
  * @property string $id The unique identifier for the permission (UUID).
- * @property string $name The name of the permission.
  * @property string $route_name The route protected by the permission.
- * @property string|null $description The description of the permission, if any.
  * @property string|null $permission_group_id The id of the permission group the permission belongs to, if any.
  * @property Carbon|null $created_at The timestamp when the permission was created.
  * @property Carbon|null $updated_at The timestamp when the permission was last updated.
@@ -40,7 +38,7 @@ class Permission extends Model
      *
      * @var list<string>
      */
-    protected $fillable = ['name', 'route_name', 'description', 'permission_group_id'];
+    protected $fillable = ['route_name', 'permission_group_id'];
 
     /** @return BelongsToMany<Role, $this> */
     public function roles(): BelongsToMany

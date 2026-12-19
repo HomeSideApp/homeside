@@ -69,13 +69,22 @@ final class AdminRoleController extends Controller
 
     public function permissions(): JsonResponse
     {
-        $permissions = Permission::query()->with('permissionsGroup')->orderBy('route_name')->get()->map(fn (Permission $permission): array => [
-            'id' => $permission->id,
-            'name' => $permission->route_name,
-            'group' => $permission->permissionsGroup?->name,
-            'label' => $permission->name,
-            'description' => $permission->description,
-        ]);
+        $items = trans('permissions.items');
+        $items = is_array($items) ? $items : [];
+
+        $permissions = Permission::query()->with('permissionsGroup')->orderBy('route_name')->get()->map(function (Permission $permission) use ($items): array {
+            $routeName = $permission->route_name;
+            $translation = $items[$routeName] ?? null;
+            $group = $permission->permissionsGroup;
+
+            return [
+                'id' => $permission->id,
+                'route_name' => $routeName,
+                'group' => $group !== null ? $group->key : 'other',
+                'title' => is_array($translation) && isset($translation['title']) ? $translation['title'] : $routeName,
+                'description' => is_array($translation) && isset($translation['description']) ? $translation['description'] : '',
+            ];
+        });
 
         return response()->json(['data' => $permissions]);
     }

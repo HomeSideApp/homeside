@@ -86,7 +86,7 @@ class Role extends Model
     }
 
     /**
-     * Sync permissions for the role by permission names or Permission models.
+     * Sync permissions for the role by permission route names or Permission models.
      *
      * @param  iterable<int, Permission|string>  $permissions
      */
@@ -97,7 +97,7 @@ class Role extends Model
                 return $permission->id;
             }
 
-            return Permission::where('name', $permission)->first()?->id;
+            return Permission::where('route_name', $permission)->first()?->id;
         })->filter()->values()->all();
 
         DB::transaction(function () use ($permissionIds): void {
@@ -108,7 +108,7 @@ class Role extends Model
     }
 
     /**
-     * Give permissions to the role by permission names or Permission models.
+     * Give permissions to the role by permission route names or Permission models.
      *
      * @param  iterable<int, Permission|string>  $permissions
      */
@@ -119,7 +119,7 @@ class Role extends Model
                 return $permission->id;
             }
 
-            return Permission::where('name', $permission)->first()?->id;
+            return Permission::where('route_name', $permission)->first()?->id;
         })->filter()->values()->all();
 
         $this->permissions()->syncWithoutDetaching($permissionIds);
@@ -127,11 +127,11 @@ class Role extends Model
     }
 
     /**
-     * Check if the role has a specific permission by name.
+     * Check if the role has a specific permission by route name.
      */
-    public function hasPermissionTo(string $permissionName): bool
+    public function hasPermissionTo(string $routeName): bool
     {
-        return $this->permissions->contains('name', $permissionName);
+        return $this->permissions->contains('route_name', $routeName);
     }
 
     /**

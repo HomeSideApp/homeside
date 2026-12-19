@@ -19,8 +19,7 @@ use Illuminate\Support\Carbon;
  * Properties:
  *
  * @property string $id The unique identifier for the permission group (UUID).
- * @property string $name The name of the permission group.
- * @property string|null $description The optional description of the permission group.
+ * @property string $key The stable identifier for the permission group.
  * @property Carbon|null $created_at The timestamp when the permission group was created.
  * @property Carbon|null $updated_at The timestamp when the permission group was last updated.
  *
@@ -39,8 +38,7 @@ class PermissionGroup extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'name',
-        'description',
+        'key',
     ];
 
     /**
