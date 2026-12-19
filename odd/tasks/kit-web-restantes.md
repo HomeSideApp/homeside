@@ -22,11 +22,11 @@ S8 — Shared merge helper. `resources/js/lib/utils.ts` wraps `tailwind-merge` w
 
 ## Tasks
 
-- T4 (S7) collapsible kit chrome + `plain` variant + NavMenuItem opt-out — route: parent inline — commit:
-- T5 (S8) register the `--text-*` scale in the `cn()` tailwind-merge instance — route: parent inline — commit:
-- T1 (S1,S2,S3,S4,S6) forms group: `ui/field`, `ui/input-otp`, `ui/combobox`, `ui/dropdown-menu`, `ui/popover`, `ui/tooltip` — route: worker — commit:
-- T2 (S1,S2,S3,S4,S6) structure/nav group: `ui/accordion`, `ui/collapsible`, `ui/breadcrumb`, `ui/avatar`, `ui/navigation-menu`, `ui/separator`, `ui/scroll-area`, `ui/sheet` — route: worker — commit:
-- T3 (S1,S2,S3,S4,S6) data/feedback group: `ui/chart`, `ui/carousel`, `ui/skeleton`, `ui/spinner`, `ui/alert` — route: worker — commit:
+- T4 (S7) collapsible kit chrome + `plain` variant + NavMenuItem opt-out — route: parent inline — commit: bb59bd7
+- T5 (S8) register the `--text-*` scale in the `cn()` tailwind-merge instance — route: parent inline — commit: 6f4562e
+- T1 (S1,S2,S3,S4,S6) forms group: `ui/field`, `ui/input-otp`, `ui/combobox`, `ui/dropdown-menu`, `ui/popover`, `ui/tooltip` — route: worker — commit: c2f26d1
+- T2 (S1,S2,S3,S4,S6) structure/nav group: `ui/accordion`, `ui/collapsible`, `ui/breadcrumb`, `ui/avatar`, `ui/navigation-menu`, `ui/separator`, `ui/scroll-area`, `ui/sheet` — route: worker + parent (collapsible) — commit: 5cba606 (collapsible in bb59bd7; `ui/separator` already matched the kit, no change)
+- T3 (S1,S2,S3,S4,S6) data/feedback group: `ui/chart`, `ui/carousel`, `ui/skeleton`, `ui/spinner`, `ui/alert`, `ui/skeleton` — route: worker — commit: 164b180
 
 ## Log
 
@@ -34,4 +34,5 @@ L1 (user, verbatim): "ajusta los componentes respecto a web claro y oscuro"
 L2 (context): the original Homeside Stitch project now has the complete "Paquete de Componentes" screens (27 sections web, 25 mobile) with sections 8-26 covering the 21 components that were missing earlier; previews rendered at `/tmp/stitch-generated/{web-claro,web-oscuro,movil-claro,movil-oscuro}.png`.
 L3 (decision): only the web light + dark screens drive the alignment (user asked for "web claro y oscuro"); the mobile kit is not used.
 L4 (worker findings that changed the plan): collapsible could not take the kit chrome as default without breaking its only consumer `NavMenuItem.vue` (reka `as-child` merges the trigger class onto `SidebarMenuButton`, and `SidebarMenuSub` already draws its own border/margins) → solved with the additive `variant` prop (S7). The workers also found that `cn()` drops the project text-size tokens whenever a color is merged in the same call (tailwind-merge classifies `text-body-sm` etc. as a color) → registered the `--text-*` scale in `extendTailwindMerge` (S8).
+L6 (delivery shape): commits `6f4562e` (cn helper), `c2f26d1` (T1), `bb59bd7` (T4 collapsible), `5cba606` (T2 rest), `164b180` (T3), `7b6c8ea` (docs) on `feat/kit-web-restantes`, stacked on the previous feature branch `feat/stitch-web-kit` (nothing pushed); ~1234 authored lines since `origin/develop` across both features, past the ~400-line slice — review slices are the per-commit units above.
 L5 (worker scope notes worth keeping): `ui/separator` already matched the kit class-for-class (no change); `ui/chart` is unused by the app today; the carousel counter, the chart demo SVG and the spinner texts stay page-level chrome; Sheet keeps drawer geometry (full-height, side border) instead of the kit's floating preview panel; breadcrumb ellipsis and sheet close keep their English sr-only labels (i18n keys out of scope).
