@@ -49,12 +49,12 @@ const tooltipLabel = computed(() => {
 <template>
   <div
     :class="cn(
-      'border-border/50 bg-background grid min-w-[8rem] items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl',
+      'border-border bg-card grid min-w-[8rem] items-start gap-1.5 rounded-lg border px-3 py-2 font-caption text-caption shadow-md',
       props.class,
     )"
   >
     <slot>
-      <div v-if="!nestLabel && tooltipLabel" class="font-medium">
+      <div v-if="!nestLabel && tooltipLabel" class="font-label text-label-md text-foreground">
         {{ tooltipLabel }}
       </div>
       <div class="grid gap-1.5">
@@ -87,14 +87,14 @@ const tooltipLabel = computed(() => {
 
           <div :class="cn('flex flex-1 justify-between leading-none', nestLabel ? 'items-end' : 'items-center')">
             <div class="grid gap-1.5">
-              <div v-if="nestLabel" class="font-medium">
+              <div v-if="nestLabel" class="font-label text-label-md text-foreground">
                 {{ tooltipLabel }}
               </div>
               <span class="text-muted-foreground">
                 {{ itemConfig?.label || value }}
               </span>
             </div>
-            <span v-if="value" class="text-foreground font-mono font-medium tabular-nums">
+            <span v-if="value" class="text-foreground font-code text-code font-medium tabular-nums">
               {{ value.toLocaleString() }}
             </span>
           </div>

@@ -23,7 +23,7 @@ const { orientation, scrollNext, canScrollNext } = inject(CarouselKey) as Carous
         :variant="variant"
         :size="size"
         :class="cn(
-            'absolute size-8 rounded-full',
+            'absolute size-10 rounded-full focus-visible:border-border focus-visible:ring-2 focus-visible:ring-primary dark:bg-card',
             orientation === 'horizontal'
                 ? '-right-12 top-1/2 -translate-y-1/2'
                 : '-bottom-12 left-1/2 -translate-x-1/2 rotate-90',

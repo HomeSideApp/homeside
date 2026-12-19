@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue"
+import type { SpinnerVariants } from "."
 import { Loader2Icon } from "@lucide/vue"
 import { cn } from "@/lib/utils"
+import { spinnerVariants } from "."
 
 const props = defineProps<{
   class?: HTMLAttributes["class"]
+  size?: SpinnerVariants["size"]
 }>()
 </script>
 
@@ -12,6 +15,6 @@ const props = defineProps<{
   <Loader2Icon
     role="status"
     aria-label="Loading"
-    :class="cn('size-4 animate-spin', props.class)"
+    :class="cn(spinnerVariants({ size }), props.class)"
   />
 </template>

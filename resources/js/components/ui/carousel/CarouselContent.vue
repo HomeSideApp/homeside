@@ -15,7 +15,7 @@ const { carouselRef, orientation } = inject(CarouselKey) as CarouselContext
         <div
             :class="
                 cn(
-                    'flex',
+                    'flex transition-transform duration-300 ease-out',
                     orientation === 'horizontal' ? '-ml-4' : '-mt-4 flex-col',
                 )
             "
