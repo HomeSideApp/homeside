@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { Head, Form, Link, setLayoutProps } from '@inertiajs/vue3';
-import { ChevronDown, ChevronRight, Search, ShieldPlus } from '@lucide/vue';
+import {
+    ArrowLeft,
+    ChevronDown,
+    ChevronRight,
+    Search,
+    ShieldPlus,
+} from '@lucide/vue';
 import { computed, reactive, ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -13,11 +18,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { roles as rolesIndex } from '@/routes/admin';
 import { store as storeRole } from '@/routes/admin/roles';
+import { usePermissionCatalog } from './usePermissionCatalog';
+import type { Permission } from './usePermissionCatalog';
 
-interface Permission {
-    id: string;
-    name: string;
-    group: string;
+interface PermissionModule {
+    key: string;
+    permissions: Permission[];
+    matchedPermissions: Permission[];
 }
 
 const props = defineProps<{
@@ -25,6 +32,8 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const { groupLabel, permissionTitle, permissionDescription } =
+    usePermissionCatalog();
 
 watchEffect(() => {
     setLayoutProps({
@@ -35,12 +44,14 @@ watchEffect(() => {
     });
 });
 
-// Estado reactivo de permisos: todos desactivados por defecto
+// Estado reactivo de permisos: todos desactivados por defecto, indexado por route_name
 const checkedState = reactive<Record<string, boolean>>(
-    Object.fromEntries(props.permissions.map((perm) => [perm.name, false])),
+    Object.fromEntries(
+        props.permissions.map((perm) => [perm.route_name, false]),
+    ),
 );
 
-// Permisos agrupados por grupo
+// Permisos agrupados por la clave del grupo
 const groupedPermissions = computed(() => {
     return props.permissions.reduce<Record<string, Permission[]>>(
         (acc, perm) => {
@@ -52,28 +63,41 @@ const groupedPermissions = computed(() => {
     );
 });
 
-// Nombres de los grupos
-const groupNames = computed(() => Object.keys(groupedPermissions.value));
+// Claves de los módulos
+const groupKeys = computed(() => Object.keys(groupedPermissions.value));
 
 const searchQuery = ref('');
 const collapsedGroups = reactive<Record<string, boolean>>({});
 
-const filteredGroups = computed(() => {
+function matchesQuery(permission: Permission, query: string): boolean {
+    if (query === '') {
+        return true;
+    }
+
+    return [
+        permission.route_name,
+        permissionTitle(permission.route_name),
+        permissionDescription(permission.route_name),
+    ].some((value) => value.toLowerCase().includes(query));
+}
+
+const filteredGroups = computed<PermissionModule[]>(() => {
     const query = searchQuery.value.trim().toLowerCase();
 
-    return groupNames.value
-        .map((group) => {
-            const permissions = groupedPermissions.value[group];
+    return groupKeys.value
+        .map((key) => {
+            const permissions = groupedPermissions.value[key];
             const groupMatches =
-                query === '' || group.toLowerCase().includes(query);
-            const matchedPermissions =
-                query === '' || groupMatches
-                    ? permissions
-                    : permissions.filter((permission) =>
-                          permission.name.toLowerCase().includes(query),
-                      );
+                query === '' ||
+                key.toLowerCase().includes(query) ||
+                groupLabel(key).toLowerCase().includes(query);
+            const matchedPermissions = groupMatches
+                ? permissions
+                : permissions.filter((permission) =>
+                      matchesQuery(permission, query),
+                  );
 
-            return { name: group, permissions, matchedPermissions };
+            return { key, permissions, matchedPermissions };
         })
         .filter((group) => group.matchedPermissions.length > 0);
 });
@@ -82,32 +106,32 @@ const selectedCount = computed(
     () => Object.values(checkedState).filter(Boolean).length,
 );
 
-function isGroupOpen(group: string): boolean {
-    return searchQuery.value.trim() !== '' || !collapsedGroups[group];
+function isGroupOpen(key: string): boolean {
+    return searchQuery.value.trim() !== '' || !collapsedGroups[key];
 }
 
-function toggleGroupVisibility(group: string): void {
-    collapsedGroups[group] = !collapsedGroups[group];
+function toggleGroupVisibility(key: string): void {
+    collapsedGroups[key] = !collapsedGroups[key];
 }
 
-function checkedInGroup(group: string): number {
-    return groupedPermissions.value[group].filter(
-        (permission) => checkedState[permission.name],
+function checkedInGroup(key: string): number {
+    return groupedPermissions.value[key].filter(
+        (permission) => checkedState[permission.route_name],
     ).length;
 }
 
 // ¿Están todos los permisos de un grupo activados?
-function isGroupFullyChecked(group: string): boolean {
-    const perms = groupedPermissions.value[group];
+function isGroupFullyChecked(key: string): boolean {
+    const perms = groupedPermissions.value[key];
 
-    return perms.every((p) => checkedState[p.name]);
+    return perms.every((p) => checkedState[p.route_name]);
 }
 
 // Toggle todos los permisos de un grupo
-function toggleGroup(group: string, checked: boolean): void {
-    const perms = groupedPermissions.value[group];
+function toggleGroup(key: string, checked: boolean): void {
+    const perms = groupedPermissions.value[key];
     perms.forEach((p) => {
-        checkedState[p.name] = checked;
+        checkedState[p.route_name] = checked;
     });
 }
 </script>
@@ -115,18 +139,48 @@ function toggleGroup(group: string, checked: boolean): void {
 <template>
     <Head :title="t('admin.roles.createTitle')" />
 
-    <div class="flex flex-col gap-6 px-4 py-6 sm:px-8">
-        <div class="mx-auto flex w-full max-w-content-max flex-col gap-5">
-            <div class="flex items-start justify-between gap-4">
-                <Heading :title="t('admin.roles.createTitle')" />
-                <Badge
-                    variant="secondary"
-                    class="mt-1 shrink-0 bg-accent text-accent-foreground tabular-nums"
+    <div class="flex flex-col">
+        <header
+            class="flex flex-col gap-4 border-b border-border bg-background px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8"
+        >
+            <div class="flex min-w-0 items-center gap-3">
+                <Link
+                    :href="rolesIndex.url()"
+                    :aria-label="t('admin.roles.backToRoles')"
+                    class="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-secondary"
                 >
-                    {{ t('admin.roles.selectedCount', selectedCount) }}
-                </Badge>
+                    <ArrowLeft class="size-4" aria-hidden="true" />
+                </Link>
+                <div class="min-w-0">
+                    <nav
+                        aria-label="Breadcrumb"
+                        class="flex items-center gap-2 font-caption text-caption text-muted-foreground"
+                    >
+                        <Link :href="rolesIndex.url()" class="hover:underline">
+                            {{ t('sidebar.roles') }}
+                        </Link>
+                        <ChevronRight class="size-3.5" aria-hidden="true" />
+                        <span aria-current="page" class="text-foreground">
+                            {{ t('common.actions.create') }}
+                        </span>
+                    </nav>
+                    <h1 class="font-headline text-headline-lg text-foreground">
+                        {{ t('admin.roles.createTitle') }}
+                    </h1>
+                </div>
             </div>
 
+            <Badge
+                variant="accent"
+                class="shrink-0 px-3 py-1 font-caption text-caption tabular-nums"
+            >
+                {{ t('admin.roles.selectedCount', selectedCount) }}
+            </Badge>
+        </header>
+
+        <main
+            class="mx-auto flex w-full max-w-content-max flex-col gap-5 px-4 py-6 sm:px-8"
+        >
             <Form
                 :action="storeRole.url()"
                 method="POST"
@@ -135,69 +189,65 @@ function toggleGroup(group: string, checked: boolean): void {
             >
                 <!-- Hidden inputs para permisos activados -->
                 <template
-                    v-for="(checked, name) in checkedState"
-                    :key="'hp-' + name"
+                    v-for="(checked, routeName) in checkedState"
+                    :key="'hp-' + routeName"
                 >
                     <input
                         v-if="checked"
                         type="hidden"
                         name="permissions[]"
-                        :value="name"
+                        :value="routeName"
                     />
                 </template>
 
                 <!-- Nombre del rol y filtro de permisos -->
-                <Card class="gap-0 p-5">
-                    <div class="grid grid-cols-12 items-end gap-4">
-                        <div class="col-span-12 md:col-span-6">
-                            <Field :error="errors.name">
-                                <FieldLabel for="name">{{
-                                    t('admin.roles.name')
-                                }}</FieldLabel>
-                                <Input
-                                    id="name"
-                                    name="name"
-                                    required
-                                    :placeholder="
-                                        t('admin.roles.namePlaceholder')
-                                    "
-                                    :aria-invalid="Boolean(errors.name)"
-                                    @blur="validate"
-                                    @input="validate"
-                                />
-                            </Field>
-                        </div>
+                <Card class="grid grid-cols-12 items-end gap-4 p-5">
+                    <div class="col-span-12 md:col-span-6">
+                        <Field :error="errors.name">
+                            <FieldLabel for="name">{{
+                                t('admin.roles.name')
+                            }}</FieldLabel>
+                            <Input
+                                id="name"
+                                name="name"
+                                required
+                                :placeholder="t('admin.roles.namePlaceholder')"
+                                :aria-invalid="Boolean(errors.name)"
+                                @blur="validate"
+                                @input="validate"
+                            />
+                        </Field>
+                    </div>
 
-                        <div
-                            class="col-span-12 flex flex-col gap-1.5 md:col-span-6"
-                        >
-                            <Label for="search-perms">{{
-                                t('admin.roles.filterLabel')
-                            }}</Label>
-                            <div class="relative flex items-center">
-                                <Search
-                                    class="pointer-events-none absolute left-3 size-4 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                                <Input
-                                    id="search-perms"
-                                    v-model="searchQuery"
-                                    type="search"
-                                    class="pl-10"
-                                    :placeholder="
-                                        t('admin.roles.filterPlaceholder')
-                                    "
-                                />
-                            </div>
+                    <div
+                        class="col-span-12 flex flex-col gap-1.5 md:col-span-6"
+                    >
+                        <Label for="search-perms">{{
+                            t('admin.roles.filterLabel')
+                        }}</Label>
+                        <div class="relative flex items-center">
+                            <Search
+                                class="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <Input
+                                id="search-perms"
+                                v-model="searchQuery"
+                                type="search"
+                                class="pl-10"
+                                :placeholder="
+                                    t('admin.roles.filterPlaceholder')
+                                "
+                            />
                         </div>
                     </div>
                 </Card>
 
-                <!-- Permisos agrupados -->
+                <!-- Permisos agrupados por módulo -->
                 <div class="flex flex-col gap-3">
                     <Card
                         v-for="group in filteredGroups"
-                        :key="group.name"
+                        :key="group.key"
                         class="gap-0 overflow-hidden p-0"
                     >
                         <div
@@ -206,11 +256,11 @@ function toggleGroup(group: string, checked: boolean): void {
                             <button
                                 type="button"
                                 class="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                                :aria-expanded="isGroupOpen(group.name)"
-                                @click="toggleGroupVisibility(group.name)"
+                                :aria-expanded="isGroupOpen(group.key)"
+                                @click="toggleGroupVisibility(group.key)"
                             >
                                 <ChevronDown
-                                    v-if="isGroupOpen(group.name)"
+                                    v-if="isGroupOpen(group.key)"
                                     class="size-4 shrink-0 text-muted-foreground"
                                     aria-hidden="true"
                                 />
@@ -220,33 +270,32 @@ function toggleGroup(group: string, checked: boolean): void {
                                     aria-hidden="true"
                                 />
                                 <span
-                                    class="truncate font-title text-title-md text-foreground capitalize"
+                                    class="truncate font-title text-title-md text-foreground"
                                 >
-                                    {{ group.name }}
+                                    {{ groupLabel(group.key) }}
                                 </span>
-                                <Badge
-                                    variant="outline"
-                                    class="bg-card tabular-nums"
+                                <span
+                                    class="shrink-0 rounded-full border border-border bg-card px-2.5 py-0.5 font-caption text-caption text-muted-foreground tabular-nums"
                                 >
-                                    {{ checkedInGroup(group.name) }} /
+                                    {{ checkedInGroup(group.key) }} /
                                     {{ group.permissions.length }}
-                                </Badge>
+                                </span>
                             </button>
 
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                class="shrink-0"
+                                class="shrink-0 font-caption text-caption"
                                 @click="
                                     toggleGroup(
-                                        group.name,
-                                        !isGroupFullyChecked(group.name),
+                                        group.key,
+                                        !isGroupFullyChecked(group.key),
                                     )
                                 "
                             >
                                 {{
-                                    isGroupFullyChecked(group.name)
+                                    isGroupFullyChecked(group.key)
                                         ? t('admin.roles.deselectAll')
                                         : t('admin.roles.selectAll')
                                 }}
@@ -254,23 +303,39 @@ function toggleGroup(group: string, checked: boolean): void {
                         </div>
 
                         <div
-                            v-if="isGroupOpen(group.name)"
+                            v-if="isGroupOpen(group.key)"
                             class="grid gap-3 border-t border-border p-5 sm:grid-cols-2"
                         >
                             <Label
                                 v-for="perm in group.matchedPermissions"
-                                :key="perm.id"
+                                :key="perm.route_name"
                                 class="flex cursor-pointer items-start gap-3 rounded-md border border-border bg-background px-3.5 py-2.5 hover:bg-secondary/50"
                             >
                                 <Checkbox
                                     :id="`perm-${perm.id}`"
-                                    v-model="checkedState[perm.name]"
+                                    v-model="checkedState[perm.route_name]"
                                     class="mt-0.5"
                                 />
-                                <span
-                                    class="min-w-0 truncate font-code text-code text-foreground"
-                                >
-                                    {{ perm.name }}
+                                <span class="flex min-w-0 flex-col gap-0.5">
+                                    <span
+                                        class="truncate font-label text-label-md text-foreground"
+                                    >
+                                        {{ permissionTitle(perm.route_name) }}
+                                    </span>
+                                    <span
+                                        v-if="
+                                            permissionDescription(
+                                                perm.route_name,
+                                            )
+                                        "
+                                        class="font-caption text-caption text-pretty text-muted-foreground"
+                                    >
+                                        {{
+                                            permissionDescription(
+                                                perm.route_name,
+                                            )
+                                        }}
+                                    </span>
                                 </span>
                             </Label>
                         </div>
@@ -286,8 +351,8 @@ function toggleGroup(group: string, checked: boolean): void {
 
                 <FieldError :errors="[errors.permissions]" />
 
-                <!-- Bottom Action Bar -->
-                <Card class="gap-0 px-5 py-4">
+                <!-- Resumen y acciones -->
+                <Card class="sticky bottom-0 z-10 gap-0 px-5 py-4">
                     <div
                         class="flex flex-wrap items-center justify-between gap-4"
                     >
@@ -296,7 +361,7 @@ function toggleGroup(group: string, checked: boolean): void {
                         >
                             {{
                                 t('admin.roles.modulesSummary', {
-                                    modules: groupNames.length,
+                                    modules: groupKeys.length,
                                     permissions: selectedCount,
                                 })
                             }}
@@ -318,6 +383,6 @@ function toggleGroup(group: string, checked: boolean): void {
                     </div>
                 </Card>
             </Form>
-        </div>
+        </main>
     </div>
 </template>
