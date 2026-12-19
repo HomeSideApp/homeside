@@ -17,23 +17,23 @@ class RoleManagementTest extends TestCase
     {
         parent::setUp();
 
-        $adminGroup = PermissionGroup::create(['name' => 'Admin']);
-        Permission::create(['name' => 'view roles', 'route_name' => 'admin.roles', 'description' => 'Ver roles', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'create role form', 'route_name' => 'admin.roles.create', 'description' => 'Formulario crear rol', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'store roles', 'route_name' => 'admin.roles.store', 'description' => 'Guardar roles', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'show role', 'route_name' => 'admin.roles.show', 'description' => 'Ver rol', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'edit roles', 'route_name' => 'admin.roles.edit', 'description' => 'Formulario editar rol', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'update roles', 'route_name' => 'admin.roles.update', 'description' => 'Actualizar roles', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'delete roles', 'route_name' => 'admin.roles.destroy', 'description' => 'Eliminar roles', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'view users', 'route_name' => 'admin.users', 'description' => 'Ver usuarios', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'test permission', 'route_name' => 'test.permission', 'description' => 'Permiso de prueba', 'permission_group_id' => $adminGroup->id]);
+        $adminGroup = PermissionGroup::create(['key' => 'admin']);
+        Permission::create(['route_name' => 'admin.roles', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.roles.create', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.roles.store', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.roles.show', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.roles.edit', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.roles.update', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.roles.destroy', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.users', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'test.permission', 'permission_group_id' => $adminGroup->id]);
     }
 
     public function test_admin_can_access_roles_page()
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view roles', 'view users']);
+        $role->syncPermissions(['admin.roles', 'admin.users']);
         $admin->assignRole($role);
 
         $response = $this->actingAs($admin)->get(route('admin.roles'));
@@ -56,12 +56,12 @@ class RoleManagementTest extends TestCase
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view roles', 'create role form', 'store roles']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.create', 'admin.roles.store']);
         $admin->assignRole($role);
 
         $response = $this->actingAs($admin)->post(route('admin.roles.store'), [
             'name' => 'editor',
-            'permissions' => ['test permission'],
+            'permissions' => ['test.permission'],
         ]);
 
         $response
@@ -75,7 +75,7 @@ class RoleManagementTest extends TestCase
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view roles', 'create role form', 'store roles']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.create', 'admin.roles.store']);
         $admin->assignRole($role);
 
         Role::create(['name' => 'existing', 'slug' => 'existing']);
@@ -92,28 +92,28 @@ class RoleManagementTest extends TestCase
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view roles', 'edit roles', 'update roles']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.edit', 'admin.roles.update']);
         $admin->assignRole($role);
 
         $editorRole = Role::create(['name' => 'editor', 'slug' => 'editor']);
 
         $response = $this->actingAs($admin)->put(route('admin.roles.update', $editorRole), [
             'name' => 'editor',
-            'permissions' => ['test permission'],
+            'permissions' => ['test.permission'],
         ]);
 
         $response
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('admin.roles'));
 
-        $this->assertTrue($editorRole->fresh()->hasPermissionTo('test permission'));
+        $this->assertTrue($editorRole->fresh()->hasPermissionTo('test.permission'));
     }
 
     public function test_role_can_be_deleted()
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view roles', 'delete roles']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.destroy']);
         $admin->assignRole($role);
 
         $toDelete = Role::create(['name' => 'to-delete', 'slug' => 'to-delete']);
@@ -128,14 +128,14 @@ class RoleManagementTest extends TestCase
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view roles', 'edit roles', 'update roles']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.edit', 'admin.roles.update']);
         $admin->assignRole($role);
 
         $systemRole = Role::create(['name' => 'System Role', 'slug' => 'system-role', 'is_system' => true]);
 
         $response = $this->actingAs($admin)->put(route('admin.roles.update', $systemRole), [
             'name' => 'Modified System Role',
-            'permissions' => ['test permission'],
+            'permissions' => ['test.permission'],
         ]);
 
         $response->assertForbidden();
@@ -146,7 +146,7 @@ class RoleManagementTest extends TestCase
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view roles', 'delete roles']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.destroy']);
         $admin->assignRole($role);
 
         $systemRole = Role::create(['name' => 'System Role', 'slug' => 'system-role', 'is_system' => true]);
@@ -161,11 +161,11 @@ class RoleManagementTest extends TestCase
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view roles', 'show role']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.show']);
         $admin->assignRole($role);
 
         $systemRole = Role::create(['name' => 'System Role', 'slug' => 'system-role', 'is_system' => true]);
-        $systemRole->givePermissionTo(['test permission']);
+        $systemRole->givePermissionTo(['test.permission']);
 
         $response = $this->actingAs($admin)->get(route('admin.roles.show', $systemRole));
 
@@ -176,11 +176,11 @@ class RoleManagementTest extends TestCase
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view roles', 'show role']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.show']);
         $admin->assignRole($role);
 
         $regularRole = Role::create(['name' => 'Regular Role', 'slug' => 'regular-role']);
-        $regularRole->givePermissionTo(['test permission']);
+        $regularRole->givePermissionTo(['test.permission']);
 
         $response = $this->actingAs($admin)->get(route('admin.roles.show', $regularRole));
 

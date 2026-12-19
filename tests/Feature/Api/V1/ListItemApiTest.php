@@ -31,14 +31,14 @@ class ListItemApiTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'store list items', 'route_name' => 'households.lists.items.store', 'description' => 'Agregar items', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'update list items', 'route_name' => 'households.lists.items.update', 'description' => 'Actualizar items', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'delete list items', 'route_name' => 'households.lists.items.destroy', 'description' => 'Eliminar items', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'view lists', 'route_name' => 'households.lists.show', 'description' => 'Ver imágenes de items', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'households.lists.items.store', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.lists.items.update', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.lists.items.destroy', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.lists.show', 'permission_group_id' => $group->id]);
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['store list items', 'update list items', 'delete list items', 'view lists']);
+        $role->syncPermissions(['households.lists.items.store', 'households.lists.items.update', 'households.lists.items.destroy', 'households.lists.show']);
 
         $this->user = User::factory()->create();
         $this->user->assignRole($role);

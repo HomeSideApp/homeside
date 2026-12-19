@@ -28,15 +28,15 @@ class UpdateHouseholdSettingsTest extends TestCase
         parent::setUp();
 
         // Create permissions
-        $group = PermissionGroup::create(['name' => 'Hogares']);
-        Permission::create(['name' => 'edit households', 'route_name' => 'households.edit', 'description' => 'Editar hogares', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'update households', 'route_name' => 'households.update', 'description' => 'Actualizar hogares', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'edit household settings', 'route_name' => 'households.settings.edit', 'description' => 'Editar configuración del hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'update household settings', 'route_name' => 'households.settings.update', 'description' => 'Actualizar configuración del hogar', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'households']);
+        Permission::create(['route_name' => 'households.edit', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.update', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.settings.edit', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.settings.update', 'permission_group_id' => $group->id]);
 
         // Create role with permissions
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['edit households', 'update households', 'edit household settings', 'update household settings']);
+        $role->syncPermissions(['households.edit', 'households.update', 'households.settings.edit', 'households.settings.update']);
 
         // Create user and assign role
         $this->user = User::factory()->create();

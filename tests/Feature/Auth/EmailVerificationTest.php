@@ -36,8 +36,8 @@ class EmailVerificationTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Dashboard']);
-        Permission::create(['name' => 'view dashboard', 'route_name' => 'dashboard', 'description' => 'Ver dashboard', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'dashboard']);
+        Permission::create(['route_name' => 'dashboard', 'permission_group_id' => $group->id]);
     }
 
     public function test_email_verification_screen_can_be_rendered(): void
@@ -233,7 +233,7 @@ class EmailVerificationTest extends TestCase
     private function giveDashboardPermission(User $user): void
     {
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['view dashboard']);
+        $role->syncPermissions(['dashboard']);
         $user->assignRole($role);
     }
 

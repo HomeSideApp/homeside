@@ -16,12 +16,12 @@ class MeApiTest extends TestCase
 
     public function test_authenticated_user_gets_profile_with_roles_and_permissions(): void
     {
-        $group = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'view lists', 'route_name' => 'households.lists.index', 'description' => 'Ver listas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'store lists', 'route_name' => 'households.lists.store', 'description' => 'Crear listas', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'households.lists.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.lists.store', 'permission_group_id' => $group->id]);
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['view lists', 'store lists']);
+        $role->syncPermissions(['households.lists.index', 'households.lists.store']);
 
         $user = User::factory()->create();
         $user->assignRole($role);
@@ -68,15 +68,15 @@ class MeApiTest extends TestCase
 
     public function test_permissions_are_deduplicated_across_roles(): void
     {
-        $group = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'view lists', 'route_name' => 'households.lists.index', 'description' => 'Ver listas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'store lists', 'route_name' => 'households.lists.store', 'description' => 'Crear listas', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'households.lists.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.lists.store', 'permission_group_id' => $group->id]);
 
         $userRole = Role::create(['name' => 'user', 'slug' => 'user']);
-        $userRole->syncPermissions(['view lists', 'store lists']);
+        $userRole->syncPermissions(['households.lists.index', 'households.lists.store']);
 
         $moderatorRole = Role::create(['name' => 'Moderator', 'slug' => 'moderator']);
-        $moderatorRole->syncPermissions(['view lists']);
+        $moderatorRole->syncPermissions(['households.lists.index']);
 
         $user = User::factory()->create();
         $user->assignRole($userRole);

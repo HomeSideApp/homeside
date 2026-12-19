@@ -33,11 +33,11 @@ class ProductUsageTest extends TestCase
 
         $this->user = User::factory()->create();
 
-        $listasGroup = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'store list items', 'route_name' => 'households.lists.items.store', 'description' => 'Añadir items', 'permission_group_id' => $listasGroup->id]);
+        $listasGroup = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'households.lists.items.store', 'permission_group_id' => $listasGroup->id]);
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['store list items']);
+        $role->syncPermissions(['households.lists.items.store']);
         $this->user->assignRole($role);
 
         $this->household = Household::factory()->create(['created_by' => $this->user->id]);

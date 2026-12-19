@@ -21,17 +21,17 @@ class AdminAiProviderTest extends TestCase
     {
         parent::setUp();
 
-        $this->adminGroup = PermissionGroup::create(['name' => 'Admin']);
+        $this->adminGroup = PermissionGroup::create(['key' => 'admin']);
 
-        Permission::create(['name' => 'view global ai providers', 'route_name' => 'admin.ai-providers', 'description' => 'Ver proveedores IA globales', 'permission_group_id' => $this->adminGroup->id]);
-        Permission::create(['name' => 'create global ai providers', 'route_name' => 'admin.ai-providers.store', 'description' => 'Crear proveedores IA globales', 'permission_group_id' => $this->adminGroup->id]);
-        Permission::create(['name' => 'update global ai providers', 'route_name' => 'admin.ai-providers.update', 'description' => 'Actualizar proveedores IA globales', 'permission_group_id' => $this->adminGroup->id]);
-        Permission::create(['name' => 'delete global ai providers', 'route_name' => 'admin.ai-providers.destroy', 'description' => 'Eliminar proveedores IA globales', 'permission_group_id' => $this->adminGroup->id]);
-        Permission::create(['name' => 'test global ai providers', 'route_name' => 'admin.ai-providers.test', 'description' => 'Probar conexión de proveedores IA globales', 'permission_group_id' => $this->adminGroup->id]);
-        Permission::create(['name' => 'default global ai providers', 'route_name' => 'admin.ai-providers.default', 'description' => 'Marcar proveedor IA global como predeterminado', 'permission_group_id' => $this->adminGroup->id]);
-        Permission::create(['name' => 'test config global ai providers', 'route_name' => 'admin.ai-providers.test-config', 'description' => 'Probar configuración de proveedores IA globales sin guardar', 'permission_group_id' => $this->adminGroup->id]);
-        Permission::create(['name' => 'update global ai prompt', 'route_name' => 'admin.ai-settings.global-prompt', 'description' => 'Actualizar prompt global IA', 'permission_group_id' => $this->adminGroup->id]);
-        Permission::create(['name' => 'update module ai prompt', 'route_name' => 'admin.ai-settings.module-prompt', 'description' => 'Actualizar prompt por módulo IA', 'permission_group_id' => $this->adminGroup->id]);
+        Permission::create(['route_name' => 'admin.ai-providers', 'permission_group_id' => $this->adminGroup->id]);
+        Permission::create(['route_name' => 'admin.ai-providers.store', 'permission_group_id' => $this->adminGroup->id]);
+        Permission::create(['route_name' => 'admin.ai-providers.update', 'permission_group_id' => $this->adminGroup->id]);
+        Permission::create(['route_name' => 'admin.ai-providers.destroy', 'permission_group_id' => $this->adminGroup->id]);
+        Permission::create(['route_name' => 'admin.ai-providers.test', 'permission_group_id' => $this->adminGroup->id]);
+        Permission::create(['route_name' => 'admin.ai-providers.default', 'permission_group_id' => $this->adminGroup->id]);
+        Permission::create(['route_name' => 'admin.ai-providers.test-config', 'permission_group_id' => $this->adminGroup->id]);
+        Permission::create(['route_name' => 'admin.ai-settings.global-prompt', 'permission_group_id' => $this->adminGroup->id]);
+        Permission::create(['route_name' => 'admin.ai-settings.module-prompt', 'permission_group_id' => $this->adminGroup->id]);
     }
 
     private function createAdmin(): User

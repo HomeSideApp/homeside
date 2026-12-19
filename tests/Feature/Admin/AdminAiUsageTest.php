@@ -21,8 +21,8 @@ class AdminAiUsageTest extends TestCase
     {
         parent::setUp();
 
-        $adminGroup = PermissionGroup::create(['name' => 'Admin']);
-        Permission::create(['name' => 'view ai usage', 'route_name' => 'admin.ai-usage', 'description' => 'Ver uso de IA', 'permission_group_id' => $adminGroup->id]);
+        $adminGroup = PermissionGroup::create(['key' => 'admin']);
+        Permission::create(['route_name' => 'admin.ai-usage', 'permission_group_id' => $adminGroup->id]);
     }
 
     private function createAdmin(): User

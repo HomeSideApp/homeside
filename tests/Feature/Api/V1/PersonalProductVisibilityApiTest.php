@@ -36,11 +36,9 @@ class PersonalProductVisibilityApiTest extends TestCase
 
         // The route has no alias in ApiPermissionsMiddleware, so it is gated by
         // its own route name. The seeder does not ship that permission row.
-        $group = PermissionGroup::create(['name' => 'Productos personales']);
+        $group = PermissionGroup::create(['key' => 'productos-personales']);
         $permission = Permission::create([
-            'name' => 'view personal products',
             'route_name' => 'personal-products.index',
-            'description' => 'Ver productos personales',
             'permission_group_id' => $group->id,
         ]);
 

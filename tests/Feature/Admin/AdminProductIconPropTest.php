@@ -20,11 +20,9 @@ class AdminProductIconPropTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Admin']);
+        $group = PermissionGroup::create(['key' => 'admin']);
         $indexPermission = Permission::create([
-            'name' => 'view admin products',
             'route_name' => 'admin.products',
-            'description' => 'Ver productos admin',
             'permission_group_id' => $group->id,
         ]);
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);

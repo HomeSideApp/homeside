@@ -24,11 +24,9 @@ class ProductQuickCreateTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Productos']);
+        $group = PermissionGroup::create(['key' => 'products']);
         $permission = Permission::create([
-            'name' => 'quick create products',
             'route_name' => 'households.products.quick-create',
-            'description' => 'Creación rápida de productos',
             'permission_group_id' => $group->id,
         ]);
 

@@ -24,13 +24,13 @@ class AdminTranslationsTest extends TestCase
     {
         parent::setUp();
 
-        $adminGroup = PermissionGroup::create(['name' => 'Admin']);
+        $adminGroup = PermissionGroup::create(['key' => 'admin']);
 
-        Permission::create(['name' => 'view translations', 'route_name' => 'admin.translations', 'description' => 'Ver traducciones', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'store translations', 'route_name' => 'admin.translations.store', 'description' => 'Crear traducciones', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'update translations', 'route_name' => 'admin.translations.update', 'description' => 'Actualizar traducciones', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'delete translations', 'route_name' => 'admin.translations.destroy', 'description' => 'Eliminar traducciones', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'publish translations', 'route_name' => 'admin.translations.publish', 'description' => 'Publicar traducciones', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.translations', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.translations.store', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.translations.update', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.translations.destroy', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.translations.publish', 'permission_group_id' => $adminGroup->id]);
     }
 
     private function createAdmin(): User

@@ -19,14 +19,14 @@ class CooklangImportTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Recetas']);
-        Permission::create(['name' => 'import recipes', 'route_name' => 'recipes.import', 'description' => 'Importar recetas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'import recipes cooklang', 'route_name' => 'recipes.import.cooklang', 'description' => 'Importar recetas Cooklang', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'store recipes', 'route_name' => 'recipes.store', 'description' => 'Crear recetas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'import recipes review', 'route_name' => 'recipes.import.review', 'description' => 'Revisar importación de recetas', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'recipes']);
+        Permission::create(['route_name' => 'recipes.import', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.import.cooklang', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.store', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.import.review', 'permission_group_id' => $group->id]);
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['import recipes', 'import recipes cooklang', 'store recipes', 'import recipes review']);
+        $role->syncPermissions(['recipes.import', 'recipes.import.cooklang', 'recipes.store', 'recipes.import.review']);
 
         $this->user = User::factory()->create();
         $this->user->assignRole($role);

@@ -21,14 +21,14 @@ class ProductApiTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Productos']);
-        Permission::create(['name' => 'view products', 'route_name' => 'products.index', 'description' => 'Ver productos', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'store products', 'route_name' => 'households.products.store', 'description' => 'Crear productos', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'update products', 'route_name' => 'admin.products.update', 'description' => 'Actualizar productos', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'delete products', 'route_name' => 'admin.products.destroy', 'description' => 'Eliminar productos', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'products']);
+        Permission::create(['route_name' => 'products.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.products.store', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'admin.products.update', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'admin.products.destroy', 'permission_group_id' => $group->id]);
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['view products', 'store products', 'update products', 'delete products']);
+        $role->syncPermissions(['products.index', 'households.products.store', 'admin.products.update', 'admin.products.destroy']);
 
         $this->user = User::factory()->create();
         $this->user->assignRole($role);

@@ -25,15 +25,13 @@ class AdminTranslationGenerateApiTest extends TestCase
     {
         parent::setUp();
 
-        $adminGroup = PermissionGroup::create(['name' => 'Admin']);
+        $adminGroup = PermissionGroup::create(['key' => 'admin']);
 
         // The api.permission middleware strips the `api.v1.` prefix and resolves
         // the web permission name, so both rows are required.
         foreach (['api.v1.admin.translations.generate', 'admin.translations.generate'] as $routeName) {
             Permission::create([
-                'name' => $routeName,
                 'route_name' => $routeName,
-                'description' => $routeName,
                 'permission_group_id' => $adminGroup->id,
             ]);
         }

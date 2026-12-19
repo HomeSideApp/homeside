@@ -71,10 +71,8 @@ class CapabilityRegistryTest extends TestCase
 
         // A later migration adds a permission inside the existing lists area.
         Permission::create([
-            'name' => 'brand new list action',
             'route_name' => 'households.lists.brand-new-action',
-            'description' => 'Added by a later migration',
-            'permission_group_id' => PermissionGroup::create(['name' => 'Registry test'])->id,
+            'permission_group_id' => PermissionGroup::create(['key' => 'registry-test'])->id,
         ]);
 
         $this->assertSame(['households.lists.'], config('capabilities.features.lists.permission_prefixes'));

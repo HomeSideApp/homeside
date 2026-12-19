@@ -28,18 +28,14 @@ class HasPermissionsTraitTest extends TestCase
         $user = User::factory()->create();
         $editor = Role::create(['name' => 'Editor', 'slug' => 'editor']);
         $reviewer = Role::create(['name' => 'Reviewer', 'slug' => 'reviewer']);
-        $permissionGroup = PermissionGroup::create(['name' => 'Recipes']);
+        $permissionGroup = PermissionGroup::create(['key' => 'recipes']);
 
         $viewPermission = Permission::create([
-            'name' => 'View recipes',
             'route_name' => 'recipes.index',
-            'description' => 'View recipes',
             'permission_group_id' => $permissionGroup->id,
         ]);
         $editPermission = Permission::create([
-            'name' => 'Edit recipes',
             'route_name' => 'recipes.edit',
-            'description' => 'Edit recipes',
             'permission_group_id' => $permissionGroup->id,
         ]);
 

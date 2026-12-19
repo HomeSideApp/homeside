@@ -16,11 +16,11 @@ class ApiLogoutTest extends TestCase
 
     public function test_authenticated_user_can_logout(): void
     {
-        $group = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'view lists', 'route_name' => 'lists.index', 'description' => 'Ver listas', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'lists.index', 'permission_group_id' => $group->id]);
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['view lists']);
+        $role->syncPermissions(['lists.index']);
 
         $user = User::factory()->create();
         $user->assignRole($role);

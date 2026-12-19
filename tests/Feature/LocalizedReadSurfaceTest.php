@@ -49,15 +49,13 @@ class LocalizedReadSurfaceTest extends TestCase
 
     protected function actingSpanishUser(): User
     {
-        $group = PermissionGroup::create(['name' => 'Listas']);
+        $group = PermissionGroup::create(['key' => 'lists']);
         Permission::create([
-            'name' => 'view lists',
             'route_name' => 'lists.index',
-            'description' => 'Ver listas',
             'permission_group_id' => $group->id,
         ]);
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['view lists']);
+        $role->syncPermissions(['lists.index']);
 
         $user = User::factory()->create(['locale' => 'es-ES']);
         $user->assignRole($role);
@@ -192,15 +190,13 @@ class LocalizedReadSurfaceTest extends TestCase
         $this->translate($product, 'es-ES', 'Leche');
         $this->publish($product, 'es-ES');
 
-        $group = PermissionGroup::create(['name' => 'Listas']);
+        $group = PermissionGroup::firstOrCreate(['key' => 'lists']);
         Permission::create([
-            'name' => 'view list',
             'route_name' => 'households.lists.show',
-            'description' => 'Ver una lista',
             'permission_group_id' => $group->id,
         ]);
         $role = Role::create(['name' => 'list-viewer', 'slug' => 'list-viewer']);
-        $role->syncPermissions(['view list']);
+        $role->syncPermissions(['households.lists.show']);
         $user->assignRole($role);
 
         $household = Household::factory()->create(['created_by' => $user->id]);

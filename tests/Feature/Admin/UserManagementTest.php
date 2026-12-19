@@ -19,25 +19,25 @@ class UserManagementTest extends TestCase
     {
         parent::setUp();
 
-        $adminGroup = PermissionGroup::create(['name' => 'Admin']);
-        Permission::create(['name' => 'assign roles', 'route_name' => 'admin.users.assign-roles', 'description' => 'Asignar roles', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'view users', 'route_name' => 'admin.users', 'description' => 'Ver usuarios', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'create user form', 'route_name' => 'admin.users.create', 'description' => 'Formulario crear usuario', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'store users', 'route_name' => 'admin.users.store', 'description' => 'Guardar usuarios', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'edit users', 'route_name' => 'admin.users.edit', 'description' => 'Formulario editar usuario', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'update users', 'route_name' => 'admin.users.update', 'description' => 'Actualizar usuarios', 'permission_group_id' => $adminGroup->id]);
-        Permission::create(['name' => 'delete users', 'route_name' => 'admin.users.destroy', 'description' => 'Eliminar usuarios', 'permission_group_id' => $adminGroup->id]);
+        $adminGroup = PermissionGroup::create(['key' => 'admin']);
+        Permission::create(['route_name' => 'admin.users.assign-roles', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.users', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.users.create', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.users.store', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.users.edit', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.users.update', 'permission_group_id' => $adminGroup->id]);
+        Permission::create(['route_name' => 'admin.users.destroy', 'permission_group_id' => $adminGroup->id]);
 
-        $listasGroup = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'view lists', 'route_name' => 'lists.index', 'description' => 'Ver listas', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'view list', 'route_name' => 'lists.show', 'description' => 'Ver una lista', 'permission_group_id' => $listasGroup->id]);
+        $listasGroup = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'lists.index', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'lists.show', 'permission_group_id' => $listasGroup->id]);
     }
 
     public function test_admin_can_access_users_page()
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view users']);
+        $role->syncPermissions(['admin.users']);
         $admin->assignRole($role);
 
         $externalUser = User::factory()->create(['email' => 'external-provider@example.com']);
@@ -56,7 +56,7 @@ class UserManagementTest extends TestCase
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view users', 'create user form', 'store users', 'assign roles']);
+        $role->syncPermissions(['admin.users', 'admin.users.create', 'admin.users.store', 'admin.users.assign-roles']);
         $admin->assignRole($role);
 
         Role::create(['name' => 'user', 'slug' => 'user']);
@@ -85,7 +85,7 @@ class UserManagementTest extends TestCase
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view users', 'edit users', 'update users', 'assign roles']);
+        $role->syncPermissions(['admin.users', 'admin.users.edit', 'admin.users.update', 'admin.users.assign-roles']);
         $admin->assignRole($role);
 
         $user = User::factory()->create();
@@ -111,7 +111,7 @@ class UserManagementTest extends TestCase
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view users', 'delete users']);
+        $role->syncPermissions(['admin.users', 'admin.users.destroy']);
         $admin->assignRole($role);
 
         $user = User::factory()->create();
@@ -126,7 +126,7 @@ class UserManagementTest extends TestCase
     {
         $admin = User::factory()->create();
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['view users', 'create user form', 'store users', 'assign roles']);
+        $role->syncPermissions(['admin.users', 'admin.users.create', 'admin.users.store', 'admin.users.assign-roles']);
         $admin->assignRole($role);
 
         User::factory()->create(['email' => 'taken@example.com']);
@@ -144,7 +144,7 @@ class UserManagementTest extends TestCase
     {
         $user = User::factory()->create();
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['view lists']);
+        $role->syncPermissions(['lists.index']);
         $user->assignRole($role);
 
         $response = $this->actingAs($user)->get(route('admin.users'));

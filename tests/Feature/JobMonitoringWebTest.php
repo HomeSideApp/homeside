@@ -24,11 +24,11 @@ class JobMonitoringWebTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Job Monitoring']);
-        Permission::create(['name' => 'view job monitoring dashboard', 'route_name' => 'jobs-monitor.index', 'description' => 'Ver dashboard de job monitoring', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'view job runs', 'route_name' => 'jobs-monitor.jobs', 'description' => 'Ver listado de ejecuciones de jobs', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'view job run', 'route_name' => 'jobs-monitor.show', 'description' => 'Ver detalle de una ejecución de job', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'retry failed jobs', 'route_name' => 'jobs-monitor.retry', 'description' => 'Reintentar jobs fallidos', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'job_monitoring']);
+        Permission::create(['route_name' => 'jobs-monitor.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'jobs-monitor.jobs', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'jobs-monitor.show', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'jobs-monitor.retry', 'permission_group_id' => $group->id]);
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
         $role->syncPermissions(Permission::all());
@@ -156,7 +156,7 @@ class JobMonitoringWebTest extends TestCase
     public function test_retry_requires_the_retry_permission(): void
     {
         $role = Role::create(['name' => 'viewer', 'slug' => 'viewer']);
-        $role->syncPermissions(['view job monitoring dashboard']);
+        $role->syncPermissions(['jobs-monitor.index']);
         $user = User::factory()->create();
         $user->assignRole($role);
 

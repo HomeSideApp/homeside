@@ -33,21 +33,21 @@ class HouseholdAiProviderApiTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Hogares']);
-        Permission::create(['name' => 'view households', 'route_name' => 'households.index', 'description' => 'Ver hogares', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'store households', 'route_name' => 'households.store', 'description' => 'Guardar hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'view household', 'route_name' => 'households.show', 'description' => 'Ver un hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'update households', 'route_name' => 'households.update', 'description' => 'Actualizar hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'delete households', 'route_name' => 'households.destroy', 'description' => 'Eliminar hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'invite members', 'route_name' => 'households.invite', 'description' => 'Invitar miembros', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'remove members', 'route_name' => 'households.remove', 'description' => 'Eliminar miembros', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'switch household', 'route_name' => 'households.switch', 'description' => 'Cambiar hogar activo', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'view ai providers', 'route_name' => 'households.ai-providers.index', 'description' => 'Ver proveedores IA del hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'create ai providers', 'route_name' => 'households.ai-providers.store', 'description' => 'Crear proveedores IA del hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'update ai providers', 'route_name' => 'households.ai-providers.update', 'description' => 'Actualizar proveedores IA del hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'delete ai providers', 'route_name' => 'households.ai-providers.destroy', 'description' => 'Eliminar proveedores IA del hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'test ai providers', 'route_name' => 'households.ai-providers.test', 'description' => 'Probar conexión de proveedores IA', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'test ai provider config', 'route_name' => 'households.ai-providers.test-config', 'description' => 'Probar configuración IA', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'households']);
+        Permission::create(['route_name' => 'households.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.store', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.show', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.update', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.destroy', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.invite', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.remove', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.switch', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.ai-providers.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.ai-providers.store', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.ai-providers.update', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.ai-providers.destroy', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.ai-providers.test', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.ai-providers.test-config', 'permission_group_id' => $group->id]);
 
         $this->role = Role::create(['name' => 'user', 'slug' => 'user']);
         $this->role->syncPermissions(Permission::all());

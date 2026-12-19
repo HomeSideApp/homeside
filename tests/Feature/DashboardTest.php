@@ -28,16 +28,16 @@ class DashboardTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Dashboard']);
-        Permission::create(['name' => 'view dashboard', 'route_name' => 'dashboard', 'description' => 'Ver dashboard', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'dashboard']);
+        Permission::create(['route_name' => 'dashboard', 'permission_group_id' => $group->id]);
 
-        $householdGroup = PermissionGroup::create(['name' => 'Hogares']);
-        Permission::create(['name' => 'view households', 'route_name' => 'households.index', 'description' => 'Ver hogares', 'permission_group_id' => $householdGroup->id]);
-        Permission::create(['name' => 'view household', 'route_name' => 'households.show', 'description' => 'Ver un hogar', 'permission_group_id' => $householdGroup->id]);
-        Permission::create(['name' => 'switch household', 'route_name' => 'households.switch', 'description' => 'Cambiar hogar activo', 'permission_group_id' => $householdGroup->id]);
+        $householdGroup = PermissionGroup::create(['key' => 'households']);
+        Permission::create(['route_name' => 'households.index', 'permission_group_id' => $householdGroup->id]);
+        Permission::create(['route_name' => 'households.show', 'permission_group_id' => $householdGroup->id]);
+        Permission::create(['route_name' => 'households.switch', 'permission_group_id' => $householdGroup->id]);
 
-        $economyGroup = PermissionGroup::create(['name' => 'Economía']);
-        Permission::create(['name' => 'view personal economy', 'route_name' => 'economy.me.index', 'description' => 'Ver economía personal', 'permission_group_id' => $economyGroup->id]);
+        $economyGroup = PermissionGroup::create(['key' => 'economy']);
+        Permission::create(['route_name' => 'economy.me.index', 'permission_group_id' => $economyGroup->id]);
 
         $this->role = Role::create(['name' => 'user', 'slug' => 'user']);
         $this->role->syncPermissions(Permission::all());
@@ -84,9 +84,7 @@ class DashboardTest extends TestCase
     {
         // The list capability needs both the permission and the household module.
         Permission::create([
-            'name' => 'view lists',
             'route_name' => 'households.lists.index',
-            'description' => 'Ver listas',
             'permission_group_id' => Permission::first()->permission_group_id,
         ]);
         $this->role->syncPermissions(Permission::all());

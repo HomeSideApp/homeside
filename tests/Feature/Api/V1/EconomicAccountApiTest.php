@@ -23,16 +23,11 @@ class EconomicAccountApiTest extends TestCase
     {
         // El middleware `api.permission` resuelve por fila de permiso: sin ella
         // responde 404 "route_permission_not_configured". Los tests no corren seeders.
-        $group = PermissionGroup::firstOrCreate(
-            ['name' => 'Economía'],
-            ['description' => 'Permisos de economía'],
-        );
+        $group = PermissionGroup::firstOrCreate(['key' => 'economy']);
 
         Permission::firstOrCreate(
             ['route_name' => 'economy.me.accounts.index'],
             [
-                'name' => 'economy.me.accounts.index',
-                'description' => 'Ver cuentas',
                 'permission_group_id' => $group->id,
             ],
         );

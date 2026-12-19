@@ -18,11 +18,11 @@ class ApiLoginTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'view lists', 'route_name' => 'lists.index', 'description' => 'Ver listas', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'lists.index', 'permission_group_id' => $group->id]);
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['view lists']);
+        $role->syncPermissions(['lists.index']);
     }
 
     public function test_user_with_2fa_can_request_otp(): void

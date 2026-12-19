@@ -633,30 +633,26 @@ final class EconomyOverviewTest extends TestCase
      */
     private function seedDashboardPermissions(User $user, bool $includePersonalEconomy = true): void
     {
-        $group = PermissionGroup::create(['name' => 'Dashboard']);
-        Permission::create(['name' => 'view dashboard', 'route_name' => 'dashboard', 'description' => 'Ver dashboard', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'dashboard']);
+        Permission::create(['route_name' => 'dashboard', 'permission_group_id' => $group->id]);
 
-        $householdGroup = PermissionGroup::create(['name' => 'Hogares']);
+        $householdGroup = PermissionGroup::create(['key' => 'households']);
         foreach ([
-            'households.index' => 'view households',
-            'households.show' => 'view household',
-            'households.switch' => 'switch household',
-        ] as $routeName => $name) {
-            Permission::create(['name' => $name, 'route_name' => $routeName, 'description' => $name, 'permission_group_id' => $householdGroup->id]);
+            'households.index',
+            'households.show',
+            'households.switch',
+        ] as $routeName) {
+            Permission::create(['route_name' => $routeName, 'permission_group_id' => $householdGroup->id]);
         }
 
         Permission::create([
-            'name' => 'view household economy',
             'route_name' => 'households.economy.index',
-            'description' => 'Ver economía del hogar',
             'permission_group_id' => $householdGroup->id,
         ]);
 
         if ($includePersonalEconomy) {
             Permission::create([
-                'name' => 'view personal economy',
                 'route_name' => 'economy.me.index',
-                'description' => 'Ver resumen de cuenta privada',
                 'permission_group_id' => $householdGroup->id,
             ]);
         }

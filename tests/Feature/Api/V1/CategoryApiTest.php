@@ -21,14 +21,14 @@ class CategoryApiTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'view lists', 'route_name' => 'lists.index', 'description' => 'Ver listas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'store categories', 'route_name' => 'admin.categories.store', 'description' => 'Crear categorías', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'update categories', 'route_name' => 'admin.categories.update', 'description' => 'Actualizar categorías', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'delete categories', 'route_name' => 'admin.categories.destroy', 'description' => 'Eliminar categorías', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'lists.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'admin.categories.store', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'admin.categories.update', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'admin.categories.destroy', 'permission_group_id' => $group->id]);
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['view lists', 'store categories', 'update categories', 'delete categories']);
+        $role->syncPermissions(['lists.index', 'admin.categories.store', 'admin.categories.update', 'admin.categories.destroy']);
 
         $this->user = User::factory()->create();
         $this->user->assignRole($role);

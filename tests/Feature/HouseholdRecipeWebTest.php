@@ -25,9 +25,9 @@ class HouseholdRecipeWebTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Recetas']);
-        Permission::create(['name' => 'view household recipes', 'route_name' => 'households.recipes.index', 'description' => 'Ver recetas del hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'share recipes', 'route_name' => 'households.recipes.share', 'description' => 'Compartir recetas', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'recipes']);
+        Permission::create(['route_name' => 'households.recipes.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.recipes.share', 'permission_group_id' => $group->id]);
 
         $role = Role::create(['name' => 'Admin', 'slug' => 'admin']);
         $role->givePermissionTo(Permission::all());

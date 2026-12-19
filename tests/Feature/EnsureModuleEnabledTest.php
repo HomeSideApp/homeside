@@ -25,12 +25,12 @@ class EnsureModuleEnabledTest extends TestCase
         parent::setUp();
 
         // Create permissions for lists
-        $group = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'index lists', 'route_name' => 'households.lists.index', 'description' => 'Ver listas', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'households.lists.index', 'permission_group_id' => $group->id]);
 
         // Create role with permissions
         $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
-        $role->syncPermissions(['index lists']);
+        $role->syncPermissions(['households.lists.index']);
 
         // Create user and household
         $this->user = User::factory()->create();

@@ -21,14 +21,14 @@ class ProductSearchApiTest extends TestCase
     {
         parent::setUp();
 
-        $listasGroup = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'view lists', 'route_name' => 'lists.index', 'description' => 'Ver listas', 'permission_group_id' => $listasGroup->id]);
+        $listasGroup = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'lists.index', 'permission_group_id' => $listasGroup->id]);
 
-        $productosGroup = PermissionGroup::create(['name' => 'Productos']);
-        Permission::create(['name' => 'quick create products', 'route_name' => 'households.products.quick-create', 'description' => 'Creación rápida de productos', 'permission_group_id' => $productosGroup->id]);
+        $productosGroup = PermissionGroup::create(['key' => 'products']);
+        Permission::create(['route_name' => 'households.products.quick-create', 'permission_group_id' => $productosGroup->id]);
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['view lists', 'quick create products']);
+        $role->syncPermissions(['lists.index', 'households.products.quick-create']);
 
         $this->user = User::factory()->create();
         $this->user->assignRole($role);

@@ -32,25 +32,25 @@ class RecipeApiTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Recetas']);
-        Permission::create(['name' => 'view my recipes', 'route_name' => 'recipes.index', 'description' => 'Ver mis recetas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'create recipe form', 'route_name' => 'recipes.create', 'description' => 'Formulario crear receta', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'store recipes', 'route_name' => 'recipes.store', 'description' => 'Guardar recetas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'view recipe', 'route_name' => 'recipes.show', 'description' => 'Ver una receta', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'edit recipe form', 'route_name' => 'recipes.edit', 'description' => 'Formulario editar receta', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'update recipes', 'route_name' => 'recipes.update', 'description' => 'Actualizar recetas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'delete recipes', 'route_name' => 'recipes.destroy', 'description' => 'Eliminar recetas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'view household recipes', 'route_name' => 'households.recipes.index', 'description' => 'Ver recetas del hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'share recipes', 'route_name' => 'households.recipes.share', 'description' => 'Compartir recetas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'unshare recipes', 'route_name' => 'households.recipes.unshare', 'description' => 'Dejar de compartir recetas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'add recipe to list', 'route_name' => 'households.recipes.add-to-list', 'description' => 'Añadir ingredientes a lista', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'fork recipes', 'route_name' => 'recipes.fork', 'description' => 'Forkear recetas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'import recipes', 'route_name' => 'recipes.import', 'description' => 'Importar recetas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'import json-ld', 'route_name' => 'recipes.import.json-ld', 'description' => 'Importar receta JSON-LD', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'import cooklang', 'route_name' => 'recipes.import.cooklang', 'description' => 'Importar receta Cooklang', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'review import', 'route_name' => 'recipes.import.review', 'description' => 'Revisar importación', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'export cooklang', 'route_name' => 'recipes.export.cooklang', 'description' => 'Exportar receta Cooklang', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'cook recipe', 'route_name' => 'recipes.cook', 'description' => 'Modo cocción', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'recipes']);
+        Permission::create(['route_name' => 'recipes.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.create', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.store', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.show', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.edit', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.update', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.destroy', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.recipes.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.recipes.share', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.recipes.unshare', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.recipes.add-to-list', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.fork', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.import', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.import.json-ld', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.import.cooklang', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.import.review', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.export.cooklang', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'recipes.cook', 'permission_group_id' => $group->id]);
 
         $role = Role::create(['name' => 'Admin', 'slug' => 'admin']);
         $role->givePermissionTo(Permission::all());

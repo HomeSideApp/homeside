@@ -38,11 +38,9 @@ class HouseholdAiProviderWebTest extends TestCase
 
         Cache::flush();
 
-        $permissionGroup = PermissionGroup::create(['name' => 'Households']);
+        $permissionGroup = PermissionGroup::create(['key' => 'households']);
         $updatePermission = Permission::create([
-            'name' => 'Update household AI providers',
             'route_name' => 'households.ai-providers.update',
-            'description' => 'Update household AI providers and their module configuration.',
             'permission_group_id' => $permissionGroup->id,
         ]);
 

@@ -25,13 +25,11 @@ class AdminTranslationsAiTest extends TestCase
     {
         parent::setUp();
 
-        $adminGroup = PermissionGroup::create(['name' => 'Admin']);
+        $adminGroup = PermissionGroup::create(['key' => 'admin']);
 
         foreach (['admin.translations', 'admin.translations.generate'] as $routeName) {
             Permission::create([
-                'name' => $routeName,
                 'route_name' => $routeName,
-                'description' => $routeName,
                 'permission_group_id' => $adminGroup->id,
             ]);
         }

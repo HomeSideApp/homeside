@@ -140,11 +140,11 @@ class ApiDocumentationAccessTest extends TestCase
             ->firstOrFail();
         $admin = Role::query()->where('slug', 'admin')->firstOrFail();
         $user = Role::query()->where('slug', 'user')->firstOrFail();
-        $adminGroupId = PermissionGroup::query()->where('name', 'Admin')->value('id');
+        $adminGroupId = PermissionGroup::query()->where('key', 'admin')->value('id');
 
         $this->assertSame($adminGroupId, $permission->permission_group_id);
-        $this->assertTrue($admin->hasPermissionTo('view api documentation'));
-        $this->assertFalse($user->hasPermissionTo('view api documentation'));
+        $this->assertTrue($admin->hasPermissionTo('scramble.docs.ui'));
+        $this->assertFalse($user->hasPermissionTo('scramble.docs.ui'));
     }
 
     public function test_economy_request_rules_can_be_documented_without_route_context(): void
@@ -158,12 +158,10 @@ class ApiDocumentationAccessTest extends TestCase
 
     private function createDocumentationPermission(): Permission
     {
-        $permissionGroup = PermissionGroup::create(['name' => 'Admin']);
+        $permissionGroup = PermissionGroup::create(['key' => 'admin']);
 
         return Permission::create([
-            'name' => 'view api documentation',
             'route_name' => 'scramble.docs.ui',
-            'description' => 'Ver documentación de la API',
             'permission_group_id' => $permissionGroup->id,
         ]);
     }

@@ -25,17 +25,17 @@ class ShoppingListTest extends TestCase
     {
         parent::setUp();
 
-        $listasGroup = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'view lists', 'route_name' => 'households.lists.index', 'description' => 'Ver listas', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'view list', 'route_name' => 'households.lists.show', 'description' => 'Ver una lista', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'create lists', 'route_name' => 'households.lists.create', 'description' => 'Formulario crear listas', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'store lists', 'route_name' => 'households.lists.store', 'description' => 'Guardar listas', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'edit lists', 'route_name' => 'households.lists.edit', 'description' => 'Formulario editar listas', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'update lists', 'route_name' => 'households.lists.update', 'description' => 'Actualizar listas', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'delete lists', 'route_name' => 'households.lists.destroy', 'description' => 'Eliminar listas', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'store list items', 'route_name' => 'households.lists.items.store', 'description' => 'Añadir elementos', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'update list items', 'route_name' => 'households.lists.items.update', 'description' => 'Actualizar elementos', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'delete list items', 'route_name' => 'households.lists.items.destroy', 'description' => 'Eliminar elementos', 'permission_group_id' => $listasGroup->id]);
+        $listasGroup = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'households.lists.index', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.show', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.create', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.store', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.edit', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.update', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.destroy', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.items.store', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.items.update', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.items.destroy', 'permission_group_id' => $listasGroup->id]);
     }
 
     protected function createUserWithRole(string $roleName, array $permissions): User
@@ -64,7 +64,7 @@ class ShoppingListTest extends TestCase
 
     public function test_household_list_index_renders_the_unified_filtered_view(): void
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show']);
         $household = $this->createHouseholdForUser($user);
 
         $response = $this->actingAs($user)->get(route('households.lists.index', $household));
@@ -78,7 +78,7 @@ class ShoppingListTest extends TestCase
 
     public function test_show_page_loads_icons_only_through_a_partial_reload(): void
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create([
             'created_by' => $user->id,
@@ -97,7 +97,7 @@ class ShoppingListTest extends TestCase
 
     public function test_user_can_create_list()
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'create lists', 'store lists']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.create', 'households.lists.store']);
         $household = $this->createHouseholdForUser($user);
 
         $response = $this->actingAs($user)->post(route('households.lists.store', $household), [
@@ -117,7 +117,7 @@ class ShoppingListTest extends TestCase
 
     public function test_list_name_is_required()
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'create lists', 'store lists']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.create', 'households.lists.store']);
         $household = $this->createHouseholdForUser($user);
 
         $response = $this->actingAs($user)->post(route('households.lists.store', $household), [
@@ -129,7 +129,7 @@ class ShoppingListTest extends TestCase
 
     public function test_user_can_edit_own_list()
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'edit lists', 'update lists']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.edit', 'households.lists.update']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
 
@@ -149,7 +149,7 @@ class ShoppingListTest extends TestCase
 
     public function test_user_can_delete_own_list()
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'delete lists']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.destroy']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
 
@@ -161,7 +161,7 @@ class ShoppingListTest extends TestCase
 
     public function test_reader_membership_cannot_create_list()
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show']);
         $household = $this->createHouseholdForUser($user);
         $household->members()->where('user_id', $user->id)->firstOrFail()->update(['role' => 'member', 'access_profile' => 'reader', 'module_access' => HouseholdAccessProfile::Reader->permissions()]);
 
@@ -175,7 +175,7 @@ class ShoppingListTest extends TestCase
 
     public function test_user_can_create_a_private_list_without_a_household(): void
     {
-        $user = $this->createUserWithRole('personal-user', ['view lists', 'view list', 'create lists', 'store lists']);
+        $user = $this->createUserWithRole('personal-user', ['households.lists.index', 'households.lists.show', 'households.lists.create', 'households.lists.store']);
 
         $response = $this->actingAs($user)->post(route('lists.store'), [
             'name' => 'Compra privada',
@@ -192,7 +192,7 @@ class ShoppingListTest extends TestCase
 
     public function test_list_index_includes_personal_and_accessible_household_lists(): void
     {
-        $user = $this->createUserWithRole('personal-user', ['view lists']);
+        $user = $this->createUserWithRole('personal-user', ['households.lists.index']);
         $household = $this->createHouseholdForUser($user);
         $privateList = ShoppingList::factory()->create([
             'name' => 'Privada',
@@ -235,7 +235,7 @@ class ShoppingListTest extends TestCase
 
     public function test_list_index_filters_by_scope_household_and_search(): void
     {
-        $user = $this->createUserWithRole('personal-user', ['view lists']);
+        $user = $this->createUserWithRole('personal-user', ['households.lists.index']);
         $household = $this->createHouseholdForUser($user);
         ShoppingList::factory()->create([
             'name' => 'Farmacia personal',
@@ -271,7 +271,7 @@ class ShoppingListTest extends TestCase
 
     public function test_list_index_does_not_leak_a_foreign_household_through_filters(): void
     {
-        $user = $this->createUserWithRole('personal-user', ['view lists']);
+        $user = $this->createUserWithRole('personal-user', ['households.lists.index']);
         $foreignHousehold = Household::factory()->create();
         ShoppingList::factory()->create([
             'name' => 'Compra secreta',
@@ -293,7 +293,7 @@ class ShoppingListTest extends TestCase
 
     public function test_list_index_hides_household_lists_when_households_are_disabled(): void
     {
-        $user = $this->createUserWithRole('personal-user', ['view lists']);
+        $user = $this->createUserWithRole('personal-user', ['households.lists.index']);
         $household = $this->createHouseholdForUser($user);
         $privateList = ShoppingList::factory()->create([
             'name' => 'Solo mía',
@@ -323,7 +323,7 @@ class ShoppingListTest extends TestCase
 
     public function test_household_list_is_not_accessible_through_private_routes(): void
     {
-        $user = $this->createUserWithRole('personal-user', ['view list']);
+        $user = $this->createUserWithRole('personal-user', ['households.lists.show']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create([
             'created_by' => $user->id,
@@ -337,7 +337,7 @@ class ShoppingListTest extends TestCase
 
     public function test_user_can_add_an_item_to_a_private_list(): void
     {
-        $user = $this->createUserWithRole('personal-user', ['view list', 'store list items']);
+        $user = $this->createUserWithRole('personal-user', ['households.lists.show', 'households.lists.items.store']);
         $list = ShoppingList::factory()->create([
             'created_by' => $user->id,
             'household_id' => null,
@@ -358,7 +358,7 @@ class ShoppingListTest extends TestCase
 
     public function test_household_list_cannot_be_modified_through_private_item_routes(): void
     {
-        $user = $this->createUserWithRole('personal-user', ['store list items']);
+        $user = $this->createUserWithRole('personal-user', ['households.lists.items.store']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create([
             'created_by' => $user->id,

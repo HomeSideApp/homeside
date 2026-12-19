@@ -28,12 +28,12 @@ class ListItemTest extends TestCase
 
         Cache::flush();
 
-        $listasGroup = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'view lists', 'route_name' => 'households.lists.index', 'description' => 'Ver listas', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'view list', 'route_name' => 'households.lists.show', 'description' => 'Ver una lista', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'store list items', 'route_name' => 'households.lists.items.store', 'description' => 'Añadir elementos', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'update list items', 'route_name' => 'households.lists.items.update', 'description' => 'Actualizar elementos', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['name' => 'delete list items', 'route_name' => 'households.lists.items.destroy', 'description' => 'Eliminar elementos', 'permission_group_id' => $listasGroup->id]);
+        $listasGroup = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'households.lists.index', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.show', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.items.store', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.items.update', 'permission_group_id' => $listasGroup->id]);
+        Permission::create(['route_name' => 'households.lists.items.destroy', 'permission_group_id' => $listasGroup->id]);
     }
 
     protected function createUserWithRole(string $roleName, array $permissions): User
@@ -72,7 +72,7 @@ class ListItemTest extends TestCase
 
     public function test_user_can_add_item_to_list()
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'store list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.store']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
 
@@ -92,7 +92,7 @@ class ListItemTest extends TestCase
 
     public function test_repeated_requests_do_not_add_the_same_pending_product_twice(): void
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'store list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.store']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
         $product = Product::factory()->create();
@@ -111,7 +111,7 @@ class ListItemTest extends TestCase
 
     public function test_user_can_check_item()
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'update list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.update']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
         $item = ListItem::factory()->create(['list_id' => $list->id, 'is_checked' => false]);
@@ -126,7 +126,7 @@ class ListItemTest extends TestCase
 
     public function test_user_can_delete_item()
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'delete list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.destroy']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
         $item = ListItem::factory()->create(['list_id' => $list->id]);
@@ -141,7 +141,7 @@ class ListItemTest extends TestCase
     {
         Storage::fake('local');
 
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'update list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.update']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
         $item = ListItem::factory()->create(['list_id' => $list->id]);
@@ -161,7 +161,7 @@ class ListItemTest extends TestCase
     {
         Storage::fake('local');
 
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'update list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.update']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
         $item = ListItem::factory()->create(['list_id' => $list->id]);
@@ -212,7 +212,7 @@ class ListItemTest extends TestCase
     {
         Storage::fake('local');
 
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'update list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.update']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
         $item = ListItem::factory()->create(['list_id' => $list->id]);
@@ -231,7 +231,7 @@ class ListItemTest extends TestCase
         Storage::fake('local');
 
         $owner = User::factory()->create();
-        $otherUser = $this->createUserWithRole('user', ['view lists', 'view list']);
+        $otherUser = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show']);
 
         $household = $this->createHouseholdForUser($owner);
         $this->addUserToHousehold($otherUser, $household);
@@ -252,7 +252,7 @@ class ListItemTest extends TestCase
     {
         Storage::fake('local');
 
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'store list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.store']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
 
@@ -288,7 +288,7 @@ class ListItemTest extends TestCase
 
     public function test_new_item_without_previous_image_has_no_image()
     {
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'store list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.store']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
 
@@ -312,7 +312,7 @@ class ListItemTest extends TestCase
     {
         Storage::fake('local');
 
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'store list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.store']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
 
@@ -342,7 +342,7 @@ class ListItemTest extends TestCase
     {
         Storage::fake('local');
 
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'store list items', 'update list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.store', 'households.lists.items.update']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
 
@@ -383,7 +383,7 @@ class ListItemTest extends TestCase
     {
         Storage::fake('local');
 
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'update list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.update']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
         $item = ListItem::factory()->create(['list_id' => $list->id]);
@@ -411,7 +411,7 @@ class ListItemTest extends TestCase
     {
         Storage::fake('local');
 
-        $user = $this->createUserWithRole('user', ['view lists', 'view list', 'update list items']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.items.update']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
         $item = ListItem::factory()->create(['list_id' => $list->id]);

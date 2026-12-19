@@ -30,16 +30,16 @@ class HouseholdInvitationTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Hogares']);
-        Permission::create(['name' => 'view households', 'route_name' => 'households.index', 'description' => 'Ver hogares', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'create household form', 'route_name' => 'households.create', 'description' => 'Formulario crear hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'store households', 'route_name' => 'households.store', 'description' => 'Guardar hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'view household', 'route_name' => 'households.show', 'description' => 'Ver un hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'update households', 'route_name' => 'households.update', 'description' => 'Actualizar hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'delete households', 'route_name' => 'households.destroy', 'description' => 'Eliminar hogar', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'invite members', 'route_name' => 'households.invite', 'description' => 'Invitar miembros', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'remove members', 'route_name' => 'households.remove', 'description' => 'Eliminar miembros', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'switch household', 'route_name' => 'households.switch', 'description' => 'Cambiar hogar activo', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'households']);
+        Permission::create(['route_name' => 'households.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.create', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.store', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.show', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.update', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.destroy', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.invite', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.remove', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.switch', 'permission_group_id' => $group->id]);
 
         // Create roles
         $this->role = Role::create(['name' => 'user', 'slug' => 'user']);

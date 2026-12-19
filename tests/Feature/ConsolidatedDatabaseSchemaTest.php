@@ -91,11 +91,9 @@ class ConsolidatedDatabaseSchemaTest extends TestCase
     {
         $store = Store::factory()->create();
         $listItem = ListItem::factory()->create(['store_id' => $store->id]);
-        $permissionGroup = PermissionGroup::create(['name' => 'Database']);
+        $permissionGroup = PermissionGroup::create(['key' => 'database']);
         $permission = Permission::create([
-            'name' => 'Review database',
             'route_name' => 'database.review',
-            'description' => 'Review the database schema',
             'permission_group_id' => $permissionGroup->id,
         ]);
 

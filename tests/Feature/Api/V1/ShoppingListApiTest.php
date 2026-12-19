@@ -25,16 +25,16 @@ class ShoppingListApiTest extends TestCase
     {
         parent::setUp();
 
-        $group = PermissionGroup::create(['name' => 'Listas']);
-        Permission::create(['name' => 'view lists', 'route_name' => 'households.lists.index', 'description' => 'Ver listas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'view list', 'route_name' => 'households.lists.show', 'description' => 'Ver una lista', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'store lists', 'route_name' => 'households.lists.store', 'description' => 'Crear listas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'update lists', 'route_name' => 'households.lists.update', 'description' => 'Actualizar listas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'delete lists', 'route_name' => 'households.lists.destroy', 'description' => 'Eliminar listas', 'permission_group_id' => $group->id]);
-        Permission::create(['name' => 'store list items', 'route_name' => 'households.lists.items.store', 'description' => 'Añadir elementos', 'permission_group_id' => $group->id]);
+        $group = PermissionGroup::create(['key' => 'lists']);
+        Permission::create(['route_name' => 'households.lists.index', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.lists.show', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.lists.store', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.lists.update', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.lists.destroy', 'permission_group_id' => $group->id]);
+        Permission::create(['route_name' => 'households.lists.items.store', 'permission_group_id' => $group->id]);
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['view lists', 'view list', 'store lists', 'update lists', 'delete lists', 'store list items']);
+        $role->syncPermissions(['households.lists.index', 'households.lists.show', 'households.lists.store', 'households.lists.update', 'households.lists.destroy', 'households.lists.items.store']);
 
         $this->user = User::factory()->create();
         $this->user->assignRole($role);

@@ -61,11 +61,9 @@ class ProfileUpdateTest extends TestCase
 
     public function test_profile_page_shares_the_household_management_permission(): void
     {
-        $group = PermissionGroup::create(['name' => 'Hogares']);
+        $group = PermissionGroup::create(['key' => 'households']);
         $permission = Permission::create([
-            'name' => 'view households',
             'route_name' => 'households.index',
-            'description' => 'Ver hogares',
             'permission_group_id' => $group->id,
         ]);
         $role = Role::create(['name' => 'User', 'slug' => 'user']);
