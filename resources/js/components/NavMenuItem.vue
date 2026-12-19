@@ -198,7 +198,7 @@ const hasChildren = computed(
         class="group/collapsible"
     >
         <SidebarMenuItem>
-            <CollapsibleTrigger as-child>
+            <CollapsibleTrigger as-child variant="plain">
                 <SidebarMenuButton
                     :is-active="isActive(item)"
                     :tooltip="item.title"
@@ -211,7 +211,7 @@ const hasChildren = computed(
                     />
                 </SidebarMenuButton>
             </CollapsibleTrigger>
-            <CollapsibleContent>
+            <CollapsibleContent variant="plain">
                 <SidebarMenuSub>
                     <template
                         v-for="child in filteredChildren(item.children!)"
