@@ -10,8 +10,8 @@ export const avatarVariants = cva(
   {
     variants: {
       size: {
-        sm: "size-8",
-        md: "size-10",
+        sm: "size-8 border border-border",
+        md: "size-10 border border-border",
         lg: "size-12",
       },
     },
@@ -26,12 +26,12 @@ export const avatarFallbackVariants = cva(
   {
     variants: {
       size: {
-        sm: "font-caption text-caption",
-        md: "font-label text-label-md",
+        sm: "font-caption text-caption text-muted-foreground",
+        md: "font-label text-label-md text-foreground",
         lg: "font-title text-title-md",
       },
       tone: {
-        secondary: "bg-secondary text-muted-foreground",
+        secondary: "bg-secondary",
         muted: "bg-muted text-muted-foreground",
         accent: "bg-accent text-accent-foreground font-semibold",
         primary: "bg-primary text-primary-foreground",
