@@ -17,9 +17,11 @@ const props = withDefaults(defineProps<{
    * precognitive 422 reached the user as a colour change only.
    */
   error?: string | null
+  disabled?: boolean
 }>(), {
   orientation: undefined,
   error: null,
+  disabled: false,
 })
 </script>
 
@@ -28,7 +30,8 @@ const props = withDefaults(defineProps<{
     role="group"
     data-slot="field"
     :data-orientation="orientation ?? 'vertical'"
-    :data-invalid="props.error ? '' : undefined"
+    :data-invalid="props.error ? 'true' : undefined"
+    :data-disabled="disabled ? 'true' : undefined"
     :class="cn(
       fieldVariants({ orientation }),
       props.class,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue"
 import { computed } from "vue"
+import { AlertCircle } from "@lucide/vue"
 import { cn } from "@/lib/utils"
 
 const props = defineProps<{
@@ -36,8 +37,9 @@ const content = computed(() => {
     v-if="$slots.default || content"
     role="alert"
     data-slot="field-error"
-    :class="cn('text-destructive text-caption', props.class)"
+    :class="cn('font-caption text-caption text-destructive dark:inline-flex dark:items-center dark:gap-1.5 dark:text-foreground', props.class)"
   >
+    <AlertCircle class="hidden size-3.5 shrink-0 text-destructive dark:inline-block" aria-hidden="true" />
     <slot v-if="$slots.default" />
 
     <template v-else-if="typeof content === 'string'">
