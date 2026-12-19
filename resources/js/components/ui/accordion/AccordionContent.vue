@@ -14,9 +14,9 @@ const delegatedProps = reactiveOmit(props, "class")
   <AccordionContent
     data-slot="accordion-content"
     v-bind="delegatedProps"
-    class="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down overflow-hidden text-sm"
+    class="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down overflow-hidden font-body text-body-sm"
   >
-    <div :class="cn('pt-0 pb-4', props.class)">
+    <div :class="cn('pt-0 pb-3.5 text-muted-foreground', props.class)">
       <slot />
     </div>
   </AccordionContent>
