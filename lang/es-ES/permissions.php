@@ -1,0 +1,938 @@
+<?php
+
+return [
+
+    'groups' => [
+        'admin' => 'Admin',
+        'contacts' => 'Contactos',
+        'dashboard' => 'Dashboard',
+        'economy' => 'Economía',
+        'households' => 'Hogares',
+        'job_monitoring' => 'Job Monitoring',
+        'lists' => 'Listas',
+        'products' => 'Productos',
+        'recipes' => 'Recetas',
+        'registrations' => 'Registros',
+        'saas' => 'SaaS',
+    ],
+
+    'items' => [
+        'saas.plans.index' => [
+            'title' => 'Ver planes de SaaS',
+            'description' => 'Ver planes de SaaS',
+        ],
+        'saas.billing.index' => [
+            'title' => 'Ver facturación de SaaS',
+            'description' => 'Ver facturación de SaaS',
+        ],
+        'saas.upgrade.store' => [
+            'title' => 'Iniciar una mejora de plan',
+            'description' => 'Iniciar una mejora de plan',
+        ],
+        'saas.redeem.store' => [
+            'title' => 'Canjear un código de promoción',
+            'description' => 'Canjear un código de promoción de SaaS',
+        ],
+        'admin.saas.billing.view' => [
+            'title' => 'Ver facturación SaaS (admin)',
+            'description' => 'Ver facturación de SaaS (admin)',
+        ],
+        'admin.saas.plans.manage' => [
+            'title' => 'Gestionar planes SaaS (admin)',
+            'description' => 'Gestionar planes de SaaS (admin)',
+        ],
+        'admin.saas.grants.manage' => [
+            'title' => 'Gestionar grants SaaS (admin)',
+            'description' => 'Gestionar grants de SaaS (admin)',
+        ],
+        'admin.saas.promotions.manage' => [
+            'title' => 'Gestionar promociones SaaS (admin)',
+            'description' => 'Gestionar promociones de SaaS (admin)',
+        ],
+        'admin.ai-providers' => [
+            'title' => 'Ver proveedores IA globales',
+            'description' => 'Ver proveedores IA globales',
+        ],
+        'admin.ai-providers.default' => [
+            'title' => 'Marcar proveedor IA global predeterminado',
+            'description' => 'Marcar proveedor IA global como predeterminado',
+        ],
+        'admin.ai-providers.destroy' => [
+            'title' => 'Eliminar proveedores IA globales',
+            'description' => 'Eliminar proveedores IA globales',
+        ],
+        'admin.ai-providers.store' => [
+            'title' => 'Crear proveedores IA globales',
+            'description' => 'Crear proveedores IA globales',
+        ],
+        'admin.ai-providers.test' => [
+            'title' => 'Probar conexión de proveedores IA globales',
+            'description' => 'Probar conexión de proveedores IA globales',
+        ],
+        'admin.ai-providers.test-config' => [
+            'title' => 'Probar configuración de proveedores IA globales',
+            'description' => 'Probar configuración de proveedores IA globales sin guardar',
+        ],
+        'admin.ai-providers.update' => [
+            'title' => 'Actualizar proveedores IA globales',
+            'description' => 'Actualizar proveedores IA globales',
+        ],
+        'admin.ai-settings.global-prompt' => [
+            'title' => 'Actualizar prompt global IA',
+            'description' => 'Actualizar prompt global IA',
+        ],
+        'admin.ai-settings.module-prompt' => [
+            'title' => 'Actualizar prompt por módulo IA',
+            'description' => 'Actualizar prompt por módulo IA',
+        ],
+        'admin.categories' => [
+            'title' => 'Ver categorías',
+            'description' => 'Ver categorías',
+        ],
+        'admin.categories.create' => [
+            'title' => 'Formulario crear categoría',
+            'description' => 'Formulario crear categoría',
+        ],
+        'admin.categories.destroy' => [
+            'title' => 'Eliminar categorías',
+            'description' => 'Eliminar categorías',
+        ],
+        'admin.categories.edit' => [
+            'title' => 'Formulario editar categoría',
+            'description' => 'Formulario editar categoría',
+        ],
+        'admin.categories.store' => [
+            'title' => 'Crear categorías',
+            'description' => 'Crear categorías',
+        ],
+        'admin.categories.update' => [
+            'title' => 'Actualizar categorías',
+            'description' => 'Actualizar categorías',
+        ],
+        'admin.payment-methods.destroy' => [
+            'title' => 'Eliminar métodos de pago globales',
+            'description' => 'Métodos de pago globales (destroy)',
+        ],
+        'admin.payment-methods.index' => [
+            'title' => 'Ver métodos de pago globales',
+            'description' => 'Métodos de pago globales (index)',
+        ],
+        'admin.payment-methods.store' => [
+            'title' => 'Crear métodos de pago globales',
+            'description' => 'Métodos de pago globales (store)',
+        ],
+        'admin.payment-methods.update' => [
+            'title' => 'Actualizar métodos de pago globales',
+            'description' => 'Métodos de pago globales (update)',
+        ],
+        'admin.personal-products.generate-icon' => [
+            'title' => 'Generar icono de producto personal',
+            'description' => 'Generar icono de un producto personal compartido',
+        ],
+        'admin.personal-products.index' => [
+            'title' => 'Ver productos personales compartidos',
+            'description' => 'Ver productos personales compartidos',
+        ],
+        'admin.personal-products.promote' => [
+            'title' => 'Promover producto personal a global',
+            'description' => 'Promover un producto personal compartido a producto global',
+        ],
+        'admin.personal-products.show' => [
+            'title' => 'Ver producto personal',
+            'description' => 'Ver un producto personal compartido',
+        ],
+        'admin.products' => [
+            'title' => 'Ver productos admin',
+            'description' => 'Ver productos admin',
+        ],
+        'admin.products.create' => [
+            'title' => 'Formulario crear producto',
+            'description' => 'Formulario crear producto',
+        ],
+        'admin.products.destroy' => [
+            'title' => 'Eliminar productos',
+            'description' => 'Eliminar productos',
+        ],
+        'admin.products.edit' => [
+            'title' => 'Formulario editar producto',
+            'description' => 'Formulario editar producto',
+        ],
+        'admin.products.store' => [
+            'title' => 'Crear productos admin',
+            'description' => 'Crear productos admin',
+        ],
+        'admin.products.update' => [
+            'title' => 'Actualizar productos',
+            'description' => 'Actualizar productos',
+        ],
+        'admin.roles' => [
+            'title' => 'Ver roles',
+            'description' => 'Ver roles',
+        ],
+        'admin.roles.create' => [
+            'title' => 'Formulario crear rol',
+            'description' => 'Formulario crear rol',
+        ],
+        'admin.roles.destroy' => [
+            'title' => 'Eliminar roles',
+            'description' => 'Eliminar roles',
+        ],
+        'admin.roles.edit' => [
+            'title' => 'Formulario editar rol',
+            'description' => 'Formulario editar rol',
+        ],
+        'admin.roles.show' => [
+            'title' => 'Ver rol',
+            'description' => 'Ver rol',
+        ],
+        'admin.roles.store' => [
+            'title' => 'Guardar roles',
+            'description' => 'Guardar roles',
+        ],
+        'admin.roles.update' => [
+            'title' => 'Actualizar roles',
+            'description' => 'Actualizar roles',
+        ],
+        'admin.translations' => [
+            'title' => 'Ver panel de traducciones',
+            'description' => 'Ver panel de traducciones',
+        ],
+        'admin.translations.destroy' => [
+            'title' => 'Eliminar traducciones',
+            'description' => 'Eliminar traducciones',
+        ],
+        'admin.translations.generate' => [
+            'title' => 'Generar traducciones con IA',
+            'description' => 'Generar traducciones con IA',
+        ],
+        'admin.translations.publish' => [
+            'title' => 'Publicar y despublicar traducciones',
+            'description' => 'Publicar y despublicar traducciones',
+        ],
+        'admin.translations.store' => [
+            'title' => 'Crear traducciones',
+            'description' => 'Crear traducciones',
+        ],
+        'admin.translations.update' => [
+            'title' => 'Actualizar traducciones',
+            'description' => 'Actualizar traducciones',
+        ],
+        'admin.users' => [
+            'title' => 'Ver usuarios',
+            'description' => 'Ver usuarios',
+        ],
+        'admin.users.assign-roles' => [
+            'title' => 'Asignar roles a usuarios',
+            'description' => 'Asignar roles a usuarios',
+        ],
+        'admin.users.block' => [
+            'title' => 'Bloquear usuario (ciclo de vida)',
+            'description' => 'Bloquear usuario (ciclo de vida)',
+        ],
+        'admin.users.create' => [
+            'title' => 'Formulario crear usuario',
+            'description' => 'Formulario crear usuario',
+        ],
+        'admin.users.delete' => [
+            'title' => 'Eliminar usuario (ciclo de vida)',
+            'description' => 'Eliminar usuario (ciclo de vida)',
+        ],
+        'admin.users.delete-and-block' => [
+            'title' => 'Eliminar y bloquear usuario (ciclo de vida)',
+            'description' => 'Eliminar y bloquear usuario (ciclo de vida)',
+        ],
+        'admin.users.destroy' => [
+            'title' => 'Eliminar usuarios',
+            'description' => 'Eliminar usuarios',
+        ],
+        'admin.users.edit' => [
+            'title' => 'Formulario editar usuario',
+            'description' => 'Formulario editar usuario',
+        ],
+        'admin.users.store' => [
+            'title' => 'Guardar usuarios',
+            'description' => 'Guardar usuarios',
+        ],
+        'admin.users.suspend' => [
+            'title' => 'Suspender usuario (ciclo de vida)',
+            'description' => 'Suspender usuario (ciclo de vida)',
+        ],
+        'admin.users.unblock' => [
+            'title' => 'Desbloquear usuario (ciclo de vida)',
+            'description' => 'Desbloquear usuario (ciclo de vida)',
+        ],
+        'admin.users.update' => [
+            'title' => 'Actualizar usuarios',
+            'description' => 'Actualizar usuarios',
+        ],
+        'api.v1.admin.translations.destroy' => [
+            'title' => 'Eliminar traducciones (API)',
+            'description' => 'API: traducciones (destroy)',
+        ],
+        'api.v1.admin.translations.generate' => [
+            'title' => 'Generar traducciones (API)',
+            'description' => 'API: traducciones (generate)',
+        ],
+        'api.v1.admin.translations.index' => [
+            'title' => 'Listar traducciones (API)',
+            'description' => 'API: traducciones (index)',
+        ],
+        'api.v1.admin.translations.publish' => [
+            'title' => 'Publicar traducciones (API)',
+            'description' => 'API: traducciones (publish)',
+        ],
+        'api.v1.admin.translations.store' => [
+            'title' => 'Crear traducciones (API)',
+            'description' => 'API: traducciones (store)',
+        ],
+        'api.v1.admin.translations.update' => [
+            'title' => 'Actualizar traducciones (API)',
+            'description' => 'API: traducciones (update)',
+        ],
+        'scramble.docs.ui' => [
+            'title' => 'Ver documentación de la API',
+            'description' => 'Ver documentación de la API',
+        ],
+        'admin.images.approve' => [
+            'title' => 'Aprobar imágenes',
+            'description' => 'Aprobar imágenes',
+        ],
+        'admin.products.generate-images' => [
+            'title' => 'Generar imágenes de productos',
+            'description' => 'Generar imágenes de productos',
+        ],
+        'admin.products.pending' => [
+            'title' => 'Ver productos pendientes',
+            'description' => 'Ver productos pendientes',
+        ],
+        'households.products.quick-create' => [
+            'title' => 'Creación rápida de productos',
+            'description' => 'Creación rápida de productos',
+        ],
+        'households.products.store' => [
+            'title' => 'Crear productos',
+            'description' => 'Crear productos',
+        ],
+        'admin.registration-blocks.release' => [
+            'title' => 'Liberar bloqueos de registro',
+            'description' => 'Liberar bloqueos de registro',
+        ],
+        'admin.registration-blocks.view' => [
+            'title' => 'Ver bloqueos de registro',
+            'description' => 'Ver bloqueos de registro',
+        ],
+        'admin.registrations.approve' => [
+            'title' => 'Aprobar registros',
+            'description' => 'Aprobar registros',
+        ],
+        'admin.registrations.manage-settings' => [
+            'title' => 'Gestionar ajustes de registro',
+            'description' => 'Gestionar ajustes de registro',
+        ],
+        'admin.registrations.reject' => [
+            'title' => 'Rechazar registros',
+            'description' => 'Rechazar registros',
+        ],
+        'admin.registrations.release-rejection' => [
+            'title' => 'Liberar rechazos de registro',
+            'description' => 'Liberar rechazos de registro',
+        ],
+        'admin.registrations.view' => [
+            'title' => 'Ver registros',
+            'description' => 'Ver registros',
+        ],
+        'contacts.create' => [
+            'title' => 'Crear contactos',
+            'description' => 'Crear contactos',
+        ],
+        'contacts.delete' => [
+            'title' => 'Eliminar contactos',
+            'description' => 'Eliminar contactos',
+        ],
+        'contacts.home.create' => [
+            'title' => 'Crear contactos del hogar',
+            'description' => 'Crear contactos del hogar',
+        ],
+        'contacts.home.delete' => [
+            'title' => 'Eliminar contactos del hogar',
+            'description' => 'Eliminar contactos del hogar',
+        ],
+        'contacts.home.update' => [
+            'title' => 'Actualizar contactos del hogar',
+            'description' => 'Actualizar contactos del hogar',
+        ],
+        'contacts.home.view' => [
+            'title' => 'Ver contactos del hogar',
+            'description' => 'Ver contactos del hogar',
+        ],
+        'contacts.sources.create' => [
+            'title' => 'Crear fuentes de contactos',
+            'description' => 'Crear fuentes de contactos',
+        ],
+        'contacts.sources.delete' => [
+            'title' => 'Eliminar fuentes de contactos',
+            'description' => 'Eliminar fuentes de contactos',
+        ],
+        'contacts.sources.sync' => [
+            'title' => 'Sincronizar fuentes de contactos',
+            'description' => 'Sincronizar fuentes de contactos',
+        ],
+        'contacts.sources.update' => [
+            'title' => 'Actualizar fuentes de contactos',
+            'description' => 'Actualizar fuentes de contactos',
+        ],
+        'contacts.sources.view' => [
+            'title' => 'Ver fuentes de contactos',
+            'description' => 'Ver fuentes de contactos',
+        ],
+        'contacts.update' => [
+            'title' => 'Actualizar contactos',
+            'description' => 'Actualizar contactos',
+        ],
+        'contacts.view' => [
+            'title' => 'Ver contactos',
+            'description' => 'Ver contactos',
+        ],
+        'dashboard' => [
+            'title' => 'Ver dashboard',
+            'description' => 'Ver dashboard',
+        ],
+        'economy.me.accounts.archive' => [
+            'title' => 'Archivar cuentas privadas',
+            'description' => 'Cuentas privadas del usuario (archive)',
+        ],
+        'economy.me.accounts.create' => [
+            'title' => 'Crear cuentas privadas',
+            'description' => 'Cuentas privadas del usuario (create)',
+        ],
+        'economy.me.accounts.destroy' => [
+            'title' => 'Eliminar cuentas privadas',
+            'description' => 'Cuentas privadas del usuario (destroy)',
+        ],
+        'economy.me.accounts.edit' => [
+            'title' => 'Editar cuentas privadas',
+            'description' => 'Cuentas privadas del usuario (edit)',
+        ],
+        'economy.me.accounts.index' => [
+            'title' => 'Ver cuentas privadas',
+            'description' => 'Cuentas privadas del usuario (index)',
+        ],
+        'economy.me.accounts.show' => [
+            'title' => 'Ver cuenta privada',
+            'description' => 'Cuentas privadas del usuario (show)',
+        ],
+        'economy.me.accounts.store' => [
+            'title' => 'Guardar cuentas privadas',
+            'description' => 'Cuentas privadas del usuario (store)',
+        ],
+        'economy.me.accounts.update' => [
+            'title' => 'Actualizar cuentas privadas',
+            'description' => 'Cuentas privadas del usuario (update)',
+        ],
+        'economy.me.attachments.destroy' => [
+            'title' => 'Eliminar adjuntos privados',
+            'description' => 'Adjuntos de transacciones privadas (destroy)',
+        ],
+        'economy.me.attachments.file' => [
+            'title' => 'Descargar adjuntos privados',
+            'description' => 'Adjuntos de transacciones privadas (file)',
+        ],
+        'economy.me.attachments.store' => [
+            'title' => 'Subir adjuntos privados',
+            'description' => 'Adjuntos de transacciones privadas (store)',
+        ],
+        'economy.me.create' => [
+            'title' => 'Formulario crear transacción privada',
+            'description' => 'Formulario crear transacción privada',
+        ],
+        'economy.me.destroy' => [
+            'title' => 'Eliminar transacción privada',
+            'description' => 'Eliminar transacción privada',
+        ],
+        'economy.me.documents.destroy' => [
+            'title' => 'Eliminar documentos privados (API)',
+            'description' => 'API: documentos privados (destroy)',
+        ],
+        'economy.me.documents.index' => [
+            'title' => 'Listar documentos privados (API)',
+            'description' => 'API: documentos privados (index)',
+        ],
+        'economy.me.documents.show' => [
+            'title' => 'Ver documento privado (API)',
+            'description' => 'API: documentos privados (show)',
+        ],
+        'economy.me.documents.store' => [
+            'title' => 'Crear documentos privados (API)',
+            'description' => 'API: documentos privados (store)',
+        ],
+        'economy.me.documents.update' => [
+            'title' => 'Actualizar documentos privados (API)',
+            'description' => 'API: documentos privados (update)',
+        ],
+        'economy.me.edit' => [
+            'title' => 'Editar transacción privada',
+            'description' => 'Editar transacción privada',
+        ],
+        'economy.me.imports.confirm' => [
+            'title' => 'Confirmar importación privada (API)',
+            'description' => 'API: confirmar importación privada',
+        ],
+        'economy.me.imports.create' => [
+            'title' => 'Formulario de importación privada',
+            'description' => 'Abrir el formulario de importación de documentos económicos privados',
+        ],
+        'economy.me.imports.destroy' => [
+            'title' => 'Eliminar importaciones privadas (API)',
+            'description' => 'API: importaciones privadas (destroy)',
+        ],
+        'economy.me.imports.discard' => [
+            'title' => 'Descartar importación privada (API)',
+            'description' => 'API: descartar importación privada',
+        ],
+        'economy.me.imports.index' => [
+            'title' => 'Listar importaciones privadas',
+            'description' => 'Listar importaciones privadas',
+        ],
+        'economy.me.imports.reprocess' => [
+            'title' => 'Reencuadrar y reanalizar importaciones privadas',
+            'description' => 'Reencuadrar y reanalizar importaciones privadas',
+        ],
+        'economy.me.imports.retry' => [
+            'title' => 'Reintentar importación privada (API)',
+            'description' => 'API: reintentar importación privada',
+        ],
+        'economy.me.imports.show' => [
+            'title' => 'Ver importación privada (API)',
+            'description' => 'API: importaciones privadas (show)',
+        ],
+        'economy.me.imports.store' => [
+            'title' => 'Crear importaciones privadas (API)',
+            'description' => 'API: importaciones privadas (store)',
+        ],
+        'economy.me.imports.update' => [
+            'title' => 'Actualizar importaciones privadas (API)',
+            'description' => 'API: importaciones privadas (update)',
+        ],
+        'economy.me.index' => [
+            'title' => 'Ver resumen de cuenta privada',
+            'description' => 'Ver resumen de cuenta privada',
+        ],
+        'economy.me.payment-methods.destroy' => [
+            'title' => 'Eliminar métodos de pago del usuario',
+            'description' => 'Métodos de pago del usuario (destroy)',
+        ],
+        'economy.me.payment-methods.index' => [
+            'title' => 'Ver métodos de pago del usuario',
+            'description' => 'Métodos de pago del usuario (index)',
+        ],
+        'economy.me.payment-methods.show' => [
+            'title' => 'Ver método de pago del usuario (API)',
+            'description' => 'API: métodos de pago del usuario (show)',
+        ],
+        'economy.me.payment-methods.store' => [
+            'title' => 'Crear métodos de pago del usuario',
+            'description' => 'Métodos de pago del usuario (store)',
+        ],
+        'economy.me.payment-methods.update' => [
+            'title' => 'Actualizar métodos de pago del usuario',
+            'description' => 'Métodos de pago del usuario (update)',
+        ],
+        'economy.me.show' => [
+            'title' => 'Ver transacción privada',
+            'description' => 'Ver transacción privada',
+        ],
+        'economy.me.store' => [
+            'title' => 'Guardar transacción privada',
+            'description' => 'Guardar transacción privada',
+        ],
+        'economy.me.totals' => [
+            'title' => 'Ver totales personales (API)',
+            'description' => 'API: total personal',
+        ],
+        'economy.me.transactions.destroy' => [
+            'title' => 'Eliminar transacciones privadas (API)',
+            'description' => 'API: transacciones privadas (destroy)',
+        ],
+        'economy.me.transactions.index' => [
+            'title' => 'Listar transacciones privadas (API)',
+            'description' => 'API: transacciones privadas (index)',
+        ],
+        'economy.me.transactions.show' => [
+            'title' => 'Ver transacción privada (API)',
+            'description' => 'API: transacciones privadas (show)',
+        ],
+        'economy.me.transactions.store' => [
+            'title' => 'Crear transacciones privadas (API)',
+            'description' => 'API: transacciones privadas (store)',
+        ],
+        'economy.me.transactions.update' => [
+            'title' => 'Actualizar transacciones privadas (API)',
+            'description' => 'API: transacciones privadas (update)',
+        ],
+        'economy.me.update' => [
+            'title' => 'Actualizar transacción privada',
+            'description' => 'Actualizar transacción privada',
+        ],
+        'households.economy.attachments.destroy' => [
+            'title' => 'Eliminar adjuntos de transacciones del hogar',
+            'description' => 'Adjuntos de transacciones de casa (destroy)',
+        ],
+        'households.economy.attachments.file' => [
+            'title' => 'Descargar adjuntos de transacciones del hogar',
+            'description' => 'Adjuntos de transacciones de casa (file)',
+        ],
+        'households.economy.attachments.store' => [
+            'title' => 'Subir adjuntos de transacciones del hogar',
+            'description' => 'Adjuntos de transacciones de casa (store)',
+        ],
+        'households.economy.create' => [
+            'title' => 'Formulario crear transacción',
+            'description' => 'Formulario crear transacción',
+        ],
+        'households.economy.destroy' => [
+            'title' => 'Eliminar transacción',
+            'description' => 'Eliminar transacción',
+        ],
+        'households.economy.documents.destroy' => [
+            'title' => 'Eliminar documentos del hogar (API)',
+            'description' => 'API: documentos de casa (destroy)',
+        ],
+        'households.economy.documents.index' => [
+            'title' => 'Listar documentos del hogar (API)',
+            'description' => 'API: documentos de casa (index)',
+        ],
+        'households.economy.documents.show' => [
+            'title' => 'Ver documento del hogar (API)',
+            'description' => 'API: documentos de casa (show)',
+        ],
+        'households.economy.documents.store' => [
+            'title' => 'Crear documentos del hogar (API)',
+            'description' => 'API: documentos de casa (store)',
+        ],
+        'households.economy.documents.update' => [
+            'title' => 'Actualizar documentos del hogar (API)',
+            'description' => 'API: documentos de casa (update)',
+        ],
+        'households.economy.edit' => [
+            'title' => 'Editar transacción',
+            'description' => 'Editar transacción',
+        ],
+        'households.economy.imports.confirm' => [
+            'title' => 'Confirmar importación del hogar (API)',
+            'description' => 'API: confirmar importación de casa',
+        ],
+        'households.economy.imports.create' => [
+            'title' => 'Formulario de importación del hogar',
+            'description' => 'Abrir el formulario de importación de documentos económicos del hogar',
+        ],
+        'households.economy.imports.destroy' => [
+            'title' => 'Eliminar importaciones del hogar (API)',
+            'description' => 'API: importaciones de casa (destroy)',
+        ],
+        'households.economy.imports.discard' => [
+            'title' => 'Descartar importación del hogar (API)',
+            'description' => 'API: descartar importación de casa',
+        ],
+        'households.economy.imports.index' => [
+            'title' => 'Listar importaciones del hogar',
+            'description' => 'Listar importaciones del hogar',
+        ],
+        'households.economy.imports.reprocess' => [
+            'title' => 'Reencuadrar y reanalizar importaciones del hogar',
+            'description' => 'Reencuadrar y reanalizar importaciones del hogar',
+        ],
+        'households.economy.imports.retry' => [
+            'title' => 'Reintentar importación del hogar (API)',
+            'description' => 'API: reintentar importación de casa',
+        ],
+        'households.economy.imports.show' => [
+            'title' => 'Ver importación del hogar (API)',
+            'description' => 'API: importaciones de casa (show)',
+        ],
+        'households.economy.imports.store' => [
+            'title' => 'Crear importaciones del hogar (API)',
+            'description' => 'API: importaciones de casa (store)',
+        ],
+        'households.economy.imports.update' => [
+            'title' => 'Actualizar importaciones del hogar (API)',
+            'description' => 'API: importaciones de casa (update)',
+        ],
+        'households.economy.index' => [
+            'title' => 'Ver transacciones',
+            'description' => 'Ver transacciones',
+        ],
+        'households.economy.show' => [
+            'title' => 'Ver transacción',
+            'description' => 'Ver transacción',
+        ],
+        'households.economy.store' => [
+            'title' => 'Guardar transacción',
+            'description' => 'Guardar transacción',
+        ],
+        'households.economy.transactions.destroy' => [
+            'title' => 'Eliminar transacciones del hogar (API)',
+            'description' => 'API: transacciones de casa (destroy)',
+        ],
+        'households.economy.transactions.index' => [
+            'title' => 'Listar transacciones del hogar (API)',
+            'description' => 'API: transacciones de casa (index)',
+        ],
+        'households.economy.transactions.show' => [
+            'title' => 'Ver transacción del hogar (API)',
+            'description' => 'API: transacciones de casa (show)',
+        ],
+        'households.economy.transactions.store' => [
+            'title' => 'Crear transacciones del hogar (API)',
+            'description' => 'API: transacciones de casa (store)',
+        ],
+        'households.economy.transactions.update' => [
+            'title' => 'Actualizar transacciones del hogar (API)',
+            'description' => 'API: transacciones de casa (update)',
+        ],
+        'households.economy.update' => [
+            'title' => 'Actualizar transacción',
+            'description' => 'Actualizar transacción',
+        ],
+        'households.ai-providers.destroy' => [
+            'title' => 'Eliminar proveedores IA del hogar',
+            'description' => 'Eliminar proveedores IA del hogar',
+        ],
+        'households.ai-providers.index' => [
+            'title' => 'Ver proveedores IA del hogar',
+            'description' => 'Ver proveedores IA del hogar',
+        ],
+        'households.ai-providers.store' => [
+            'title' => 'Crear proveedores IA del hogar',
+            'description' => 'Crear proveedores IA del hogar',
+        ],
+        'households.ai-providers.test' => [
+            'title' => 'Probar conexión de proveedores IA',
+            'description' => 'Probar conexión de proveedores IA',
+        ],
+        'households.ai-providers.test-config' => [
+            'title' => 'Probar configuración de proveedores IA',
+            'description' => 'Probar configuración de proveedores IA sin guardar',
+        ],
+        'households.ai-providers.update' => [
+            'title' => 'Actualizar proveedores IA del hogar',
+            'description' => 'Actualizar proveedores IA del hogar',
+        ],
+        'households.create' => [
+            'title' => 'Formulario crear hogar',
+            'description' => 'Formulario crear hogar',
+        ],
+        'households.destroy' => [
+            'title' => 'Eliminar hogar',
+            'description' => 'Eliminar hogar',
+        ],
+        'households.edit' => [
+            'title' => 'Editar hogar',
+            'description' => 'Editar hogar',
+        ],
+        'households.index' => [
+            'title' => 'Ver hogares',
+            'description' => 'Ver hogares',
+        ],
+        'households.invite' => [
+            'title' => 'Invitar miembros',
+            'description' => 'Invitar miembros',
+        ],
+        'households.invite-links.destroy' => [
+            'title' => 'Revocar enlaces de invitación del hogar',
+            'description' => 'Revocar enlaces de invitación del hogar',
+        ],
+        'households.invite-links.store' => [
+            'title' => 'Crear enlaces de invitación del hogar',
+            'description' => 'Crear enlaces de invitación del hogar',
+        ],
+        'households.members.permissions' => [
+            'title' => 'Gestionar permisos de miembros',
+            'description' => 'Gestionar permisos de los miembros del hogar',
+        ],
+        'households.ownership.transfer' => [
+            'title' => 'Transferir propiedad del hogar',
+            'description' => 'Transferir la propiedad del hogar',
+        ],
+        'households.remove' => [
+            'title' => 'Eliminar miembros',
+            'description' => 'Eliminar miembros',
+        ],
+        'households.settings.edit' => [
+            'title' => 'Editar configuración del hogar',
+            'description' => 'Editar configuración del hogar',
+        ],
+        'households.settings.update' => [
+            'title' => 'Actualizar configuración del hogar',
+            'description' => 'Actualizar configuración del hogar',
+        ],
+        'households.show' => [
+            'title' => 'Ver un hogar',
+            'description' => 'Ver un hogar',
+        ],
+        'households.store' => [
+            'title' => 'Guardar hogar',
+            'description' => 'Guardar hogar',
+        ],
+        'households.switch' => [
+            'title' => 'Cambiar hogar activo',
+            'description' => 'Cambiar hogar activo',
+        ],
+        'households.update' => [
+            'title' => 'Actualizar hogar',
+            'description' => 'Actualizar hogar',
+        ],
+        'households.lists.create' => [
+            'title' => 'Formulario crear listas',
+            'description' => 'Formulario crear listas',
+        ],
+        'households.lists.destroy' => [
+            'title' => 'Eliminar listas',
+            'description' => 'Eliminar listas',
+        ],
+        'households.lists.edit' => [
+            'title' => 'Formulario editar listas',
+            'description' => 'Formulario editar listas',
+        ],
+        'households.lists.index' => [
+            'title' => 'Ver listas',
+            'description' => 'Ver listas',
+        ],
+        'households.lists.items.destroy' => [
+            'title' => 'Eliminar elementos',
+            'description' => 'Eliminar elementos',
+        ],
+        'households.lists.items.store' => [
+            'title' => 'Añadir elementos',
+            'description' => 'Añadir elementos',
+        ],
+        'households.lists.items.update' => [
+            'title' => 'Actualizar elementos',
+            'description' => 'Actualizar elementos',
+        ],
+        'households.lists.search-products' => [
+            'title' => 'Buscar productos en una lista',
+            'description' => 'Buscar productos en una lista',
+        ],
+        'households.lists.search-products.quick-create' => [
+            'title' => 'Creación rápida y añadir producto a lista',
+            'description' => 'Creación rápida y añadir producto a lista',
+        ],
+        'households.lists.share' => [
+            'title' => 'Compartir listas',
+            'description' => 'Compartir listas',
+        ],
+        'households.lists.show' => [
+            'title' => 'Ver una lista',
+            'description' => 'Ver una lista',
+        ],
+        'households.lists.store' => [
+            'title' => 'Guardar listas',
+            'description' => 'Guardar listas',
+        ],
+        'households.lists.update' => [
+            'title' => 'Actualizar listas',
+            'description' => 'Actualizar listas',
+        ],
+        'sync.changes' => [
+            'title' => 'Leer cambios offline',
+            'description' => 'Leer el delta de sincronización offline',
+        ],
+        'sync.push' => [
+            'title' => 'Enviar cambios offline',
+            'description' => 'Enviar el lote de operaciones offline',
+        ],
+        'households.recipes.add-to-list' => [
+            'title' => 'Añadir ingredientes de receta a lista',
+            'description' => 'Añadir ingredientes de receta a lista',
+        ],
+        'households.recipes.index' => [
+            'title' => 'Ver recetas del hogar',
+            'description' => 'Ver recetas del hogar',
+        ],
+        'households.recipes.share' => [
+            'title' => 'Compartir recetas con el hogar',
+            'description' => 'Compartir recetas con el hogar',
+        ],
+        'households.recipes.unshare' => [
+            'title' => 'Dejar de compartir recetas',
+            'description' => 'Dejar de compartir recetas',
+        ],
+        'recipes.cook' => [
+            'title' => 'Modo cocción',
+            'description' => 'Modo cocción',
+        ],
+        'recipes.create' => [
+            'title' => 'Formulario crear receta',
+            'description' => 'Formulario crear receta',
+        ],
+        'recipes.destroy' => [
+            'title' => 'Eliminar recetas',
+            'description' => 'Eliminar recetas',
+        ],
+        'recipes.edit' => [
+            'title' => 'Formulario editar receta',
+            'description' => 'Formulario editar receta',
+        ],
+        'recipes.export' => [
+            'title' => 'Exportar recetas',
+            'description' => 'Exportar recetas',
+        ],
+        'recipes.export.cooklang' => [
+            'title' => 'Exportar receta Cooklang',
+            'description' => 'Exportar receta Cooklang',
+        ],
+        'recipes.fork' => [
+            'title' => 'Forkear recetas',
+            'description' => 'Forkear recetas',
+        ],
+        'recipes.import' => [
+            'title' => 'Importar recetas',
+            'description' => 'Importar recetas',
+        ],
+        'recipes.import.cooklang' => [
+            'title' => 'Importar receta Cooklang',
+            'description' => 'Importar receta Cooklang',
+        ],
+        'recipes.import.json-ld' => [
+            'title' => 'Importar receta JSON-LD',
+            'description' => 'Importar receta JSON-LD',
+        ],
+        'recipes.import.review' => [
+            'title' => 'Revisar importación',
+            'description' => 'Revisar importación',
+        ],
+        'recipes.index' => [
+            'title' => 'Ver mis recetas',
+            'description' => 'Ver mis recetas',
+        ],
+        'recipes.show' => [
+            'title' => 'Ver una receta',
+            'description' => 'Ver una receta',
+        ],
+        'recipes.store' => [
+            'title' => 'Guardar recetas',
+            'description' => 'Guardar recetas',
+        ],
+        'recipes.update' => [
+            'title' => 'Actualizar recetas',
+            'description' => 'Actualizar recetas',
+        ],
+        'jobs-monitor.index' => [
+            'title' => 'Ver dashboard de job monitoring',
+            'description' => 'Ver dashboard de job monitoring',
+        ],
+        'jobs-monitor.jobs' => [
+            'title' => 'Ver listado de ejecuciones de jobs',
+            'description' => 'Ver listado de ejecuciones de jobs',
+        ],
+        'jobs-monitor.retry' => [
+            'title' => 'Reintentar jobs fallidos',
+            'description' => 'Reintentar jobs fallidos',
+        ],
+        'jobs-monitor.show' => [
+            'title' => 'Ver detalle de una ejecución de job',
+            'description' => 'Ver detalle de una ejecución de job',
+        ],
+    ],
+
+];

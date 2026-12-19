@@ -1545,6 +1545,12 @@ export default {
             create: 'New role',
             createTitle: 'New role',
             createSubmit: 'Create role',
+            editTitle: 'Edit role',
+            viewTitle: 'View role',
+            backToRoles: 'Back to roles',
+            deleteTitle: 'Delete role?',
+            deleteDescription:
+                'Delete the role {name}? This action cannot be undone.',
             name: 'Role name',
             nameColumn: 'Name',
             users: 'Users',
@@ -1738,6 +1744,945 @@ export default {
             emptyTitle: 'Plans are not available in this installation',
             emptyDescription:
                 'Billing and subscription plans are coming soon. There is nothing to configure here yet.',
+        },
+        permissions: {
+            groups: {
+                admin: 'Admin',
+                contacts: 'Contacts',
+                dashboard: 'Dashboard',
+                economy: 'Economy',
+                households: 'Households',
+                job_monitoring: 'Job Monitoring',
+                lists: 'Lists',
+                products: 'Products',
+                recipes: 'Recipes',
+                registrations: 'Registrations',
+                saas: 'SaaS',
+            },
+            items: {
+                'saas.plans.index': {
+                    title: 'view saas plans',
+                    description: 'View SaaS plans',
+                },
+                'saas.billing.index': {
+                    title: 'view saas billing',
+                    description: 'View SaaS billing',
+                },
+                'saas.upgrade.store': {
+                    title: 'store saas upgrade',
+                    description: 'Start a plan upgrade',
+                },
+                'saas.redeem.store': {
+                    title: 'store saas promotion redemption',
+                    description: 'Redeem a SaaS promotion code',
+                },
+                'admin.saas.billing.view': {
+                    title: 'view admin saas billing',
+                    description: 'View SaaS billing (admin)',
+                },
+                'admin.saas.plans.manage': {
+                    title: 'manage admin saas plans',
+                    description: 'Manage SaaS plans (admin)',
+                },
+                'admin.saas.grants.manage': {
+                    title: 'manage admin saas grants',
+                    description: 'Manage SaaS grants (admin)',
+                },
+                'admin.saas.promotions.manage': {
+                    title: 'manage admin saas promotions',
+                    description: 'Manage SaaS promotions (admin)',
+                },
+                'admin.ai-providers': {
+                    title: 'view global ai providers',
+                    description: 'View global AI providers',
+                },
+                'admin.ai-providers.default': {
+                    title: 'default global ai providers',
+                    description: 'Mark a global AI provider as default',
+                },
+                'admin.ai-providers.destroy': {
+                    title: 'delete global ai providers',
+                    description: 'Delete global AI providers',
+                },
+                'admin.ai-providers.store': {
+                    title: 'create global ai providers',
+                    description: 'Create global AI providers',
+                },
+                'admin.ai-providers.test': {
+                    title: 'test global ai providers',
+                    description: 'Test connection of global AI providers',
+                },
+                'admin.ai-providers.test-config': {
+                    title: 'test config global ai providers',
+                    description:
+                        'Test configuration of global AI providers without saving',
+                },
+                'admin.ai-providers.update': {
+                    title: 'update global ai providers',
+                    description: 'Update global AI providers',
+                },
+                'admin.ai-settings.global-prompt': {
+                    title: 'update global ai prompt',
+                    description: 'Update global AI prompt',
+                },
+                'admin.ai-settings.module-prompt': {
+                    title: 'update module ai prompt',
+                    description: 'Update per-module AI prompt',
+                },
+                'admin.categories': {
+                    title: 'view categories',
+                    description: 'View categories',
+                },
+                'admin.categories.create': {
+                    title: 'create category form',
+                    description: 'Create category form',
+                },
+                'admin.categories.destroy': {
+                    title: 'delete categories',
+                    description: 'Delete categories',
+                },
+                'admin.categories.edit': {
+                    title: 'edit categories',
+                    description: 'Edit category form',
+                },
+                'admin.categories.store': {
+                    title: 'create categories',
+                    description: 'Create categories',
+                },
+                'admin.categories.update': {
+                    title: 'update categories',
+                    description: 'Update categories',
+                },
+                'admin.payment-methods.destroy': {
+                    title: 'admin payment methods destroy',
+                    description: 'Global payment methods (destroy)',
+                },
+                'admin.payment-methods.index': {
+                    title: 'admin payment methods index',
+                    description: 'Global payment methods (index)',
+                },
+                'admin.payment-methods.store': {
+                    title: 'admin payment methods store',
+                    description: 'Global payment methods (store)',
+                },
+                'admin.payment-methods.update': {
+                    title: 'admin payment methods update',
+                    description: 'Global payment methods (update)',
+                },
+                'admin.personal-products.generate-icon': {
+                    title: 'generate personal product icon',
+                    description:
+                        'Generate the icon of a shared personal product',
+                },
+                'admin.personal-products.index': {
+                    title: 'view personal products',
+                    description: 'View shared personal products',
+                },
+                'admin.personal-products.promote': {
+                    title: 'promote personal product',
+                    description:
+                        'Promote a shared personal product to a global product',
+                },
+                'admin.personal-products.show': {
+                    title: 'view personal product',
+                    description: 'View a shared personal product',
+                },
+                'admin.products': {
+                    title: 'view admin products',
+                    description: 'View admin products',
+                },
+                'admin.products.create': {
+                    title: 'create product form',
+                    description: 'Create product form',
+                },
+                'admin.products.destroy': {
+                    title: 'delete products',
+                    description: 'Delete products',
+                },
+                'admin.products.edit': {
+                    title: 'edit products',
+                    description: 'Edit product form',
+                },
+                'admin.products.store': {
+                    title: 'create admin products',
+                    description: 'Create admin products',
+                },
+                'admin.products.update': {
+                    title: 'update products',
+                    description: 'Update products',
+                },
+                'admin.roles': {
+                    title: 'view roles',
+                    description: 'View roles',
+                },
+                'admin.roles.create': {
+                    title: 'create role form',
+                    description: 'Create role form',
+                },
+                'admin.roles.destroy': {
+                    title: 'delete roles',
+                    description: 'Delete roles',
+                },
+                'admin.roles.edit': {
+                    title: 'edit roles',
+                    description: 'Edit role form',
+                },
+                'admin.roles.show': {
+                    title: 'show role',
+                    description: 'View role',
+                },
+                'admin.roles.store': {
+                    title: 'store roles',
+                    description: 'Store roles',
+                },
+                'admin.roles.update': {
+                    title: 'update roles',
+                    description: 'Update roles',
+                },
+                'admin.translations': {
+                    title: 'view translations',
+                    description: 'View translations panel',
+                },
+                'admin.translations.destroy': {
+                    title: 'delete translations',
+                    description: 'Delete translations',
+                },
+                'admin.translations.generate': {
+                    title: 'generate translations with AI',
+                    description: 'Generate translations with AI',
+                },
+                'admin.translations.publish': {
+                    title: 'publish translations',
+                    description: 'Publish and unpublish translations',
+                },
+                'admin.translations.store': {
+                    title: 'store translations',
+                    description: 'Create translations',
+                },
+                'admin.translations.update': {
+                    title: 'update translations',
+                    description: 'Update translations',
+                },
+                'admin.users': {
+                    title: 'view users',
+                    description: 'View users',
+                },
+                'admin.users.assign-roles': {
+                    title: 'assign roles to users',
+                    description: 'Assign roles to users',
+                },
+                'admin.users.block': {
+                    title: 'block user',
+                    description: 'Block user (lifecycle)',
+                },
+                'admin.users.create': {
+                    title: 'create user form',
+                    description: 'Create user form',
+                },
+                'admin.users.delete': {
+                    title: 'delete user',
+                    description: 'Delete user (lifecycle)',
+                },
+                'admin.users.delete-and-block': {
+                    title: 'delete and block user',
+                    description: 'Delete and block user (lifecycle)',
+                },
+                'admin.users.destroy': {
+                    title: 'delete users',
+                    description: 'Delete users',
+                },
+                'admin.users.edit': {
+                    title: 'edit users',
+                    description: 'Edit user form',
+                },
+                'admin.users.store': {
+                    title: 'store users',
+                    description: 'Store users',
+                },
+                'admin.users.suspend': {
+                    title: 'suspend user',
+                    description: 'Suspend user (lifecycle)',
+                },
+                'admin.users.unblock': {
+                    title: 'unblock user',
+                    description: 'Unblock user (lifecycle)',
+                },
+                'admin.users.update': {
+                    title: 'update users',
+                    description: 'Update users',
+                },
+                'api.v1.admin.translations.destroy': {
+                    title: 'translations api destroy',
+                    description: 'API: translations (destroy)',
+                },
+                'api.v1.admin.translations.generate': {
+                    title: 'translations api generate',
+                    description: 'API: translations (generate)',
+                },
+                'api.v1.admin.translations.index': {
+                    title: 'translations api index',
+                    description: 'API: translations (index)',
+                },
+                'api.v1.admin.translations.publish': {
+                    title: 'translations api publish',
+                    description: 'API: translations (publish)',
+                },
+                'api.v1.admin.translations.store': {
+                    title: 'translations api store',
+                    description: 'API: translations (store)',
+                },
+                'api.v1.admin.translations.update': {
+                    title: 'translations api update',
+                    description: 'API: translations (update)',
+                },
+                'scramble.docs.ui': {
+                    title: 'view api documentation',
+                    description: 'View API documentation',
+                },
+                'admin.images.approve': {
+                    title: 'approve images',
+                    description: 'Approve images',
+                },
+                'admin.products.generate-images': {
+                    title: 'generate product images',
+                    description: 'Generate product images',
+                },
+                'admin.products.pending': {
+                    title: 'view pending products',
+                    description: 'View pending products',
+                },
+                'households.products.quick-create': {
+                    title: 'quick create products',
+                    description: 'Quick create products',
+                },
+                'households.products.store': {
+                    title: 'store products',
+                    description: 'Create products',
+                },
+                'admin.registration-blocks.release': {
+                    title: 'release registration blocks',
+                    description: 'Release registration blocks',
+                },
+                'admin.registration-blocks.view': {
+                    title: 'view registration blocks',
+                    description: 'View registration blocks',
+                },
+                'admin.registrations.approve': {
+                    title: 'approve registrations',
+                    description: 'Approve registrations',
+                },
+                'admin.registrations.manage-settings': {
+                    title: 'manage registration settings',
+                    description: 'Manage registration settings',
+                },
+                'admin.registrations.reject': {
+                    title: 'reject registrations',
+                    description: 'Reject registrations',
+                },
+                'admin.registrations.release-rejection': {
+                    title: 'release registration rejections',
+                    description: 'Release registration rejections',
+                },
+                'admin.registrations.view': {
+                    title: 'view registrations',
+                    description: 'View registrations',
+                },
+                'contacts.create': {
+                    title: 'create contacts',
+                    description: 'Create contacts',
+                },
+                'contacts.delete': {
+                    title: 'delete contacts',
+                    description: 'Delete contacts',
+                },
+                'contacts.home.create': {
+                    title: 'create household contacts',
+                    description: 'Create household contacts',
+                },
+                'contacts.home.delete': {
+                    title: 'delete household contacts',
+                    description: 'Delete household contacts',
+                },
+                'contacts.home.update': {
+                    title: 'update household contacts',
+                    description: 'Update household contacts',
+                },
+                'contacts.home.view': {
+                    title: 'view household contacts',
+                    description: 'View household contacts',
+                },
+                'contacts.sources.create': {
+                    title: 'create contact sources',
+                    description: 'Create contact sources',
+                },
+                'contacts.sources.delete': {
+                    title: 'delete contact sources',
+                    description: 'Delete contact sources',
+                },
+                'contacts.sources.sync': {
+                    title: 'sync contact sources',
+                    description: 'Sync contact sources',
+                },
+                'contacts.sources.update': {
+                    title: 'update contact sources',
+                    description: 'Update contact sources',
+                },
+                'contacts.sources.view': {
+                    title: 'view contact sources',
+                    description: 'View contact sources',
+                },
+                'contacts.update': {
+                    title: 'update contacts',
+                    description: 'Update contacts',
+                },
+                'contacts.view': {
+                    title: 'view contacts',
+                    description: 'View contacts',
+                },
+                dashboard: {
+                    title: 'view dashboard',
+                    description: 'View dashboard',
+                },
+                'economy.me.accounts.archive': {
+                    title: 'personal economy accounts archive',
+                    description: 'User private accounts (archive)',
+                },
+                'economy.me.accounts.create': {
+                    title: 'personal economy accounts create',
+                    description: 'User private accounts (create)',
+                },
+                'economy.me.accounts.destroy': {
+                    title: 'personal economy accounts destroy',
+                    description: 'User private accounts (destroy)',
+                },
+                'economy.me.accounts.edit': {
+                    title: 'personal economy accounts edit',
+                    description: 'User private accounts (edit)',
+                },
+                'economy.me.accounts.index': {
+                    title: 'personal economy accounts index',
+                    description: 'User private accounts (index)',
+                },
+                'economy.me.accounts.show': {
+                    title: 'personal economy accounts show',
+                    description: 'User private accounts (show)',
+                },
+                'economy.me.accounts.store': {
+                    title: 'personal economy accounts store',
+                    description: 'User private accounts (store)',
+                },
+                'economy.me.accounts.update': {
+                    title: 'personal economy accounts update',
+                    description: 'User private accounts (update)',
+                },
+                'economy.me.attachments.destroy': {
+                    title: 'personal economy attachments destroy',
+                    description: 'Private transaction attachments (destroy)',
+                },
+                'economy.me.attachments.file': {
+                    title: 'personal economy attachments file',
+                    description: 'Private transaction attachments (file)',
+                },
+                'economy.me.attachments.store': {
+                    title: 'personal economy attachments store',
+                    description: 'Private transaction attachments (store)',
+                },
+                'economy.me.create': {
+                    title: 'create personal economy form',
+                    description: 'Create private transaction form',
+                },
+                'economy.me.destroy': {
+                    title: 'delete personal economy',
+                    description: 'Delete private transaction',
+                },
+                'economy.me.documents.destroy': {
+                    title: 'personal economy api documents destroy',
+                    description: 'API: private documents (destroy)',
+                },
+                'economy.me.documents.index': {
+                    title: 'personal economy api documents index',
+                    description: 'API: private documents (index)',
+                },
+                'economy.me.documents.show': {
+                    title: 'personal economy api documents show',
+                    description: 'API: private documents (show)',
+                },
+                'economy.me.documents.store': {
+                    title: 'personal economy api documents store',
+                    description: 'API: private documents (store)',
+                },
+                'economy.me.documents.update': {
+                    title: 'personal economy api documents update',
+                    description: 'API: private documents (update)',
+                },
+                'economy.me.edit': {
+                    title: 'edit personal economy',
+                    description: 'Edit private transaction',
+                },
+                'economy.me.imports.confirm': {
+                    title: 'personal economy api imports confirm',
+                    description: 'API: confirm private import',
+                },
+                'economy.me.imports.create': {
+                    title: 'Create personal economy import form',
+                    description:
+                        'Open the private economic document import form.',
+                },
+                'economy.me.imports.destroy': {
+                    title: 'personal economy api imports destroy',
+                    description: 'API: private imports (destroy)',
+                },
+                'economy.me.imports.discard': {
+                    title: 'personal economy api imports discard',
+                    description: 'API: discard private import',
+                },
+                'economy.me.imports.index': {
+                    title: 'list personal economy imports',
+                    description: 'List private imports',
+                },
+                'economy.me.imports.reprocess': {
+                    title: 'reprocess personal economy imports',
+                    description: 'Reframe and reanalyze private imports',
+                },
+                'economy.me.imports.retry': {
+                    title: 'personal economy api imports retry',
+                    description: 'API: retry private import',
+                },
+                'economy.me.imports.show': {
+                    title: 'personal economy api imports show',
+                    description: 'API: private imports (show)',
+                },
+                'economy.me.imports.store': {
+                    title: 'personal economy api imports store',
+                    description: 'API: private imports (store)',
+                },
+                'economy.me.imports.update': {
+                    title: 'personal economy api imports update',
+                    description: 'API: private imports (update)',
+                },
+                'economy.me.index': {
+                    title: 'view personal economy',
+                    description: 'View private account summary',
+                },
+                'economy.me.payment-methods.destroy': {
+                    title: 'personal payment methods destroy',
+                    description: 'User payment methods (destroy)',
+                },
+                'economy.me.payment-methods.index': {
+                    title: 'personal payment methods index',
+                    description: 'User payment methods (index)',
+                },
+                'economy.me.payment-methods.show': {
+                    title: 'personal payment methods api show',
+                    description: 'API: user payment methods (show)',
+                },
+                'economy.me.payment-methods.store': {
+                    title: 'personal payment methods store',
+                    description: 'User payment methods (store)',
+                },
+                'economy.me.payment-methods.update': {
+                    title: 'personal payment methods update',
+                    description: 'User payment methods (update)',
+                },
+                'economy.me.show': {
+                    title: 'view personal economy transaction',
+                    description: 'View private transaction',
+                },
+                'economy.me.store': {
+                    title: 'store personal economy',
+                    description: 'Store private transaction',
+                },
+                'economy.me.totals': {
+                    title: 'personal economy api totals',
+                    description: 'API: personal totals',
+                },
+                'economy.me.transactions.destroy': {
+                    title: 'personal economy api transactions destroy',
+                    description: 'API: private transactions (destroy)',
+                },
+                'economy.me.transactions.index': {
+                    title: 'personal economy api transactions index',
+                    description: 'API: private transactions (index)',
+                },
+                'economy.me.transactions.show': {
+                    title: 'personal economy api transactions show',
+                    description: 'API: private transactions (show)',
+                },
+                'economy.me.transactions.store': {
+                    title: 'personal economy api transactions store',
+                    description: 'API: private transactions (store)',
+                },
+                'economy.me.transactions.update': {
+                    title: 'personal economy api transactions update',
+                    description: 'API: private transactions (update)',
+                },
+                'economy.me.update': {
+                    title: 'update personal economy',
+                    description: 'Update private transaction',
+                },
+                'households.economy.attachments.destroy': {
+                    title: 'household economy attachments destroy',
+                    description: 'Household transaction attachments (destroy)',
+                },
+                'households.economy.attachments.file': {
+                    title: 'household economy attachments file',
+                    description: 'Household transaction attachments (file)',
+                },
+                'households.economy.attachments.store': {
+                    title: 'household economy attachments store',
+                    description: 'Household transaction attachments (store)',
+                },
+                'households.economy.create': {
+                    title: 'create economy form',
+                    description: 'Create transaction form',
+                },
+                'households.economy.destroy': {
+                    title: 'delete economy',
+                    description: 'Delete transaction',
+                },
+                'households.economy.documents.destroy': {
+                    title: 'economy api documents destroy',
+                    description: 'API: household documents (destroy)',
+                },
+                'households.economy.documents.index': {
+                    title: 'economy api documents index',
+                    description: 'API: household documents (index)',
+                },
+                'households.economy.documents.show': {
+                    title: 'economy api documents show',
+                    description: 'API: household documents (show)',
+                },
+                'households.economy.documents.store': {
+                    title: 'economy api documents store',
+                    description: 'API: household documents (store)',
+                },
+                'households.economy.documents.update': {
+                    title: 'economy api documents update',
+                    description: 'API: household documents (update)',
+                },
+                'households.economy.edit': {
+                    title: 'edit economy',
+                    description: 'Edit transaction',
+                },
+                'households.economy.imports.confirm': {
+                    title: 'economy api imports confirm',
+                    description: 'API: confirm household import',
+                },
+                'households.economy.imports.create': {
+                    title: 'Create household economy import form',
+                    description:
+                        'Open the household economic document import form.',
+                },
+                'households.economy.imports.destroy': {
+                    title: 'economy api imports destroy',
+                    description: 'API: household imports (destroy)',
+                },
+                'households.economy.imports.discard': {
+                    title: 'economy api imports discard',
+                    description: 'API: discard household import',
+                },
+                'households.economy.imports.index': {
+                    title: 'list household economy imports',
+                    description: 'List household imports',
+                },
+                'households.economy.imports.reprocess': {
+                    title: 'reprocess household economy imports',
+                    description: 'Reframe and reanalyze household imports',
+                },
+                'households.economy.imports.retry': {
+                    title: 'economy api imports retry',
+                    description: 'API: retry household import',
+                },
+                'households.economy.imports.show': {
+                    title: 'economy api imports show',
+                    description: 'API: household imports (show)',
+                },
+                'households.economy.imports.store': {
+                    title: 'economy api imports store',
+                    description: 'API: household imports (store)',
+                },
+                'households.economy.imports.update': {
+                    title: 'economy api imports update',
+                    description: 'API: household imports (update)',
+                },
+                'households.economy.index': {
+                    title: 'view economy',
+                    description: 'View transactions',
+                },
+                'households.economy.show': {
+                    title: 'view economy transaction',
+                    description: 'View transaction',
+                },
+                'households.economy.store': {
+                    title: 'store economy',
+                    description: 'Store transaction',
+                },
+                'households.economy.transactions.destroy': {
+                    title: 'economy api transactions destroy',
+                    description: 'API: household transactions (destroy)',
+                },
+                'households.economy.transactions.index': {
+                    title: 'economy api transactions index',
+                    description: 'API: household transactions (index)',
+                },
+                'households.economy.transactions.show': {
+                    title: 'economy api transactions show',
+                    description: 'API: household transactions (show)',
+                },
+                'households.economy.transactions.store': {
+                    title: 'economy api transactions store',
+                    description: 'API: household transactions (store)',
+                },
+                'households.economy.transactions.update': {
+                    title: 'economy api transactions update',
+                    description: 'API: household transactions (update)',
+                },
+                'households.economy.update': {
+                    title: 'update economy',
+                    description: 'Update transaction',
+                },
+                'households.ai-providers.destroy': {
+                    title: 'delete ai providers',
+                    description: 'Delete household AI providers',
+                },
+                'households.ai-providers.index': {
+                    title: 'view ai providers',
+                    description: 'View household AI providers',
+                },
+                'households.ai-providers.store': {
+                    title: 'create ai providers',
+                    description: 'Create household AI providers',
+                },
+                'households.ai-providers.test': {
+                    title: 'test ai providers',
+                    description: 'Test connection of AI providers',
+                },
+                'households.ai-providers.test-config': {
+                    title: 'test config ai providers',
+                    description:
+                        'Test configuration of AI providers without saving',
+                },
+                'households.ai-providers.update': {
+                    title: 'update ai providers',
+                    description: 'Update household AI providers',
+                },
+                'households.create': {
+                    title: 'create household form',
+                    description: 'Create household form',
+                },
+                'households.destroy': {
+                    title: 'delete households',
+                    description: 'Delete household',
+                },
+                'households.edit': {
+                    title: 'edit households',
+                    description: 'Edit household',
+                },
+                'households.index': {
+                    title: 'view households',
+                    description: 'View households',
+                },
+                'households.invite': {
+                    title: 'invite members',
+                    description: 'Invite members',
+                },
+                'households.invite-links.destroy': {
+                    title: 'revoke household invite links',
+                    description: 'Revoke household invite links',
+                },
+                'households.invite-links.store': {
+                    title: 'create household invite links',
+                    description: 'Create household invite links',
+                },
+                'households.members.permissions': {
+                    title: 'manage member permissions',
+                    description: 'Manage household member permissions',
+                },
+                'households.ownership.transfer': {
+                    title: 'transfer household ownership',
+                    description: 'Transfer household ownership',
+                },
+                'households.remove': {
+                    title: 'remove members',
+                    description: 'Remove members',
+                },
+                'households.settings.edit': {
+                    title: 'edit household settings',
+                    description: 'Edit household settings',
+                },
+                'households.settings.update': {
+                    title: 'update household settings',
+                    description: 'Update household settings',
+                },
+                'households.show': {
+                    title: 'view household',
+                    description: 'View a household',
+                },
+                'households.store': {
+                    title: 'store households',
+                    description: 'Store household',
+                },
+                'households.switch': {
+                    title: 'switch household',
+                    description: 'Switch active household',
+                },
+                'households.update': {
+                    title: 'update households',
+                    description: 'Update household',
+                },
+                'households.lists.create': {
+                    title: 'create lists',
+                    description: 'Create lists form',
+                },
+                'households.lists.destroy': {
+                    title: 'delete lists',
+                    description: 'Delete lists',
+                },
+                'households.lists.edit': {
+                    title: 'edit lists',
+                    description: 'Edit lists form',
+                },
+                'households.lists.index': {
+                    title: 'view lists',
+                    description: 'View lists',
+                },
+                'households.lists.items.destroy': {
+                    title: 'delete list items',
+                    description: 'Delete list items',
+                },
+                'households.lists.items.store': {
+                    title: 'store list items',
+                    description: 'Add list items',
+                },
+                'households.lists.items.update': {
+                    title: 'update list items',
+                    description: 'Update list items',
+                },
+                'households.lists.search-products': {
+                    title: 'search products in list',
+                    description: 'Search products in a list',
+                },
+                'households.lists.search-products.quick-create': {
+                    title: 'quick create and add product',
+                    description: 'Quick create and add product to list',
+                },
+                'households.lists.share': {
+                    title: 'share lists',
+                    description: 'Share lists',
+                },
+                'households.lists.show': {
+                    title: 'view list',
+                    description: 'View a list',
+                },
+                'households.lists.store': {
+                    title: 'store lists',
+                    description: 'Store lists',
+                },
+                'households.lists.update': {
+                    title: 'update lists',
+                    description: 'Update lists',
+                },
+                'sync.changes': {
+                    title: 'read offline changes',
+                    description: 'Read the offline sync delta',
+                },
+                'sync.push': {
+                    title: 'push offline changes',
+                    description: 'Push the batch of offline operations',
+                },
+                'households.recipes.add-to-list': {
+                    title: 'add recipe to list',
+                    description: 'Add recipe ingredients to a list',
+                },
+                'households.recipes.index': {
+                    title: 'view household recipes',
+                    description: 'View household recipes',
+                },
+                'households.recipes.share': {
+                    title: 'share recipes',
+                    description: 'Share recipes with the household',
+                },
+                'households.recipes.unshare': {
+                    title: 'unshare recipes',
+                    description: 'Stop sharing recipes',
+                },
+                'recipes.cook': {
+                    title: 'cook recipe',
+                    description: 'Cooking mode',
+                },
+                'recipes.create': {
+                    title: 'create recipe form',
+                    description: 'Create recipe form',
+                },
+                'recipes.destroy': {
+                    title: 'delete recipes',
+                    description: 'Delete recipes',
+                },
+                'recipes.edit': {
+                    title: 'edit recipe form',
+                    description: 'Edit recipe form',
+                },
+                'recipes.export': {
+                    title: 'export recipes',
+                    description: 'Export recipes',
+                },
+                'recipes.export.cooklang': {
+                    title: 'export cooklang',
+                    description: 'Export Cooklang recipe',
+                },
+                'recipes.fork': {
+                    title: 'fork recipes',
+                    description: 'Fork recipes',
+                },
+                'recipes.import': {
+                    title: 'import recipes',
+                    description: 'Import recipes',
+                },
+                'recipes.import.cooklang': {
+                    title: 'import cooklang',
+                    description: 'Import Cooklang recipe',
+                },
+                'recipes.import.json-ld': {
+                    title: 'import json-ld',
+                    description: 'Import JSON-LD recipe',
+                },
+                'recipes.import.review': {
+                    title: 'review import',
+                    description: 'Review import',
+                },
+                'recipes.index': {
+                    title: 'view my recipes',
+                    description: 'View my recipes',
+                },
+                'recipes.show': {
+                    title: 'view recipe',
+                    description: 'View a recipe',
+                },
+                'recipes.store': {
+                    title: 'store recipes',
+                    description: 'Store recipes',
+                },
+                'recipes.update': {
+                    title: 'update recipes',
+                    description: 'Update recipes',
+                },
+                'jobs-monitor.index': {
+                    title: 'view job monitoring dashboard',
+                    description: 'View job monitoring dashboard',
+                },
+                'jobs-monitor.jobs': {
+                    title: 'view job runs',
+                    description: 'View list of job runs',
+                },
+                'jobs-monitor.retry': {
+                    title: 'retry failed jobs',
+                    description: 'Retry failed jobs',
+                },
+                'jobs-monitor.show': {
+                    title: 'view job run',
+                    description: 'View details of a job run',
+                },
+            },
         },
     },
     recipes: {
