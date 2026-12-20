@@ -407,4 +407,34 @@ class ShoppingListApiTest extends TestCase
         $response->assertForbidden();
         $this->assertModelExists($list);
     }
+
+    public function test_household_list_items_are_returned_in_insertion_order(): void
+    {
+        $list = ShoppingList::factory()->create([
+            'created_by' => $this->user->id,
+            'household_id' => $this->household->id,
+        ]);
+
+        $firstId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+        $secondId = '00000000-0000-4000-8000-000000000000';
+
+        $this->postJson(route('api.v1.households.lists.items.store', [$this->household, $list]), [
+            'id' => $firstId,
+            'custom_name' => 'Leche',
+            'quantity' => 1,
+        ], ['Idempotency-Key' => 'insertion-order-first'])->assertCreated();
+
+        $this->postJson(route('api.v1.households.lists.items.store', [$this->household, $list]), [
+            'id' => $secondId,
+            'custom_name' => 'Pan',
+            'quantity' => 1,
+        ], ['Idempotency-Key' => 'insertion-order-second'])->assertCreated();
+
+        $this->getJson(route('api.v1.households.lists.show', [$this->household, $list]))
+            ->assertOk()
+            ->assertJsonPath('data.items.0.id', $firstId)
+            ->assertJsonPath('data.items.0.custom_name', 'Leche')
+            ->assertJsonPath('data.items.1.id', $secondId)
+            ->assertJsonPath('data.items.1.custom_name', 'Pan');
+    }
 }

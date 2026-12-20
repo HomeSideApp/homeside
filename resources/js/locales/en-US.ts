@@ -2598,10 +2598,6 @@ export default {
                     title: 'quick create and add product',
                     description: 'Quick create and add product to list',
                 },
-                'households.lists.share': {
-                    title: 'share lists',
-                    description: 'Share lists',
-                },
                 'households.lists.show': {
                     title: 'view list',
                     description: 'View a list',

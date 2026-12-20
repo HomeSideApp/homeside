@@ -2621,10 +2621,6 @@ export default {
                     title: 'Creación rápida y añadir producto a lista',
                     description: 'Creación rápida y añadir producto a lista',
                 },
-                'households.lists.share': {
-                    title: 'Compartir listas',
-                    description: 'Compartir listas',
-                },
                 'households.lists.show': {
                     title: 'Ver una lista',
                     description: 'Ver una lista',

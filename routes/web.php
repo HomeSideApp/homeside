@@ -424,23 +424,23 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
 
             // Listas (requiere módulo shopping_lists activo)
             Route::middleware('module:shopping_lists')->group(function () {
-                Route::get('lists', [ShoppingListController::class, 'index'])->middleware('permission:lists.index')->name('lists.index');
-                Route::post('lists', [ShoppingListController::class, 'store'])->middleware('permission:lists.store')->name('lists.store');
-                Route::get('lists/{list}', [ShoppingListController::class, 'show'])->middleware('permission:lists.show')->scopeBindings()->name('lists.show');
-                Route::get('lists/{list}/edit', [ShoppingListController::class, 'edit'])->middleware('permission:lists.edit')->scopeBindings()->name('lists.edit');
-                Route::put('lists/{list}', [ShoppingListController::class, 'update'])->middleware('permission:lists.update')->scopeBindings()->name('lists.update');
-                Route::delete('lists/{list}', [ShoppingListController::class, 'destroy'])->middleware('permission:lists.destroy')->scopeBindings()->name('lists.destroy');
-                Route::post('lists/{list}/items', [ListItemController::class, 'store'])->middleware('permission:lists.items.store')->name('lists.items.store');
+                Route::get('lists', [ShoppingListController::class, 'index'])->middleware('permission:households.lists.index')->name('lists.index');
+                Route::post('lists', [ShoppingListController::class, 'store'])->middleware('permission:households.lists.store')->name('lists.store');
+                Route::get('lists/{list}', [ShoppingListController::class, 'show'])->middleware('permission:households.lists.show')->scopeBindings()->name('lists.show');
+                Route::get('lists/{list}/edit', [ShoppingListController::class, 'edit'])->middleware('permission:households.lists.edit')->scopeBindings()->name('lists.edit');
+                Route::put('lists/{list}', [ShoppingListController::class, 'update'])->middleware('permission:households.lists.update')->scopeBindings()->name('lists.update');
+                Route::delete('lists/{list}', [ShoppingListController::class, 'destroy'])->middleware('permission:households.lists.destroy')->scopeBindings()->name('lists.destroy');
+                Route::post('lists/{list}/items', [ListItemController::class, 'store'])->middleware('permission:households.lists.items.store')->name('lists.items.store');
                 // POST, not PUT: the item carries an `image_url` upload, and only
                 // a POST body is parsed as multipart.
-                Route::post('lists/{list}/items/{item}', [ListItemController::class, 'update'])->middleware('permission:lists.items.update')->name('lists.items.update');
-                Route::delete('lists/{list}/items/{item}', [ListItemController::class, 'destroy'])->middleware('permission:lists.items.destroy')->name('lists.items.destroy');
+                Route::post('lists/{list}/items/{item}', [ListItemController::class, 'update'])->middleware('permission:households.lists.items.update')->name('lists.items.update');
+                Route::delete('lists/{list}/items/{item}', [ListItemController::class, 'destroy'])->middleware('permission:households.lists.items.destroy')->name('lists.items.destroy');
                 Route::get('lists/{list}/items/{item}/image', [ListItemController::class, 'image'])->middleware('auth')->name('lists.items.image');
                 Route::get('lists/{list}/cover', [ShoppingListController::class, 'cover'])->middleware('auth')->name('lists.cover');
 
                 // Búsqueda de productos (Inertia partials)
-                Route::get('lists/{list}/search-products', [WebProductSearchController::class, 'search'])->middleware('permission:lists.search-products')->scopeBindings()->name('lists.search-products');
-                Route::post('lists/{list}/search-products/quick-create', [WebProductSearchController::class, 'quickCreate'])->middleware('permission:lists.search-products.quick-create')->scopeBindings()->name('lists.search-products.quick-create');
+                Route::get('lists/{list}/search-products', [WebProductSearchController::class, 'search'])->middleware('permission:households.lists.search-products')->scopeBindings()->name('lists.search-products');
+                Route::post('lists/{list}/search-products/quick-create', [WebProductSearchController::class, 'quickCreate'])->middleware('permission:households.lists.search-products.quick-create')->scopeBindings()->name('lists.search-products.quick-create');
             });
 
             // Recetas compartidas (requiere módulo recipes activo)
