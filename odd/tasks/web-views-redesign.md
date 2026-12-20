@@ -21,7 +21,7 @@ S7 — Productos de Catálogo view. Design: `/home/developer/new-branding-web/pr
 ## Tasks
 
 - T1 (S1-S6) Categorías de Catálogo header band, DataTable toolbar order/search width, catalog tabs with counts, productsCount prop, locale keys — route: worker — commit: 9c0f3d6
-- T2 (S7) Productos de Catálogo header band, tabs with counts, category filter select, DataTable `#filters-end` slot, locale keys — route: worker — commit:
+- T2 (S7) Productos de Catálogo header band, tabs with counts, category filter select, DataTable `#filters-end` slot, locale keys — route: worker — commit: ee74879
 
 ## Log
 
@@ -30,3 +30,4 @@ L2 (evidence): the page already matches most of the design (columns Nombre/Color
 
 L3 (verification): `types:check`, prettier, eslint, Pint, PHPStan green; `artisan test --filter=Category` 10 passed / 43 assertions; build 7.33s; browser capture in light + dark against the isolated e2e DB (temporary spec, deleted): `storage/app/screenshots/categories-index-{light,dark}.png`. The e2e global setup hung ~20 min behind a stuck scheduled `ai-agents:models-dev:sync` process holding the reset; killing that scheduled sync (pid) let `e2e:reset` finish — no repo change involved. Observed pre-existing quirk in the empty table: the footer reads "Showing to of 0 results" when `from`/`to` are null (DataTable translation with missing placeholders), left untouched.
 L4 (user, verbatim): "si adelante" — go ahead with the next view; continuing with Productos de Catálogo (sibling of Categorías, shares tabs + search), tracked as S7/T2.
+L5 (Productos verification): `types:check`, prettier, eslint green; build 7.38s; `Category` suite untouched; browser capture light + dark with ProductSeeder data in the isolated e2e DB (temporary spec calling `runArtisan(['db:seed','--class=ProductSeeder','--force'])`, deleted): `storage/app/screenshots/products-index-{light,dark}.png` (90 products, 12 categories) and refreshed `categories-index-light.png` with data (12 categories). Select `All categories` trigger label renders correctly. Scheduled `ai-agents:models-dev:sync` was killed before the run to avoid the reset hang seen earlier.
