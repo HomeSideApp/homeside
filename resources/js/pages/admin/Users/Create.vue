@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { Head, Form, Link, setLayoutProps } from '@inertiajs/vue3';
-import { UserPlus } from '@lucide/vue';
-import { computed, ref, watchEffect } from 'vue';
+import { Head, Form, Link } from '@inertiajs/vue3';
+import { ArrowLeft, ChevronRight, UserPlus } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -33,7 +32,7 @@ const props = defineProps<{
     roles: Array<{ id: string; name: string; slug: string }>;
 }>();
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const { can } = useAuthorization();
 const selectedRoles = ref<string[]>(['user']);
 // Empty string means null on the wire (delegate to Policy + entitlement);
@@ -55,29 +54,57 @@ const overrideSelectValue = computed<string>({
     },
 });
 
-watchEffect(() => {
-    setLayoutProps({
-        breadcrumbs: [
-            { title: t('sidebar.users'), href: usersIndex.url() },
-            { title: t('common.actions.create') },
-        ],
-    });
-});
-
 function toggleRole(slug: string, checked: unknown): void {
     selectedRoles.value = checked
         ? [...selectedRoles.value, slug]
         : selectedRoles.value.filter((value) => value !== slug);
+}
+
+function roleDescription(slug: string): string | null {
+    const key = `admin.roles.descriptions.${slug}`;
+
+    return te(key) ? t(key) : null;
 }
 </script>
 
 <template>
     <Head :title="t('admin.users.createTitle')" />
 
-    <div class="flex flex-col gap-6 px-4 py-6 sm:px-8">
-        <div class="mx-auto flex w-full max-w-3xl flex-col gap-6">
-            <Heading :title="t('admin.users.createTitle')" />
+    <div class="flex flex-col">
+        <header
+            class="flex flex-col gap-4 border-b border-border bg-background px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8"
+        >
+            <div class="flex min-w-0 items-center gap-3">
+                <Link
+                    :href="usersIndex.url()"
+                    :aria-label="t('admin.users.backToUsers')"
+                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border bg-card text-foreground hover:bg-secondary"
+                >
+                    <ArrowLeft class="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <div class="min-w-0">
+                    <nav
+                        aria-label="Breadcrumb"
+                        class="flex items-center gap-2 font-caption text-caption text-muted-foreground"
+                    >
+                        <Link :href="usersIndex.url()" class="hover:underline">
+                            {{ t('sidebar.users') }}
+                        </Link>
+                        <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
+                        <span aria-current="page" class="text-foreground">
+                            {{ t('common.actions.create') }}
+                        </span>
+                    </nav>
+                    <h1 class="font-headline text-headline-lg text-foreground">
+                        {{ t('admin.users.createTitle') }}
+                    </h1>
+                </div>
+            </div>
+        </header>
 
+        <main
+            class="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-8"
+        >
             <Card class="gap-0 p-6">
                 <Form
                     :action="store.url()"
@@ -170,10 +197,18 @@ function toggleRole(slug: string, checked: unknown): void {
                                             toggleRole(role.slug, $event)
                                         "
                                     />
-                                    <span
-                                        class="min-w-0 font-label text-label-md text-foreground"
-                                    >
-                                        {{ role.name }}
+                                    <span class="flex min-w-0 flex-col gap-0.5">
+                                        <span
+                                            class="font-label text-label-md text-foreground"
+                                        >
+                                            {{ role.name }}
+                                        </span>
+                                        <span
+                                            v-if="roleDescription(role.slug)"
+                                            class="font-caption text-caption text-pretty text-muted-foreground"
+                                        >
+                                            {{ roleDescription(role.slug) }}
+                                        </span>
                                     </span>
                                 </Label>
                             </div>
@@ -270,6 +305,6 @@ function toggleRole(slug: string, checked: unknown): void {
                     </div>
                 </Form>
             </Card>
-        </div>
+        </main>
     </div>
 </template>

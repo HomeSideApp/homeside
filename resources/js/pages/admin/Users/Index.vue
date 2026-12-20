@@ -16,7 +16,6 @@ import { h, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import IconAction from '@/components/admin/IconAction.vue';
 import DataTable from '@/components/DataTable.vue';
-import Heading from '@/components/Heading.vue';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -81,7 +80,7 @@ defineOptions({
     layout: { breadcrumbs: [{ title: 'Usuarios', href: '/admin/users' }] },
 });
 
-const { t, d } = useI18n();
+const { t, locale } = useI18n();
 const { can } = useAuthorization();
 
 const columnHelper = createColumnHelper<any, User>();
@@ -98,6 +97,14 @@ function approvalLabel(status: string): string {
     return t('admin.users.status.approved');
 }
 
+function formatCreated(value: string): string {
+    return new Intl.DateTimeFormat(locale.value, {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+    }).format(new Date(value));
+}
+
 const columns: ColumnDef<any, User, any>[] = [
     columnHelper.accessor('name', {
         header: ({ column }) =>
@@ -105,12 +112,13 @@ const columns: ColumnDef<any, User, any>[] = [
                 Button,
                 {
                     variant: 'ghost',
+                    class: 'h-auto gap-0.5 px-0 py-0 font-label text-label-md text-foreground hover:bg-transparent has-[>svg]:px-0',
                     onClick: () =>
                         column.toggleSorting(column.getIsSorted() === 'asc'),
                 },
                 () => [
                     t('admin.users.name'),
-                    h(ArrowUpDown, { class: 'ml-2 h-4 w-4' }),
+                    h(ArrowUpDown, { class: 'size-3.5' }),
                 ],
             ),
         cell: ({ row }) => {
@@ -120,7 +128,7 @@ const columns: ColumnDef<any, User, any>[] = [
                 h(
                     'div',
                     {
-                        class: 'flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground',
+                        class: 'w-8 h-8 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center shrink-0',
                     },
                     [
                         h(
@@ -132,7 +140,9 @@ const columns: ColumnDef<any, User, any>[] = [
                 ),
                 h(
                     'span',
-                    { class: 'font-label text-label-md text-foreground' },
+                    {
+                        class: 'max-w-[150px] truncate font-label text-label-md text-foreground',
+                    },
                     name,
                 ),
             ]);
@@ -144,19 +154,20 @@ const columns: ColumnDef<any, User, any>[] = [
                 Button,
                 {
                     variant: 'ghost',
+                    class: 'h-auto gap-0.5 px-0 py-0 font-label text-label-md text-foreground hover:bg-transparent has-[>svg]:px-0',
                     onClick: () =>
                         column.toggleSorting(column.getIsSorted() === 'asc'),
                 },
                 () => [
                     t('admin.users.email'),
-                    h(ArrowUpDown, { class: 'ml-2 h-4 w-4' }),
+                    h(ArrowUpDown, { class: 'size-3.5' }),
                 ],
             ),
         cell: ({ row }) =>
             h(
                 'div',
                 {
-                    class: 'max-w-[210px] truncate text-body-sm text-muted-foreground lowercase',
+                    class: 'max-w-[160px] truncate text-body-sm text-muted-foreground lowercase',
                 },
                 row.getValue('email'),
             ),
@@ -251,12 +262,13 @@ const columns: ColumnDef<any, User, any>[] = [
                 Button,
                 {
                     variant: 'ghost',
+                    class: 'h-auto gap-0.5 px-0 py-0 font-label text-label-md text-foreground hover:bg-transparent has-[>svg]:px-0',
                     onClick: () =>
                         column.toggleSorting(column.getIsSorted() === 'asc'),
                 },
                 () => [
                     t('admin.users.created'),
-                    h(ArrowUpDown, { class: 'ml-2 h-4 w-4' }),
+                    h(ArrowUpDown, { class: 'size-3.5' }),
                 ],
             ),
         cell: ({ row }) =>
@@ -265,7 +277,7 @@ const columns: ColumnDef<any, User, any>[] = [
                 {
                     class: 'font-caption text-caption text-muted-foreground tabular-nums',
                 },
-                d(new Date(row.getValue('created_at')), 'short'),
+                formatCreated(row.getValue('created_at') as string),
             ),
     }),
     columnHelper.display({
@@ -462,19 +474,31 @@ function confirmDelete(): void {
 <template>
     <Head :title="t('admin.users.indexTitle')" />
 
-    <div class="flex flex-col gap-6 px-8 py-6">
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+    <div class="flex flex-col">
+        <header
+            class="flex flex-col gap-3 border-b border-border bg-background px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8"
         >
-            <div class="flex min-w-0 items-start gap-2.5">
-                <Heading
-                    variant="default"
-                    :title="t('admin.users.heading')"
-                    :description="t('admin.users.description')"
-                />
-                <Badge variant="secondary" class="mt-2 shrink-0 tabular-nums">
-                    {{ t('admin.users.count', { count: props.users.total }) }}
-                </Badge>
+            <div class="min-w-0">
+                <div class="flex items-center gap-2.5">
+                    <h1 class="font-headline text-headline-lg text-foreground">
+                        {{ t('admin.users.heading') }}
+                    </h1>
+                    <Badge
+                        variant="secondary"
+                        class="shrink-0 py-0.5 tabular-nums"
+                    >
+                        {{
+                            t('admin.users.count', {
+                                count: props.users.total,
+                            })
+                        }}
+                    </Badge>
+                </div>
+                <p
+                    class="font-body text-body-sm text-pretty text-muted-foreground"
+                >
+                    {{ t('admin.users.description') }}
+                </p>
             </div>
 
             <Button v-if="can('admin.users')" as-child class="shrink-0">
@@ -483,71 +507,80 @@ function confirmDelete(): void {
                     {{ t('admin.users.create') }}
                 </Link>
             </Button>
-        </div>
+        </header>
 
-        <DataTable
-            :columns="columns"
-            :data="users.data"
-            :pagination="{
-                current_page: users.current_page,
-                last_page: users.last_page,
-                per_page: users.per_page,
-                total: users.total,
-                from: users.from,
-                to: users.to,
-            }"
-            :filters="filters"
-            :search-placeholder="t('admin.users.searchPlaceholder')"
+        <main
+            class="mx-auto flex w-full max-w-content-max flex-col gap-5 px-4 py-6 sm:px-8"
         >
-            <template #filters>
-                <nav
-                    class="inline-flex shrink-0 gap-1 rounded-md bg-secondary p-1"
-                    role="tablist"
-                    :aria-label="t('admin.users.tabs.ariaLabel')"
-                >
-                    <Link
-                        :href="usersIndex.url()"
-                        role="tab"
-                        :aria-selected="filters.approval !== 'pending'"
-                        :aria-current="
-                            filters.approval !== 'pending' ? 'page' : undefined
-                        "
-                        class="rounded-sm px-3.5 py-1.5 font-caption text-caption"
-                        :class="
-                            filters.approval !== 'pending'
-                                ? 'bg-card text-foreground shadow-sm'
-                                : 'text-muted-foreground hover:text-foreground'
-                        "
+            <DataTable
+                :columns="columns"
+                :data="users.data"
+                :pagination="{
+                    current_page: users.current_page,
+                    last_page: users.last_page,
+                    per_page: users.per_page,
+                    total: users.total,
+                    from: users.from,
+                    to: users.to,
+                }"
+                :filters="filters"
+                compact
+                :search-placeholder="t('admin.users.searchPlaceholder')"
+            >
+                <template #filters>
+                    <nav
+                        class="inline-flex shrink-0 gap-1 rounded-md bg-secondary p-1"
+                        role="tablist"
+                        :aria-label="t('admin.users.tabs.ariaLabel')"
                     >
-                        {{ t('admin.users.tabs.all') }}
-                    </Link>
-                    <Link
-                        :href="
-                            usersIndex.url({
-                                query: { approval: 'pending' },
-                            })
-                        "
-                        role="tab"
-                        :aria-selected="filters.approval === 'pending'"
-                        :aria-current="
-                            filters.approval === 'pending' ? 'page' : undefined
-                        "
-                        class="rounded-sm px-3.5 py-1.5 font-caption text-caption tabular-nums"
-                        :class="
-                            filters.approval === 'pending'
-                                ? 'bg-card text-foreground shadow-sm'
-                                : 'text-muted-foreground hover:text-foreground'
-                        "
-                    >
-                        {{
-                            t('admin.users.tabs.pending', {
-                                count: props.pendingCount,
-                            })
-                        }}
-                    </Link>
-                </nav>
-            </template>
-        </DataTable>
+                        <Link
+                            :href="usersIndex.url()"
+                            role="tab"
+                            :aria-selected="filters.approval !== 'pending'"
+                            :aria-current="
+                                filters.approval !== 'pending'
+                                    ? 'page'
+                                    : undefined
+                            "
+                            class="rounded-sm px-3.5 py-1.5 font-caption text-caption"
+                            :class="
+                                filters.approval !== 'pending'
+                                    ? 'bg-card text-foreground shadow-sm'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                        >
+                            {{ t('admin.users.tabs.all') }}
+                        </Link>
+                        <Link
+                            :href="
+                                usersIndex.url({
+                                    query: { approval: 'pending' },
+                                })
+                            "
+                            role="tab"
+                            :aria-selected="filters.approval === 'pending'"
+                            :aria-current="
+                                filters.approval === 'pending'
+                                    ? 'page'
+                                    : undefined
+                            "
+                            class="rounded-sm px-3.5 py-1.5 font-caption text-caption tabular-nums"
+                            :class="
+                                filters.approval === 'pending'
+                                    ? 'bg-card text-foreground shadow-sm'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                        >
+                            {{
+                                t('admin.users.tabs.pending', {
+                                    count: props.pendingCount,
+                                })
+                            }}
+                        </Link>
+                    </nav>
+                </template>
+            </DataTable>
+        </main>
     </div>
 
     <Dialog

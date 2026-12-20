@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Form, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Form, Link } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     ChevronDown,
@@ -7,7 +7,7 @@ import {
     Search,
     ShieldPlus,
 } from '@lucide/vue';
-import { computed, reactive, ref, watchEffect } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,15 +35,6 @@ const props = defineProps<{
 const { t } = useI18n();
 const { groupLabel, permissionTitle, permissionDescription } =
     usePermissionCatalog();
-
-watchEffect(() => {
-    setLayoutProps({
-        breadcrumbs: [
-            { title: t('sidebar.roles'), href: rolesIndex.url() },
-            { title: t('common.actions.create') },
-        ],
-    });
-});
 
 // Estado reactivo de permisos: todos desactivados por defecto, indexado por route_name
 const checkedState = reactive<Record<string, boolean>>(

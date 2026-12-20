@@ -1552,6 +1552,16 @@ export default {
             editTitle: 'Edit role',
             viewTitle: 'View role',
             backToRoles: 'Back to roles',
+            descriptions: {
+                admin: 'Full access to users, roles and SaaS settings.',
+                'catalog-manager':
+                    'Manages products, categories and base ingredients.',
+                'translation-manager':
+                    'Edits interface languages and localized texts.',
+                'technical-operator':
+                    'Monitors queues, background jobs and logs.',
+                user: 'Standard access to the app households and lists.',
+            },
             deleteTitle: 'Delete role?',
             deleteDescription:
                 'Delete the role {name}? This action cannot be undone.',
@@ -1602,7 +1612,9 @@ export default {
             searchPlaceholder: 'Search by name or email...',
             create: 'New user',
             createTitle: 'New user',
+            editTitle: 'Edit user',
             createSubmit: 'Create user',
+            backToUsers: 'Back to users',
             unsuspend: 'Unsuspend',
             unblock: 'Unblock',
             blockTitle: 'Block user?',

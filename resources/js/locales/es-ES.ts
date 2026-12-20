@@ -1572,6 +1572,16 @@ export default {
             editTitle: 'Editar rol',
             viewTitle: 'Ver rol',
             backToRoles: 'Volver a Roles',
+            descriptions: {
+                admin: 'Acceso completo a usuarios, roles y ajustes SaaS.',
+                'catalog-manager':
+                    'Administra productos, categorías e ingredientes base.',
+                'translation-manager':
+                    'Edita idiomas y textos localizados de la interfaz.',
+                'technical-operator':
+                    'Supervisa colas, trabajos en segundo plano y registros.',
+                user: 'Acceso estándar a los hogares y listas de la aplicación.',
+            },
             deleteTitle: '¿Eliminar rol?',
             deleteDescription:
                 '¿Eliminar el rol {name}? Esta acción no se puede deshacer.',
@@ -1622,7 +1632,9 @@ export default {
             searchPlaceholder: 'Buscar por nombre o email...',
             create: 'Nuevo usuario',
             createTitle: 'Crear usuario',
+            editTitle: 'Editar usuario',
             createSubmit: 'Crear usuario',
+            backToUsers: 'Volver a Usuarios',
             unsuspend: 'Reactivar',
             unblock: 'Desbloquear',
             blockTitle: '¿Bloquear usuario?',

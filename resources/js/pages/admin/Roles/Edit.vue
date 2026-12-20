@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Form, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Form, Link } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     ChevronDown,
@@ -7,7 +7,7 @@ import {
     Search,
     ShieldPlus,
 } from '@lucide/vue';
-import { computed, reactive, ref, watchEffect } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -50,19 +50,6 @@ const { groupLabel, permissionTitle, permissionDescription } =
     usePermissionCatalog();
 
 const isReadOnly = computed(() => props.role.is_system === true);
-
-watchEffect(() => {
-    setLayoutProps({
-        breadcrumbs: [
-            { title: t('sidebar.roles'), href: rolesIndex.url() },
-            {
-                title: isReadOnly.value
-                    ? t('admin.roles.viewTitle')
-                    : t('common.actions.edit'),
-            },
-        ],
-    });
-});
 
 // Estado reactivo de permisos: { routeName: boolean }
 const checkedState = reactive<Record<string, boolean>>(
