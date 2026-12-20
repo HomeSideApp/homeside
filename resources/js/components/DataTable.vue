@@ -189,15 +189,27 @@ const pageNumbers = computed(() => {
 
 <template>
     <div class="flex flex-col gap-4">
-        <div class="flex items-center gap-2">
-            <slot v-if="hasFilters" name="filters" />
+        <div v-if="hasFilters" class="flex items-center justify-between gap-4">
+            <slot name="filters" />
+            <div class="flex items-center gap-3">
+                <SearchInput
+                    v-model="searchValue"
+                    input-class="w-full sm:w-80 bg-card"
+                    :always-open="Boolean(searchPlaceholder)"
+                    :placeholder="searchPlaceholder"
+                />
+                <slot name="filters-end" />
+            </div>
+        </div>
+        <div v-else class="flex items-center gap-2">
             <SearchInput
                 v-model="searchValue"
-                :class="hasFilters ? 'ml-auto' : 'mr-auto'"
+                class="mr-auto"
                 input-class="w-full sm:w-80 bg-card"
                 :always-open="Boolean(searchPlaceholder)"
                 :placeholder="searchPlaceholder"
             />
+            <slot name="filters-end" />
         </div>
 
         <div class="overflow-hidden rounded-lg border bg-card">

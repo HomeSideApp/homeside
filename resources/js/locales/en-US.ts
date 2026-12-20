@@ -1347,6 +1347,8 @@ export default {
             count: '{count} product | {count} products',
             catalogSections: 'Catalog sections',
             title: 'Products',
+            productsTab: 'Products ({count})',
+            allCategories: 'All categories',
             newProduct: 'New product',
             searchPlaceholder: 'Search product...',
             createTitle: 'New product',

@@ -8,7 +8,6 @@ import { useI18n } from 'vue-i18n';
 import IconAction from '@/components/admin/IconAction.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import DataTable from '@/components/DataTable.vue';
-import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -72,6 +71,45 @@ defineOptions({
 
 const { t } = useI18n();
 const { can } = useAuthorization();
+
+const ALL_CATEGORIES = 'all';
+
+const selectedCategory = computed(
+    () => props.filters.category ?? ALL_CATEGORIES,
+);
+
+const selectedCategoryLabel = computed(
+    () =>
+        props.categories.find(
+            (category) => category.id === props.filters.category,
+        )?.name ?? t('admin.products.allCategories'),
+);
+
+function updateCategoryFilter(value: unknown): void {
+    if (typeof value !== 'string' || value === selectedCategory.value) {
+        return;
+    }
+
+    const query: Record<string, string> = {};
+
+    if (props.filters.search) {
+        query.search = props.filters.search;
+    }
+
+    if (props.filters.perPage) {
+        query.perPage = String(props.filters.perPage);
+    }
+
+    if (value !== ALL_CATEGORIES) {
+        query.category = value;
+    }
+
+    router.get(productsIndex.url(), query, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+}
 
 const allIcons = computed(() => props.icons ?? []);
 const loadingIcons = ref(props.icons === undefined);
@@ -337,23 +375,31 @@ const columns: ColumnDef<any, Product, any>[] = [
 <template>
     <Head :title="t('admin.products.indexTitle')" />
 
-    <div class="flex flex-col gap-6 px-8 py-6">
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+    <div class="flex flex-col">
+        <header
+            class="flex flex-col gap-3 border-b border-border bg-background px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8"
         >
-            <div class="flex min-w-0 items-start gap-2.5">
-                <Heading
-                    variant="small"
-                    :title="t('admin.products.heading')"
-                    :description="t('admin.products.description')"
-                />
-                <Badge variant="secondary" class="mt-0.5 shrink-0 tabular-nums">
-                    {{
-                        t('admin.products.count', {
-                            count: products.total,
-                        })
-                    }}
-                </Badge>
+            <div class="min-w-0">
+                <div class="flex items-center gap-2.5">
+                    <h1 class="font-headline text-headline-lg text-foreground">
+                        {{ t('admin.products.heading') }}
+                    </h1>
+                    <Badge
+                        variant="secondary"
+                        class="shrink-0 py-0.5 tabular-nums"
+                    >
+                        {{
+                            t('admin.products.count', {
+                                count: props.products.total,
+                            })
+                        }}
+                    </Badge>
+                </div>
+                <p
+                    class="font-body text-body-sm text-pretty text-muted-foreground"
+                >
+                    {{ t('admin.products.description') }}
+                </p>
             </div>
 
             <Button
@@ -365,51 +411,81 @@ const columns: ColumnDef<any, Product, any>[] = [
                 <Plus aria-hidden="true" />
                 {{ t('admin.products.newProduct') }}
             </Button>
-        </div>
+        </header>
 
-        <DataTable
-            :columns="columns"
-            :data="products.data"
-            :pagination="{
-                current_page: products.current_page,
-                last_page: products.last_page,
-                per_page: products.per_page,
-                total: products.total,
-                from: products.from,
-                to: products.to,
-            }"
-            :filters="filters"
-            :search-placeholder="t('admin.products.searchPlaceholder')"
+        <main
+            class="mx-auto flex w-full max-w-content-max flex-col gap-5 px-4 py-6 sm:px-8"
         >
-            <template #filters>
-                <nav
-                    class="inline-flex shrink-0 gap-1 rounded-md bg-secondary p-1"
-                    :aria-label="t('admin.products.catalogSections')"
-                >
-                    <Link
-                        :href="productsIndex.url()"
-                        aria-current="page"
-                        class="rounded-sm bg-card px-3.5 py-1.5 font-caption text-caption text-foreground tabular-nums shadow-sm"
+            <DataTable
+                :columns="columns"
+                :data="products.data"
+                :pagination="{
+                    current_page: products.current_page,
+                    last_page: products.last_page,
+                    per_page: products.per_page,
+                    total: products.total,
+                    from: products.from,
+                    to: products.to,
+                }"
+                :filters="filters"
+                :search-placeholder="t('admin.products.searchPlaceholder')"
+            >
+                <template #filters>
+                    <nav
+                        class="inline-flex shrink-0 gap-1 rounded-md bg-secondary p-1"
+                        :aria-label="t('admin.products.catalogSections')"
                     >
-                        {{
-                            t('admin.products.count', {
-                                count: props.products.total,
-                            })
-                        }}
-                    </Link>
-                    <Link
-                        :href="categoriesIndex.url()"
-                        class="rounded-sm px-3.5 py-1.5 font-caption text-caption text-muted-foreground tabular-nums hover:text-foreground"
+                        <Link
+                            :href="productsIndex.url()"
+                            aria-current="page"
+                            class="rounded-sm bg-card px-3.5 py-1.5 font-caption text-caption text-foreground tabular-nums shadow-sm"
+                        >
+                            {{
+                                t('admin.products.productsTab', {
+                                    count: props.products.total,
+                                })
+                            }}
+                        </Link>
+                        <Link
+                            :href="categoriesIndex.url()"
+                            class="rounded-sm px-3.5 py-1.5 font-caption text-caption text-muted-foreground tabular-nums hover:text-foreground"
+                        >
+                            {{
+                                t('admin.categories.categoriesTab', {
+                                    count: props.categories.length,
+                                })
+                            }}
+                        </Link>
+                    </nav>
+                </template>
+
+                <template #filters-end>
+                    <Select
+                        :model-value="selectedCategory"
+                        @update:model-value="updateCategoryFilter"
                     >
-                        {{
-                            t('admin.categories.count', {
-                                count: props.categories.length,
-                            })
-                        }}
-                    </Link>
-                </nav>
-            </template>
-        </DataTable>
+                        <SelectTrigger
+                            class="h-10 w-auto bg-card"
+                            :aria-label="t('admin.products.category')"
+                        >
+                            <SelectValue :placeholder="selectedCategoryLabel" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem :value="ALL_CATEGORIES">
+                                {{ t('admin.products.allCategories') }}
+                            </SelectItem>
+                            <SelectItem
+                                v-for="category in categories"
+                                :key="category.id"
+                                :value="category.id"
+                            >
+                                {{ category.name }}
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+                </template>
+            </DataTable>
+        </main>
     </div>
 
     <Dialog v-model:open="showFormDialog">
