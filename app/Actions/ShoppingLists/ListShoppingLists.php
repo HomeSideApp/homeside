@@ -22,7 +22,9 @@ final class ListShoppingLists
         $query = ShoppingList::query()
             ->with([
                 'creator:id,name',
-                'household:id,name,color,image_url',
+                'household' => fn ($householdQuery) => $householdQuery
+                    ->select(['id', 'name', 'color', 'image_url'])
+                    ->withCount('members'),
             ])
             ->withCount([
                 'items',

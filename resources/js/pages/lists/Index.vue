@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     ArrowRight,
     House,
@@ -13,7 +13,6 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import SearchInput from '@/components/SearchInput.vue';
 import { Badge } from '@/components/ui/badge';
@@ -56,6 +55,7 @@ import {
     store as storeHouseholdList,
 } from '@/routes/households/lists';
 import {
+    index as listsIndex,
     show as showPersonalList,
     store as storePersonalList,
 } from '@/routes/lists';
@@ -68,6 +68,7 @@ interface HouseholdSummary {
     color: string | null;
     image_url: string | null;
     can_write?: boolean;
+    members_count?: number;
 }
 
 const LIST_ICONS = [
@@ -86,6 +87,7 @@ interface ShoppingListSummary {
     icon?: string | null;
     cover_image_url?: string | null;
     created_at: string;
+    updated_at?: string | null;
     items_count: number;
     pending_items_count: number;
     creator: { id: string; name: string };
@@ -104,11 +106,53 @@ const props = defineProps<{
     };
 }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const page = usePage();
+
+const ALL_HOUSEHOLDS = 'all';
 
 const search = ref(props.filters.search);
 const scope = ref<ListScope>(props.filters.scope);
 const showCreateDialog = ref(false);
+
+const currentUserId = computed(() => String(page.props.auth.user?.id ?? ''));
+
+const selectedHousehold = computed(
+    () => props.filters.household ?? ALL_HOUSEHOLDS,
+);
+
+const selectedHouseholdLabel = computed(
+    () =>
+        props.households.find(
+            (household) => household.id === props.filters.household,
+        )?.name ?? t('lists.index.filters.allHouseholds'),
+);
+
+function updateHouseholdFilter(value: unknown): void {
+    if (typeof value !== 'string' || value === selectedHousehold.value) {
+        return;
+    }
+
+    const query: Record<string, string> = {};
+
+    if (search.value) {
+        query.search = search.value;
+    }
+
+    if (scope.value !== 'all') {
+        query.scope = scope.value;
+    }
+
+    if (value !== ALL_HOUSEHOLDS) {
+        query.household = value;
+    }
+
+    router.get(listsIndex.url(), query, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+}
 
 function createListUrl(): string {
     return form.scope === 'personal'
@@ -247,6 +291,46 @@ function listIconComponent(icon?: string | null) {
     return LIST_ICONS.find((option) => option.name === icon)?.component ?? null;
 }
 
+function dayStart(date: Date): number {
+    return new Date(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate(),
+    ).getTime();
+}
+
+function updatedLabel(updatedAt: string): string {
+    const date = new Date(updatedAt);
+    const now = new Date();
+    const day = dayStart(date);
+
+    if (day === dayStart(now)) {
+        return t('lists.index.updatedToday');
+    }
+
+    const yesterday = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() - 1,
+    );
+
+    if (day === dayStart(yesterday)) {
+        return t('lists.index.updatedYesterday');
+    }
+
+    return new Intl.DateTimeFormat(locale.value, {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+    }).format(date);
+}
+
+function personalCreatorName(list: ShoppingListSummary): string {
+    return String(list.creator.id) === currentUserId.value
+        ? t('lists.index.you')
+        : list.creator.name;
+}
+
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Listas', href: '/lists' }] },
 });
@@ -255,23 +339,31 @@ defineOptions({
 <template>
     <Head :title="t('lists.index.title')" />
 
-    <div class="flex flex-col gap-6 px-4 py-6 sm:px-8">
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+    <div class="flex flex-col">
+        <header
+            class="flex flex-col gap-3 border-b border-border bg-background px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8"
         >
-            <div class="flex min-w-0 items-start gap-2.5">
-                <Heading
-                    variant="small"
-                    :title="t('lists.index.title')"
-                    :description="t('lists.index.description')"
-                />
-                <Badge variant="secondary" class="mt-0.5 shrink-0 tabular-nums">
-                    {{
-                        t('lists.index.results', {
-                            count: filteredLists.length,
-                        })
-                    }}
-                </Badge>
+            <div class="min-w-0">
+                <div class="flex items-center gap-2.5">
+                    <h1 class="font-headline text-headline-lg text-foreground">
+                        {{ t('lists.index.title') }}
+                    </h1>
+                    <Badge
+                        variant="secondary"
+                        class="shrink-0 py-0.5 tabular-nums"
+                    >
+                        {{
+                            t('lists.index.results', {
+                                count: filteredLists.length,
+                            })
+                        }}
+                    </Badge>
+                </div>
+                <p
+                    class="font-body text-body-sm text-pretty text-muted-foreground"
+                >
+                    {{ t('lists.index.description') }}
+                </p>
             </div>
 
             <div class="flex shrink-0 flex-nowrap items-center gap-2.5">
@@ -298,224 +390,262 @@ defineOptions({
                     {{ t('lists.index.newList') }}
                 </Button>
             </div>
-        </div>
+        </header>
 
-        <Card class="gap-0 py-5">
-            <CardContent
-                class="flex flex-col gap-4 sm:flex-row sm:items-center"
-            >
-                <div class="min-w-0 flex-1">
-                    <SearchInput
-                        v-model="search"
-                        always-open
-                        input-class="w-full"
-                        :placeholder="
-                            t('lists.index.filters.searchPlaceholder')
-                        "
-                    />
-                </div>
-
-                <div
-                    class="inline-flex shrink-0 gap-1 rounded-md bg-secondary p-1"
-                    role="tablist"
-                    :aria-label="t('lists.index.filters.typeLabel')"
+        <main
+            class="mx-auto flex w-full max-w-content-max flex-col gap-5 px-4 py-6 sm:px-8"
+        >
+            <Card class="gap-0 py-5">
+                <CardContent
+                    class="flex flex-col gap-4 sm:flex-row sm:items-center"
                 >
-                    <button
-                        v-for="tab in scopeTabs"
-                        :key="tab.value"
-                        type="button"
-                        role="tab"
-                        :aria-selected="scope === tab.value"
-                        class="rounded-sm px-3 py-1.5 font-caption text-caption"
-                        :class="
-                            scope === tab.value
-                                ? 'bg-card text-foreground shadow-sm'
-                                : 'text-muted-foreground hover:text-foreground'
-                        "
-                        @click="scope = tab.value"
-                    >
-                        {{ tab.label }}
-                    </button>
-                </div>
-            </CardContent>
-        </Card>
-
-        <Empty v-if="lists.length === 0" class="border">
-            <EmptyHeader>
-                <EmptyMedia variant="icon">
-                    <ShoppingBasket />
-                </EmptyMedia>
-                <EmptyTitle>{{ t('lists.index.emptyTitle') }}</EmptyTitle>
-                <EmptyDescription>
-                    {{ t('lists.index.emptyDescription') }}
-                </EmptyDescription>
-            </EmptyHeader>
-        </Empty>
-
-        <section
-            v-else-if="filteredLists.length === 0"
-            class="flex flex-col items-center gap-3 rounded-lg border border-border bg-card p-8 text-center"
-        >
-            <div
-                class="flex size-12 items-center justify-center rounded-full bg-secondary text-primary"
-            >
-                <SearchX class="size-5" aria-hidden="true" />
-            </div>
-            <div>
-                <p class="font-label text-label-md text-foreground">
-                    {{ t('lists.index.noMatchesTitle') }}
-                </p>
-                <p class="mt-1 font-body text-body-sm text-muted-foreground">
-                    {{ t('lists.index.noMatchesDescription') }}
-                </p>
-            </div>
-            <Button type="button" variant="secondary" @click="resetFilters">
-                {{ t('lists.index.resetFilters') }}
-            </Button>
-        </section>
-
-        <div
-            v-else
-            class="grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-3"
-        >
-            <Card
-                v-for="list in filteredLists"
-                :key="list.id"
-                class="justify-between gap-0 overflow-hidden py-0 transition-colors hover:border-primary"
-            >
-                <div>
-                    <div
-                        class="relative h-32 w-full overflow-hidden bg-secondary"
-                    >
-                        <img
-                            v-if="list.cover_image_url"
-                            :src="list.cover_image_url"
-                            :alt="list.name"
-                            class="size-full object-cover"
+                    <div class="min-w-0 flex-1">
+                        <SearchInput
+                            v-model="search"
+                            always-open
+                            input-class="w-full"
+                            :placeholder="
+                                t('lists.index.filters.searchPlaceholder')
+                            "
                         />
-                        <div
-                            v-else
-                            class="flex size-full items-center justify-center"
-                        >
-                            <div
-                                class="flex size-14 items-center justify-center rounded-full border border-border bg-card text-foreground"
-                            >
-                                <component
-                                    :is="listIconComponent(list.icon)"
-                                    v-if="listIconComponent(list.icon)"
-                                    class="size-7"
-                                    aria-hidden="true"
-                                />
-                                <LockKeyhole
-                                    v-else-if="!list.household"
-                                    class="size-7"
-                                    aria-hidden="true"
-                                />
-                                <ShoppingBasket
-                                    v-else
-                                    class="size-7"
-                                    aria-hidden="true"
-                                />
-                            </div>
-                        </div>
-                        <Badge
-                            variant="secondary"
-                            class="absolute top-3 right-3 gap-1.5 bg-card text-foreground shadow-sm"
-                        >
-                            <LockKeyhole
-                                v-if="!list.household"
-                                class="size-3.5 text-muted-foreground"
-                                aria-hidden="true"
-                            />
-                            <House
-                                v-else
-                                class="size-3.5 text-primary"
-                                aria-hidden="true"
-                            />
-                            {{
-                                list.household
-                                    ? t('lists.household')
-                                    : t('lists.index.personalBadge')
-                            }}
-                        </Badge>
                     </div>
 
-                    <CardHeader class="gap-3 p-5 pb-0">
-                        <div class="min-w-0">
-                            <CardTitle class="truncate">
-                                {{ list.name }}
-                            </CardTitle>
-                            <CardDescription class="truncate">
-                                {{
-                                    list.description ||
-                                    (list.household
-                                        ? list.household.name
-                                        : t('lists.index.personalOwner'))
-                                }}
-                            </CardDescription>
-                        </div>
-                    </CardHeader>
+                    <div
+                        class="inline-flex shrink-0 gap-1 rounded-md bg-secondary p-1"
+                        role="tablist"
+                        :aria-label="t('lists.index.filters.typeLabel')"
+                    >
+                        <button
+                            v-for="tab in scopeTabs"
+                            :key="tab.value"
+                            type="button"
+                            role="tab"
+                            :aria-selected="scope === tab.value"
+                            class="rounded-sm px-3 py-1.5 font-caption text-caption"
+                            :class="
+                                scope === tab.value
+                                    ? 'bg-card text-foreground shadow-sm'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                            @click="scope = tab.value"
+                        >
+                            {{ tab.label }}
+                        </button>
+                    </div>
 
-                    <CardContent class="flex flex-col gap-3 p-5 pt-3">
-                        <div class="flex flex-wrap items-center gap-2">
+                    <Select
+                        :model-value="selectedHousehold"
+                        @update:model-value="updateHouseholdFilter"
+                    >
+                        <SelectTrigger class="h-10 w-52 shrink-0 bg-card">
+                            <SelectValue
+                                :placeholder="selectedHouseholdLabel"
+                            />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem :value="ALL_HOUSEHOLDS">
+                                {{ t('lists.index.filters.allHouseholds') }}
+                            </SelectItem>
+                            <SelectItem
+                                v-for="household in households"
+                                :key="household.id"
+                                :value="household.id"
+                            >
+                                {{ household.name }}
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+                </CardContent>
+            </Card>
+
+            <Empty v-if="lists.length === 0" class="border">
+                <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                        <ShoppingBasket />
+                    </EmptyMedia>
+                    <EmptyTitle>{{ t('lists.index.emptyTitle') }}</EmptyTitle>
+                    <EmptyDescription>
+                        {{ t('lists.index.emptyDescription') }}
+                    </EmptyDescription>
+                </EmptyHeader>
+            </Empty>
+
+            <section
+                v-else-if="filteredLists.length === 0"
+                class="flex flex-col items-center gap-3 rounded-lg border border-border bg-card p-8 text-center"
+            >
+                <div
+                    class="flex size-12 items-center justify-center rounded-full bg-secondary text-primary"
+                >
+                    <SearchX class="size-5" aria-hidden="true" />
+                </div>
+                <div>
+                    <p class="font-label text-label-md text-foreground">
+                        {{ t('lists.index.noMatchesTitle') }}
+                    </p>
+                    <p
+                        class="mt-1 font-body text-body-sm text-muted-foreground"
+                    >
+                        {{ t('lists.index.noMatchesDescription') }}
+                    </p>
+                </div>
+                <Button type="button" variant="secondary" @click="resetFilters">
+                    {{ t('lists.index.resetFilters') }}
+                </Button>
+            </section>
+
+            <div
+                v-else
+                class="grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-3"
+            >
+                <Card
+                    v-for="list in filteredLists"
+                    :key="list.id"
+                    class="justify-between gap-0 overflow-hidden py-0 transition-colors hover:border-primary"
+                >
+                    <div>
+                        <div
+                            class="relative h-32 w-full overflow-hidden bg-secondary"
+                        >
+                            <img
+                                v-if="list.cover_image_url"
+                                :src="list.cover_image_url"
+                                :alt="list.name"
+                                class="size-full object-cover"
+                            />
+                            <div
+                                v-else
+                                class="flex size-full items-center justify-center"
+                            >
+                                <div
+                                    class="flex size-14 items-center justify-center rounded-full border border-border bg-card text-foreground"
+                                >
+                                    <component
+                                        :is="listIconComponent(list.icon)"
+                                        v-if="listIconComponent(list.icon)"
+                                        class="size-7"
+                                        aria-hidden="true"
+                                    />
+                                    <LockKeyhole
+                                        v-else-if="!list.household"
+                                        class="size-7"
+                                        aria-hidden="true"
+                                    />
+                                    <ShoppingBasket
+                                        v-else
+                                        class="size-7"
+                                        aria-hidden="true"
+                                    />
+                                </div>
+                            </div>
                             <Badge
                                 variant="secondary"
-                                class="gap-1.5 px-2.5 py-1"
-                                :class="
-                                    list.pending_items_count > 0
-                                        ? 'bg-accent text-accent-foreground'
-                                        : 'bg-secondary text-secondary-foreground'
-                                "
+                                class="absolute top-3 right-3 gap-1.5 bg-card text-foreground shadow-sm"
                             >
-                                <ShoppingBasket
-                                    class="size-3.5"
+                                <LockKeyhole
+                                    v-if="!list.household"
+                                    class="size-3.5 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                                <House
+                                    v-else
+                                    class="size-3.5 text-primary"
                                     aria-hidden="true"
                                 />
                                 {{
-                                    t('lists.index.pendingCount', {
-                                        count: list.pending_items_count,
-                                    })
-                                }}
-                            </Badge>
-                            <Badge
-                                v-if="checkedItemsCount(list) > 0"
-                                variant="secondary"
-                                class="px-2.5 py-1"
-                            >
-                                {{
-                                    t('lists.index.inCart', {
-                                        count: checkedItemsCount(list),
-                                    })
+                                    list.household
+                                        ? t('lists.household')
+                                        : t('lists.index.personalBadge')
                                 }}
                             </Badge>
                         </div>
-                        <p
-                            class="font-caption text-caption text-muted-foreground"
-                        >
-                            {{
-                                t('lists.index.createdBy', {
-                                    name: list.creator.name,
-                                })
-                            }}
-                        </p>
-                    </CardContent>
-                </div>
 
-                <CardFooter class="px-5 pt-2 pb-5">
-                    <Button
-                        v-can="'households.lists.show'"
-                        :variant="list.household ? 'default' : 'secondary'"
-                        class="w-full"
-                        as-child
-                    >
-                        <Link :href="showList(list)">
-                            {{ t('lists.index.view') }}
-                            <ArrowRight aria-hidden="true" />
-                        </Link>
-                    </Button>
-                </CardFooter>
-            </Card>
-        </div>
+                        <CardHeader class="gap-3 p-5 pb-0">
+                            <div class="min-w-0">
+                                <CardTitle class="truncate">
+                                    {{ list.name }}
+                                </CardTitle>
+                                <CardDescription class="truncate">
+                                    {{
+                                        list.household
+                                            ? `${list.household.name} · ${list.creator.name}`
+                                            : t('lists.index.personalSubtitle')
+                                    }}
+                                </CardDescription>
+                            </div>
+                        </CardHeader>
+
+                        <CardContent class="flex flex-col gap-3 p-5 pt-3">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <Badge
+                                    variant="secondary"
+                                    class="gap-1.5 px-2.5 py-1"
+                                    :class="
+                                        list.pending_items_count > 0
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'bg-secondary text-secondary-foreground'
+                                    "
+                                >
+                                    <ShoppingBasket
+                                        class="size-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    {{
+                                        t('lists.index.pendingCount', {
+                                            count: list.pending_items_count,
+                                        })
+                                    }}
+                                </Badge>
+                                <Badge
+                                    v-if="checkedItemsCount(list) > 0"
+                                    variant="secondary"
+                                    class="px-2.5 py-1"
+                                >
+                                    {{
+                                        t('lists.index.inCart', {
+                                            count: checkedItemsCount(list),
+                                        })
+                                    }}
+                                </Badge>
+                            </div>
+                            <p
+                                class="font-caption text-caption text-muted-foreground"
+                            >
+                                {{
+                                    list.household
+                                        ? t('lists.index.updatedMembers', {
+                                              updated: updatedLabel(
+                                                  list.updated_at ??
+                                                      list.created_at,
+                                              ),
+                                              count:
+                                                  list.household
+                                                      .members_count ?? 0,
+                                          })
+                                        : t('lists.index.privateCaption', {
+                                              name: personalCreatorName(list),
+                                          })
+                                }}
+                            </p>
+                        </CardContent>
+                    </div>
+
+                    <CardFooter class="px-5 pt-2 pb-5">
+                        <Button
+                            v-can="'households.lists.show'"
+                            variant="default"
+                            class="w-full"
+                            as-child
+                        >
+                            <Link :href="showList(list)">
+                                {{ t('lists.index.view') }}
+                                <ArrowRight aria-hidden="true" />
+                            </Link>
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </div>
+        </main>
     </div>
 
     <Dialog v-model:open="showCreateDialog">
