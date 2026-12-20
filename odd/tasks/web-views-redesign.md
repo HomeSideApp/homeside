@@ -18,7 +18,7 @@ S6 — Verification: `vendor/bin/sail npm run types:check`, `vendor/bin/sail npx
 
 ## Tasks
 
-- T1 (S1-S6) Categorías de Catálogo header band, DataTable toolbar order/search width, catalog tabs with counts, productsCount prop, locale keys — route: worker — commit: 74979c2
+- T1 (S1-S6) Categorías de Catálogo header band, DataTable toolbar order/search width, catalog tabs with counts, productsCount prop, locale keys — route: worker — commit: 9c0f3d6
 
 ## Log
 
