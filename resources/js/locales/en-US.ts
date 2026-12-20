@@ -1101,6 +1101,7 @@ export default {
             title: 'Edit product details',
             general: 'Purchase information',
             settings: 'Configuration',
+            product: 'Product',
             quantity: 'Quantity',
             notes: 'Notes',
             notesPlaceholder: 'Brand, size or preference...',

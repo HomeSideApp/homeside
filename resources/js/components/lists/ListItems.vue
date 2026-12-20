@@ -76,7 +76,7 @@ const pendingItems = computed(() =>
             v-if="pendingItems.length > 0"
             :class="
                 viewMode === 'grid'
-                    ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4'
+                    ? 'grid grid-cols-4 gap-3'
                     : 'grid grid-cols-1 gap-2.5 sm:grid-cols-2'
             "
         >

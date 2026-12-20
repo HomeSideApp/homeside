@@ -268,10 +268,10 @@ function removeImage() {
                     <DialogTitle
                         class="truncate font-title text-title-md text-foreground"
                     >
-                        {{ itemName }}
+                        {{ t('lists.productDetail.title') }}
                     </DialogTitle>
                     <DialogDescription class="sr-only">
-                        {{ t('lists.productDetail.title') }}
+                        {{ itemName }}
                     </DialogDescription>
                 </div>
                 <DialogClose as-child>
@@ -289,7 +289,7 @@ function removeImage() {
 
             <!-- Prominent product image visible across all tabs -->
             <div
-                class="relative flex h-40 w-full shrink-0 items-center justify-center overflow-hidden border-b border-border bg-secondary"
+                class="relative flex h-40 w-full shrink-0 items-center justify-center gap-4 overflow-hidden border-b border-border bg-secondary"
                 @dragover.prevent
                 @drop="handleImageDrop"
             >
@@ -325,14 +325,13 @@ function removeImage() {
                     />
                 </div>
 
-                <div class="absolute right-3 bottom-3 flex items-center gap-2">
+                <div
+                    class="absolute top-1/2 right-4 flex -translate-y-1/2 items-center gap-2"
+                >
                     <label
-                        class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-3 font-caption text-caption text-foreground shadow-sm hover:bg-muted"
+                        class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-3 font-caption text-caption text-foreground hover:bg-muted"
                     >
-                        <Camera
-                            class="size-3.5 text-primary"
-                            aria-hidden="true"
-                        />
+                        <Camera class="size-3.5" aria-hidden="true" />
                         <span>{{ t('lists.productDetail.uploadPhoto') }}</span>
                         <input
                             type="file"
@@ -345,7 +344,7 @@ function removeImage() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        class="h-9 shadow-sm"
+                        class="h-9 px-2.5 font-caption text-caption text-muted-foreground hover:bg-secondary"
                         :disabled="!imageUrl || isUploading"
                         @click="removeImage"
                     >
@@ -374,18 +373,36 @@ function removeImage() {
                             class="mt-4 flex flex-col gap-4"
                         >
                             <FieldGroup>
-                                <Field>
-                                    <FieldLabel>
-                                        {{ t('lists.productDetail.quantity') }}
-                                    </FieldLabel>
-                                    <QuantityStepper
-                                        :model-value="form.quantity"
-                                        :min="0.01"
-                                        :step="0.01"
-                                        editable
-                                        @update:model-value="setQuantity"
-                                    />
-                                </Field>
+                                <div class="grid grid-cols-5 gap-3">
+                                    <Field class="col-span-3">
+                                        <FieldLabel>
+                                            {{
+                                                t('lists.productDetail.product')
+                                            }}
+                                        </FieldLabel>
+                                        <Input
+                                            :model-value="itemName"
+                                            readonly
+                                            class="bg-background"
+                                        />
+                                    </Field>
+                                    <Field class="col-span-2">
+                                        <FieldLabel>
+                                            {{
+                                                t(
+                                                    'lists.productDetail.quantity',
+                                                )
+                                            }}
+                                        </FieldLabel>
+                                        <QuantityStepper
+                                            :model-value="form.quantity"
+                                            :min="0.01"
+                                            :step="0.01"
+                                            editable
+                                            @update:model-value="setQuantity"
+                                        />
+                                    </Field>
+                                </div>
 
                                 <Field>
                                     <FieldLabel>

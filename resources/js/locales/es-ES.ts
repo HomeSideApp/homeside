@@ -1122,6 +1122,7 @@ export default {
             title: 'Editar detalles del producto',
             general: 'Información de compra',
             settings: 'Configuración',
+            product: 'Producto',
             quantity: 'Cantidad',
             notes: 'Notas',
             notesPlaceholder: 'Marca, tamaño o preferencia...',

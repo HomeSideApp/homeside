@@ -85,12 +85,12 @@ function addProduct(product: ListProduct) {
                             aria-hidden="true"
                         />
                         <span
-                            class="truncate font-label text-label-md text-foreground"
+                            class="min-w-0 truncate font-label text-label-md text-foreground"
                         >
                             {{ category.name }}
                         </span>
                         <span
-                            class="font-caption text-caption text-muted-foreground"
+                            class="shrink-0 font-caption text-caption whitespace-nowrap text-muted-foreground"
                         >
                             {{
                                 t('lists.categories.productCount', {
@@ -101,7 +101,7 @@ function addProduct(product: ListProduct) {
                     </div>
                     <template #icon>
                         <ChevronRight
-                            class="size-4 shrink-0 text-muted-foreground transition-transform [[data-state=open]>&]:rotate-90"
+                            class="size-4 shrink-0 text-primary transition-transform [[data-state=open]>&]:rotate-90"
                             aria-hidden="true"
                         />
                     </template>
