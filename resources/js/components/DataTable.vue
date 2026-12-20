@@ -191,7 +191,8 @@ const pageNumbers = computed(() => {
             <SearchInput
                 v-model="searchValue"
                 class="mr-auto"
-                input-class="w-full sm:w-64"
+                input-class="w-full sm:w-64 bg-card"
+                :always-open="Boolean(searchPlaceholder)"
                 :placeholder="searchPlaceholder"
             />
             <slot name="filters" />
@@ -289,54 +290,68 @@ const pageNumbers = computed(() => {
                         })
                     }}
                 </div>
-                <div class="flex items-center gap-1">
-                    <Button
-                        variant="outline"
-                        size="xs"
-                        class="h-7 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-secondary dark:bg-card"
-                        :disabled="pagination.current_page <= 1"
-                        @click="goToPage(pagination.current_page - 1)"
-                    >
-                        {{ $t('common.pagination.previous') }}
-                    </Button>
-                    <template
-                        v-for="(pageNum, index) in pageNumbers"
-                        :key="index"
-                    >
-                        <span
-                            v-if="pageNum === '...'"
-                            class="px-1.5 text-muted-foreground"
-                            >...</span
-                        >
+                <div class="flex items-center gap-3">
+                    <span class="tabular-nums">
+                        {{ $t('common.pagination.rowsPerPage') }}:
+                        {{ pagination.per_page }}
+                    </span>
+                    <span class="tabular-nums">
+                        {{
+                            $t('common.pagination.page', {
+                                current: pagination.current_page,
+                                last: pagination.last_page,
+                            })
+                        }}
+                    </span>
+                    <div class="flex items-center gap-1">
                         <Button
-                            v-else
-                            :variant="
-                                pageNum === pagination.current_page
-                                    ? 'default'
-                                    : 'outline'
-                            "
+                            variant="outline"
                             size="xs"
-                            :class="
-                                pageNum === pagination.current_page
-                                    ? 'h-7 rounded-md px-2.5'
-                                    : 'h-7 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-secondary dark:bg-card'
-                            "
-                            @click="goToPage(pageNum as number)"
+                            class="h-7 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-secondary dark:bg-card"
+                            :disabled="pagination.current_page <= 1"
+                            @click="goToPage(pagination.current_page - 1)"
                         >
-                            {{ pageNum }}
+                            {{ $t('common.pagination.previous') }}
                         </Button>
-                    </template>
-                    <Button
-                        variant="outline"
-                        size="xs"
-                        class="h-7 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-secondary dark:bg-card"
-                        :disabled="
-                            pagination.current_page >= pagination.last_page
-                        "
-                        @click="goToPage(pagination.current_page + 1)"
-                    >
-                        {{ $t('common.pagination.next') }}
-                    </Button>
+                        <template
+                            v-for="(pageNum, index) in pageNumbers"
+                            :key="index"
+                        >
+                            <span
+                                v-if="pageNum === '...'"
+                                class="px-1.5 text-muted-foreground"
+                                >...</span
+                            >
+                            <Button
+                                v-else
+                                :variant="
+                                    pageNum === pagination.current_page
+                                        ? 'default'
+                                        : 'outline'
+                                "
+                                size="xs"
+                                :class="
+                                    pageNum === pagination.current_page
+                                        ? 'h-7 rounded-md px-2.5'
+                                        : 'h-7 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-secondary dark:bg-card'
+                                "
+                                @click="goToPage(pageNum as number)"
+                            >
+                                {{ pageNum }}
+                            </Button>
+                        </template>
+                        <Button
+                            variant="outline"
+                            size="xs"
+                            class="h-7 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-secondary dark:bg-card"
+                            :disabled="
+                                pagination.current_page >= pagination.last_page
+                            "
+                            @click="goToPage(pagination.current_page + 1)"
+                        >
+                            {{ $t('common.pagination.next') }}
+                        </Button>
+                    </div>
                 </div>
             </div>
         </div>
