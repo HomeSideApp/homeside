@@ -58,10 +58,12 @@ const props = withDefaults(
         routeUrl?: string;
         rowClass?: (row: TData) => string;
         showPageSize?: boolean;
+        compact?: boolean;
     }>(),
     {
         searchPlaceholder: '',
         showPageSize: true,
+        compact: false,
     },
 );
 
@@ -252,6 +254,7 @@ const pageNumbers = computed(() => {
                         <TableHead
                             v-for="header in headerGroup.headers"
                             :key="header.id"
+                            :class="compact ? 'px-3' : undefined"
                         >
                             <FlexRender
                                 v-if="!header.isPlaceholder"
@@ -271,6 +274,7 @@ const pageNumbers = computed(() => {
                             <TableCell
                                 v-for="cell in row.getVisibleCells()"
                                 :key="cell.id"
+                                :class="compact ? 'px-3' : undefined"
                             >
                                 <FlexRender
                                     :render="cell.column.columnDef.cell"
@@ -284,6 +288,9 @@ const pageNumbers = computed(() => {
                             <TableCell
                                 :colspan="columns.length"
                                 class="h-24 text-center"
+                                :class="
+                                    compact ? 'px-3 text-center' : undefined
+                                "
                             >
                                 {{ $t('common.states.noResults') }}
                             </TableCell>
