@@ -1302,6 +1302,8 @@ export default {
                 'Organize the categories and base products available for all shopping lists.',
             count: '{count} category | {count} categories',
             catalogSections: 'Catalog sections',
+            productsTab: 'Products ({count})',
+            categoriesTab: 'Categories ({count})',
             viewProducts: 'View products in {name}',
             title: 'Categories',
             create: 'New category',

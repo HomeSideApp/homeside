@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreCategoryRequest;
 use App\Http\Requests\Admin\UpdateCategoryRequest;
 use App\Models\Category;
+use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -42,6 +43,7 @@ class AdminCategoryController extends Controller
         return Inertia::render('admin/Categories/Index', [
             'categories' => $categories,
             'filters' => $request->only(['search', 'perPage']),
+            'productsCount' => Product::count(),
         ]);
     }
 

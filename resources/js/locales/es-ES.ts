@@ -1322,6 +1322,8 @@ export default {
                 'Organiza las categorías y los productos base disponibles para todas las listas de la compra.',
             count: '{count} categoría | {count} categorías',
             catalogSections: 'Secciones del catálogo',
+            productsTab: 'Productos ({count})',
+            categoriesTab: 'Categorías ({count})',
             viewProducts: 'Ver productos de {name}',
             title: 'Categorías',
             create: 'Nueva categoría',

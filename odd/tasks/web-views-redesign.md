@@ -18,9 +18,11 @@ S6 — Verification: `vendor/bin/sail npm run types:check`, `vendor/bin/sail npx
 
 ## Tasks
 
-- T1 (S1-S6) Categorías de Catálogo header band, DataTable toolbar order/search width, catalog tabs with counts, productsCount prop, locale keys — route: worker — commit:
+- T1 (S1-S6) Categorías de Catálogo header band, DataTable toolbar order/search width, catalog tabs with counts, productsCount prop, locale keys — route: worker — commit: 74979c2
 
 ## Log
 
 L1 (user, verbatim): "que vista actualizatias ahora?" then chose "Categorías de Catálogo".
 L2 (evidence): the page already matches most of the design (columns Nombre/Color/Productos/Estado/Acciones with the three icon actions, tabs block in the `#filters` slot, ColorSwatchPicker dialog, ConfirmDialog). Remaining gaps: header uses `Heading variant="small"` (title-md, no border-b band); DataTable renders the search before the `#filters` slot (design has tabs left, search right at w-80); tab labels lack the counts format (`Productos` / `12 categorías` instead of `Productos (93)` / `Categorías (12)`); the view design also uses a solid `bg-secondary` thead with `py-3` and no sort arrows plus the footer pager with square chevrons — those stay under the kit-table and kit-footer decisions taken for Roles (user chose "Mantener el patrón del kit (cabecera)").
+
+L3 (verification): `types:check`, prettier, eslint, Pint, PHPStan green; `artisan test --filter=Category` 10 passed / 43 assertions; build 7.33s; browser capture in light + dark against the isolated e2e DB (temporary spec, deleted): `storage/app/screenshots/categories-index-{light,dark}.png`. The e2e global setup hung ~20 min behind a stuck scheduled `ai-agents:models-dev:sync` process holding the reset; killing that scheduled sync (pid) let `e2e:reset` finish — no repo change involved. Observed pre-existing quirk in the empty table: the footer reads "Showing to of 0 results" when `from`/`to` are null (DataTable translation with missing placeholders), left untouched.

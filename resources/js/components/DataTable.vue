@@ -10,7 +10,7 @@ import {
     tableFeatures,
     useTable,
 } from '@tanstack/vue-table';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, useSlots, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import SearchInput from '@/components/SearchInput.vue';
 import { Button } from '@/components/ui/button';
@@ -66,6 +66,8 @@ const props = withDefaults(
 );
 
 const { t } = useI18n();
+const slots = useSlots();
+const hasFilters = Boolean(slots.filters);
 
 const perPageUnit = computed(() => t('common.pagination.rowsPerPageShort'));
 
@@ -188,14 +190,14 @@ const pageNumbers = computed(() => {
 <template>
     <div class="flex flex-col gap-4">
         <div class="flex items-center gap-2">
+            <slot v-if="hasFilters" name="filters" />
             <SearchInput
                 v-model="searchValue"
-                class="mr-auto"
-                input-class="w-full sm:w-64 bg-card"
+                :class="hasFilters ? 'ml-auto' : 'mr-auto'"
+                input-class="w-full sm:w-80 bg-card"
                 :always-open="Boolean(searchPlaceholder)"
                 :placeholder="searchPlaceholder"
             />
-            <slot name="filters" />
         </div>
 
         <div class="overflow-hidden rounded-lg border bg-card">
