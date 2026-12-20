@@ -1054,7 +1054,7 @@ export default {
                 title: 'Crear nueva lista',
                 name: 'Nombre de la lista',
                 namePlaceholder: 'Ej. Compra del viernes',
-                shareWith: 'Compartir con',
+                shareWith: 'Crear en:',
                 householdOption: 'Hogar: {household}',
                 personalOption: 'Lista personal (solo tú)',
                 description: 'Descripción (opcional)',

@@ -543,6 +543,38 @@ defineOptions({
                 </div>
 
                 <div class="flex flex-col gap-1.5">
+                    <Label for="new-list-scope">
+                        {{ t('lists.index.modal.shareWith') }}
+                    </Label>
+                    <Select v-model="form.scope">
+                        <SelectTrigger id="new-list-scope" class="w-full">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectGroup>
+                                <SelectItem
+                                    v-for="household in writableHouseholds"
+                                    :key="household.id"
+                                    :value="household.id"
+                                >
+                                    {{
+                                        t('lists.index.modal.householdOption', {
+                                            household: household.name,
+                                        })
+                                    }}
+                                </SelectItem>
+                                <SelectItem
+                                    v-if="can.createPersonalList"
+                                    value="personal"
+                                >
+                                    {{ t('lists.index.modal.personalOption') }}
+                                </SelectItem>
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
                     <Label for="new-list-description">
                         {{ t('lists.index.modal.description') }}
                     </Label>
@@ -623,38 +655,6 @@ defineOptions({
                         </button>
                     </div>
                     <InputError :message="form.errors.icon" />
-                </div>
-
-                <div class="flex flex-col gap-1.5">
-                    <Label for="new-list-scope">
-                        {{ t('lists.index.modal.shareWith') }}
-                    </Label>
-                    <Select v-model="form.scope">
-                        <SelectTrigger id="new-list-scope" class="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                <SelectItem
-                                    v-for="household in writableHouseholds"
-                                    :key="household.id"
-                                    :value="household.id"
-                                >
-                                    {{
-                                        t('lists.index.modal.householdOption', {
-                                            household: household.name,
-                                        })
-                                    }}
-                                </SelectItem>
-                                <SelectItem
-                                    v-if="can.createPersonalList"
-                                    value="personal"
-                                >
-                                    {{ t('lists.index.modal.personalOption') }}
-                                </SelectItem>
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
                 </div>
 
                 <DialogFooter class="gap-2 border-t border-border pt-3">
