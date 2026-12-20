@@ -34,7 +34,11 @@ final class AdminRoleController extends Controller
     public function store(SaveAdminRoleApiRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $role = Role::create(['name' => $validated['name'], 'slug' => Str::slug($validated['name'])]);
+        $role = Role::create([
+            'name' => $validated['name'],
+            'slug' => Str::slug($validated['name']),
+            'icon' => $validated['icon'] ?? null,
+        ]);
         $this->syncPermissions($role, $validated['permissions']);
 
         return response()->json(['data' => $this->resource($role->load('permissions'))], 201);
@@ -54,6 +58,9 @@ final class AdminRoleController extends Controller
             }
             if (isset($validated['name'])) {
                 $role->update(['name' => $validated['name']]);
+            }
+            if (array_key_exists('icon', $validated)) {
+                $role->update(['icon' => $validated['icon']]);
             }
         }, 3);
 
@@ -102,6 +109,7 @@ final class AdminRoleController extends Controller
             'id' => $role->id,
             'name' => $role->name,
             'slug' => $role->slug,
+            'icon' => $role->icon,
             'is_system' => $role->is_system,
             'users_count' => $role->users_count ?? $role->users()->count(),
             'permissions' => $role->permissions->pluck('route_name')->values(),

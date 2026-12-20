@@ -7,6 +7,7 @@ use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class RoleManagementTest extends TestCase
@@ -185,5 +186,92 @@ class RoleManagementTest extends TestCase
         $response = $this->actingAs($admin)->get(route('admin.roles.show', $regularRole));
 
         $response->assertOk();
+    }
+
+    public function test_role_can_be_created_with_an_allowlisted_icon()
+    {
+        $admin = User::factory()->create();
+        $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.create', 'admin.roles.store']);
+        $admin->assignRole($role);
+
+        $response = $this->actingAs($admin)->post(route('admin.roles.store'), [
+            'name' => 'editor',
+            'permissions' => ['test.permission'],
+            'icon' => 'sparkles',
+        ]);
+
+        $response
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('admin.roles'));
+
+        $this->assertDatabaseHas('roles', ['name' => 'editor', 'icon' => 'sparkles']);
+
+        $index = $this->actingAs($admin)->get(route('admin.roles'));
+
+        $index->assertInertia(fn (Assert $page): Assert => $page
+            ->component('admin/Roles/Index')
+            ->where('roles.data', fn ($roles): bool => collect($roles)->contains(
+                fn (array $role): bool => $role['name'] === 'editor' && $role['icon'] === 'sparkles'
+            )));
+    }
+
+    public function test_role_icon_must_be_in_the_allowlist()
+    {
+        $admin = User::factory()->create();
+        $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.create', 'admin.roles.store']);
+        $admin->assignRole($role);
+
+        $response = $this->actingAs($admin)->post(route('admin.roles.store'), [
+            'name' => 'editor',
+            'permissions' => ['test.permission'],
+            'icon' => 'rocket',
+        ]);
+
+        $response->assertSessionHasErrors('icon');
+        $this->assertDatabaseMissing('roles', ['name' => 'editor']);
+    }
+
+    public function test_role_can_be_created_without_an_icon()
+    {
+        $admin = User::factory()->create();
+        $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.create', 'admin.roles.store']);
+        $admin->assignRole($role);
+
+        $response = $this->actingAs($admin)->post(route('admin.roles.store'), [
+            'name' => 'editor',
+            'permissions' => ['test.permission'],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('roles', ['name' => 'editor', 'icon' => null]);
+    }
+
+    public function test_role_icon_can_be_updated_and_cleared()
+    {
+        $admin = User::factory()->create();
+        $role = Role::create(['name' => 'admin', 'slug' => 'admin']);
+        $role->syncPermissions(['admin.roles', 'admin.roles.edit', 'admin.roles.update']);
+        $admin->assignRole($role);
+
+        $editor = Role::create(['name' => 'editor', 'slug' => 'editor', 'icon' => 'shield']);
+
+        $this->actingAs($admin)->put(route('admin.roles.update', $editor), [
+            'name' => 'editor',
+            'permissions' => ['test.permission'],
+            'icon' => 'wallet',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('roles', ['id' => $editor->id, 'icon' => 'wallet']);
+
+        $this->actingAs($admin)->put(route('admin.roles.update', $editor), [
+            'name' => 'editor',
+            'permissions' => ['test.permission'],
+            'icon' => '',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('roles', ['id' => $editor->id, 'icon' => null]);
     }
 }

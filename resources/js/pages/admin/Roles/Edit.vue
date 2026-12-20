@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { roles as rolesIndex } from '@/routes/admin';
 import { update as updateRole } from '@/routes/admin/roles';
+import RoleIconPicker from './RoleIconPicker.vue';
 import { usePermissionCatalog } from './usePermissionCatalog';
 import type { Permission } from './usePermissionCatalog';
 
@@ -28,6 +29,7 @@ interface RolePermission {
 interface Role {
     id: string;
     name: string;
+    icon: string | null;
     is_system: boolean;
     permissions: RolePermission[];
 }
@@ -89,6 +91,7 @@ const groupedPermissions = computed(() => {
 const groupKeys = computed(() => Object.keys(groupedPermissions.value));
 
 const searchQuery = ref('');
+const selectedIcon = ref<string | null>(props.role.icon ?? null);
 const collapsedGroups = reactive<Record<string, boolean>>({});
 
 function matchesQuery(permission: Permission, query: string): boolean {
@@ -258,6 +261,13 @@ function toggleGroup(key: string, checked: boolean): void {
                                 "
                             />
                         </div>
+                    </div>
+
+                    <div class="col-span-12 flex flex-col gap-1.5">
+                        <RoleIconPicker
+                            :model-value="role.icon ?? null"
+                            disabled
+                        />
                     </div>
                 </Card>
 
@@ -434,6 +444,16 @@ function toggleGroup(key: string, checked: boolean): void {
                                 "
                             />
                         </div>
+                    </div>
+
+                    <div class="col-span-12 flex flex-col gap-1.5">
+                        <input
+                            type="hidden"
+                            name="icon"
+                            :value="selectedIcon ?? ''"
+                        />
+                        <RoleIconPicker v-model="selectedIcon" />
+                        <FieldError :errors="[errors.icon]" />
                     </div>
                 </Card>
 

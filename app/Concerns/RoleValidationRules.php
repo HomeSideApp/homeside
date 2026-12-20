@@ -2,6 +2,7 @@
 
 namespace App\Concerns;
 
+use App\Models\Role;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 
@@ -31,6 +32,7 @@ trait RoleValidationRules
             ],
             'permissions' => ['required', 'array'],
             'permissions.*' => ['exists:permissions,route_name'],
+            'icon' => ['nullable', 'string', Rule::in(Role::ICON_KEYS)],
         ];
     }
 }

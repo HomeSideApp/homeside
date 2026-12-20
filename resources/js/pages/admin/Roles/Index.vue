@@ -1,17 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import {
-    Activity,
-    ArrowUpDown,
-    Eye,
-    Languages,
-    Package,
-    Pencil,
-    Plus,
-    ShieldAlert,
-    Trash2,
-    User,
-} from '@lucide/vue';
+import { ArrowUpDown, Eye, Pencil, Plus, Trash2 } from '@lucide/vue';
 import { createColumnHelper } from '@tanstack/vue-table';
 import type { ColumnDef } from '@tanstack/vue-table';
 import { h, ref } from 'vue';
@@ -38,10 +27,12 @@ import {
     show as showRole,
 } from '@/routes/admin/roles';
 import type { Paginated } from '@/types';
+import { roleIconComponent } from './roleIcons';
 
 interface Role {
     id: number;
     name: string;
+    icon: string | null;
     users_count: number;
     permissions_count: number;
     is_system: boolean;
@@ -61,36 +52,6 @@ defineOptions({
 
 const { t } = useI18n();
 const { can } = useAuthorization();
-
-function roleIcon(role: Role) {
-    const name = role.name.toLowerCase();
-
-    if (name.includes('admin') || name.includes('administrador')) {
-        return ShieldAlert;
-    }
-
-    if (
-        name.includes('catálogo') ||
-        name.includes('catalogo') ||
-        name.includes('catalog')
-    ) {
-        return Package;
-    }
-
-    if (name.includes('traduc') || name.includes('translat')) {
-        return Languages;
-    }
-
-    if (
-        name.includes('técnico') ||
-        name.includes('tecnico') ||
-        name.includes('operador')
-    ) {
-        return Activity;
-    }
-
-    return User;
-}
 
 const showDeleteDialog = ref(false);
 const roleToDelete = ref<Role | null>(null);
@@ -132,7 +93,7 @@ const columns: ColumnDef<any, Role, any>[] = [
             ),
         cell: ({ row }) => {
             const role = row.original;
-            const icon = roleIcon(role);
+            const icon = roleIconComponent(role.icon, role.name);
 
             return h('div', { class: 'flex items-center gap-2.5' }, [
                 h(

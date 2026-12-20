@@ -43,6 +43,7 @@ class AdminRoleController extends Controller
             'roles' => $roles->through(fn (Role $role) => [
                 'id' => $role->id,
                 'name' => $role->name,
+                'icon' => $role->icon,
                 'users_count' => $role->users_count,
                 'permissions_count' => $role->permissions_count,
                 'is_system' => $role->is_system,
@@ -100,6 +101,7 @@ class AdminRoleController extends Controller
         $role = Role::create([
             'name' => $request->validated('name'),
             'slug' => Str::slug($request->validated('name')),
+            'icon' => $request->validated('icon') ?: null,
         ]);
         $role->syncPermissions($request->validated('permissions'));
 
@@ -142,6 +144,7 @@ class AdminRoleController extends Controller
             $role->update([
                 'name' => $request->validated('name'),
                 'slug' => Str::slug($request->validated('name')),
+                'icon' => $request->validated('icon') ?: null,
             ]);
         }, 3);
 

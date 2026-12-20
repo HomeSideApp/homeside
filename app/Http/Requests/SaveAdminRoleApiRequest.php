@@ -31,6 +31,7 @@ class SaveAdminRoleApiRequest extends FormRequest
             'name' => [$presence, 'string', 'max:255', Rule::unique('roles', 'name')->ignore($role?->id)],
             'permissions' => [$presence, 'array'],
             'permissions.*' => ['string', 'distinct', 'exists:permissions,route_name'],
+            'icon' => ['sometimes', 'nullable', 'string', Rule::in(Role::ICON_KEYS)],
         ];
     }
 }

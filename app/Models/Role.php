@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
  * @property string $id The unique identifier for the role (UUID).
  * @property string $name The name of the role.
  * @property string $slug The slug for the role.
+ * @property string|null $icon The icon key for the role.
  * @property bool $is_system Whether this is a system role that cannot be edited or deleted.
  * @property Carbon|null $created_at The timestamp when the role was created.
  * @property Carbon|null $updated_at The timestamp when the role was last updated.
@@ -36,11 +37,31 @@ class Role extends Model
     use HasUuids;
 
     /**
+     * Allowlisted icon keys for roles.
+     *
+     * @var list<string>
+     */
+    public const array ICON_KEYS = [
+        'shield',
+        'package',
+        'languages',
+        'activity',
+        'user',
+        'users',
+        'home',
+        'wallet',
+        'book-open',
+        'list-checks',
+        'settings',
+        'sparkles',
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
      */
-    protected $fillable = ['name', 'slug', 'is_system'];
+    protected $fillable = ['name', 'slug', 'icon', 'is_system'];
 
     /**
      * The attributes that should be cast.

@@ -438,14 +438,14 @@ class RolesAndPermissionsSeeder extends Seeder
         ];
         $permissions = Permission::all();
         $definitions = [
-            'user' => ['Usuario', $permissions->whereIn('route_name', $baseRoutes)],
-            'admin' => ['Administrador de plataforma', $permissions],
-            'catalog-manager' => ['Gestor de catálogo', $permissions->filter(fn (Permission $permission): bool => preg_match('/^admin\\.(products|categories|images|personal-products)($|\\.)/', $permission->route_name) === 1)],
-            'translation-manager' => ['Gestor de traducciones', $permissions->filter(fn (Permission $permission): bool => str_starts_with($permission->route_name, 'admin.translations'))],
-            'technical-operator' => ['Operador técnico', $permissions->filter(fn (Permission $permission): bool => str_starts_with($permission->route_name, 'jobs-monitor.'))],
+            'user' => ['Usuario', $permissions->whereIn('route_name', $baseRoutes), 'user'],
+            'admin' => ['Administrador de plataforma', $permissions, 'shield'],
+            'catalog-manager' => ['Gestor de catálogo', $permissions->filter(fn (Permission $permission): bool => preg_match('/^admin\\.(products|categories|images|personal-products)($|\\.)/', $permission->route_name) === 1), 'package'],
+            'translation-manager' => ['Gestor de traducciones', $permissions->filter(fn (Permission $permission): bool => str_starts_with($permission->route_name, 'admin.translations')), 'languages'],
+            'technical-operator' => ['Operador técnico', $permissions->filter(fn (Permission $permission): bool => str_starts_with($permission->route_name, 'jobs-monitor.')), 'activity'],
         ];
-        foreach ($definitions as $slug => [$name, $rolePermissions]) {
-            $role = Role::updateOrCreate(['slug' => $slug], ['name' => $name, 'is_system' => true]);
+        foreach ($definitions as $slug => [$name, $rolePermissions, $icon]) {
+            $role = Role::updateOrCreate(['slug' => $slug], ['name' => $name, 'is_system' => true, 'icon' => $icon]);
             $role->permissions()->sync($rolePermissions->pluck('id'));
         }
     }
