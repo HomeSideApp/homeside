@@ -23,8 +23,9 @@ S6 — Verification: `vendor/bin/sail artisan test --filter=ShoppingList`, `--fi
 
 ## Tasks
 
-- T1 (S1-S6) edit via modal on the cards + delete inside + retire Edit page and edit permission — route: worker — commit:
+- T1 (S1-S6) edit via modal on the cards + delete inside + retire Edit page and edit permission — route: worker — commit: 3788d01
 
 ## Log
 
 L1 (user, verbatim): "Agrega el boton y que funcione con el modal y remplace el Edit.vue antiguo" — after the user corrected that editing lists reuses the create modal (no separate Editar lista screen design). Add the edit button on the Mis Listas cards opening the prefilled modal, put delete inside the modal, and remove the old Edit.vue page/routes/permission.
+L2 (verification): checks green per the worker (ShoppingList 74/74, ListItem 21/21, PrivateShoppingListAccess 9/9, ListAuthorization 7/7, ListSharePermissionRemoval 5/5, types, prettier, eslint, Pint, PHPStan, migration up/rollback/re-apply). Parent built (7.41s) and ran a Playwright flow in the browser (temporary spec, deleted): created a list, the card shows the pencil button, edit opens the modal prefilled (title 'Edit list', name 'Compra semanal', 'Create in:' select disabled = true), renaming to 'Compra del sábado' and saving persists it, and the Delete button opens the ConfirmDialog and removes the list. Captures: `storage/app/screenshots/lists-index-with-edit.png`, `lists-edit-modal.png`, `lists-delete-confirm.png`. Notes: the delete button uses the existing `common.actions.delete` label ('Eliminar'/'Delete') rather than 'Eliminar lista'; saving an edit redirects to the list detail because the update endpoint redirects to show (unchanged); the create modal in edit mode keeps the disabled scope select labelled 'Crear en:'.
