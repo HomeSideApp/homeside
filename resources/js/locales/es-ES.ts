@@ -2953,8 +2953,7 @@ export default {
             insertNote:
                 'Se insertará como {code} y sus ingredientes se incluirán en la lista de compra.',
             description: 'Descripción *',
-            descriptionPlaceholder:
-                'Escribe el paso en formato Cooklang (@ingrediente{}, #menaje{}, **negrita**, *cursiva*) *',
+            descriptionPlaceholder: `Escribe el paso en formato Cooklang ({'@'}ingrediente{'{'}{'}'}, #menaje{'{'}{'}'}, **negrita**, *cursiva*) *`,
             section: 'Sección',
             noSection: 'Sin sección',
             stepIngredients: 'Ingredientes en este paso',
@@ -3096,7 +3095,7 @@ export default {
             errorQuantity: 'Indica una cantidad mayor que cero.',
             errorYield: 'Indica una unidad del yield de la receta.',
             previewLabel: 'Sintaxis Cooklang resultante',
-            previewEmpty: '@./ruta{cantidad}',
+            previewEmpty: `{'@'}./ruta{'{'}cantidad{'}'}`,
             insert: 'Insertar subreceta',
         },
         timer: {
@@ -3147,17 +3146,15 @@ export default {
             url: {
                 label: 'Enlace de la receta (URL)',
                 placeholder: 'https://ejemplo.com/receta',
-                hint: 'Extrae automáticamente ingredientes, raciones y pasos desde páginas compatibles.',
+                hint: `Detecta automáticamente ingredientes ({'@'}), menaje (#) y temporizadores (~).`,
                 divider: 'o pega el bloque JSON-LD',
                 jsonLdLabel: 'JSON-LD (Schema.org/Recipe)',
-                jsonLdPlaceholder:
-                    '{"@context": "https://schema.org", "@type": "Recipe", "name": "..."}',
+                jsonLdPlaceholder: `{'{'}"{'@'}context": "https://schema.org", "{'@'}type": "Recipe", "name": "..."{'}'}`,
             },
             cooklang: {
                 label: 'Texto en formato Cooklang',
-                placeholder:
-                    'Cuece los @espaguetis{400%g} en #olla grande{} con agua salada durante ~{10%minutos}.',
-                hint: 'Detecta automáticamente ingredientes (@), menaje (#) y temporizadores (~).',
+                placeholder: `Cuece los {'@'}espaguetis{'{'}400%g{'}'} en #olla grande{'{'}{'}'} con agua salada durante ~{'{'}10%minutos{'}'}.`,
+                hint: "Detecta automáticamente ingredientes ({'@'}), menaje (#) y temporizadores (~).",
             },
             analyze: 'Analizar',
             loading: {

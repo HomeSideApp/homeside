@@ -2929,8 +2929,7 @@ export default {
             insertNote:
                 'It will be inserted as {code} and its ingredients will be included in the shopping list.',
             description: 'Description *',
-            descriptionPlaceholder:
-                'Write the step in Cooklang format (@ingredient{}, #cookware{}, **bold**, *italic*) *',
+            descriptionPlaceholder: `Write the step in Cooklang format ({'@'}ingredient{'{'}{'}'}, #cookware{'{'}{'}'}, **bold**, *italic*) *`,
             section: 'Section',
             noSection: 'No section',
             stepIngredients: 'Ingredients in this step',
@@ -3070,7 +3069,7 @@ export default {
             errorQuantity: 'Enter a quantity greater than zero.',
             errorYield: 'Enter a unit from the recipe yield.',
             previewLabel: 'Resulting Cooklang syntax',
-            previewEmpty: '@./route{quantity}',
+            previewEmpty: `{'@'}./route{'{'}quantity{'}'}`,
             insert: 'Insert sub-recipe',
         },
         timer: {
@@ -3121,17 +3120,15 @@ export default {
             url: {
                 label: 'Recipe link (URL)',
                 placeholder: 'https://example.com/recipe',
-                hint: 'Automatically extracts ingredients, servings and steps from supported pages.',
+                hint: `Automatically detects ingredients ({'@'}), cookware (#) and timers (~).`,
                 divider: 'or paste the JSON-LD block',
                 jsonLdLabel: 'JSON-LD (Schema.org/Recipe)',
-                jsonLdPlaceholder:
-                    '{"@context": "https://schema.org", "@type": "Recipe", "name": "..."}',
+                jsonLdPlaceholder: `{'{'}"{'@'}context": "https://schema.org", "{'@'}type": "Recipe", "name": "..."{'}'}`,
             },
             cooklang: {
                 label: 'Cooklang text',
-                placeholder:
-                    'Boil the @spaghetti{400%g} in a #large pot{} with salted water for ~{10%minutes}.',
-                hint: 'Automatically detects ingredients (@), cookware (#) and timers (~).',
+                placeholder: `Boil the {'@'}spaghetti{'{'}400%g{'}'} in a #large pot{'{'}{'}'} for ~{'{'}10%minutes{'}'}.`,
+                hint: "Automatically detects ingredients ({'@'}), cookware (#) and timers (~).",
             },
             analyze: 'Analyze',
             loading: {

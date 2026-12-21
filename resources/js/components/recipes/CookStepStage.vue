@@ -30,7 +30,7 @@ const { t } = useI18n();
 
 const checkedIngredientIds = ref<string[]>([]);
 
-const stepNumber = computed(() => props.step.order ?? props.stepIndex + 1);
+const stepNumber = computed(() => props.stepIndex + 1);
 const currentIngredients = computed<CookStepIngredient[]>(
     () => props.step.ingredients ?? [],
 );
