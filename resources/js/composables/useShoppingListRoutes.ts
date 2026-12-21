@@ -2,7 +2,6 @@ import { toValue } from 'vue';
 import type { MaybeRefOrGetter } from 'vue';
 import {
     destroy as destroyHouseholdList,
-    edit as editHouseholdList,
     searchProducts as searchHouseholdProducts,
     show as showHouseholdList,
     store as storeHouseholdList,
@@ -17,7 +16,6 @@ import {
 import { quickCreate as quickCreateHouseholdProduct } from '@/routes/households/lists/search-products';
 import {
     destroy as destroyPersonalList,
-    edit as editPersonalList,
     index as personalListsIndex,
     searchProducts as searchPersonalProducts,
     show as showPersonalList,
@@ -57,14 +55,6 @@ export function useShoppingListRoutes(
         return household
             ? showHouseholdList.url({ household, list })
             : showPersonalList.url(list);
-    }
-
-    function edit(list: string): string {
-        const household = currentHouseholdId();
-
-        return household
-            ? editHouseholdList.url({ household, list })
-            : editPersonalList.url(list);
     }
 
     function update(list: string): string {
@@ -135,7 +125,6 @@ export function useShoppingListRoutes(
     return {
         destroy,
         destroyItem,
-        edit,
         index,
         itemImage,
         quickCreateProduct,

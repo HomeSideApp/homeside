@@ -12,7 +12,6 @@ use App\Data\ShoppingLists\CreateShoppingListData;
 use App\Data\ShoppingLists\UpdateShoppingListData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DeleteShoppingListRequest;
-use App\Http\Requests\ManageShoppingListRequest;
 use App\Http\Requests\StoreListRequest;
 use App\Http\Requests\UpdateListRequest;
 use App\Http\Requests\ViewShoppingListRequest;
@@ -96,27 +95,6 @@ final class ShoppingListController extends Controller
             'list' => ShoppingListResource::make($data['list'])->response($request)->getData(true)['data'],
             'household' => $household,
             'icons' => Inertia::optional(fn () => $listIcons->execute())->once(),
-        ]);
-    }
-
-    /**
-     * Show the shopping list editing form.
-     *
-     * @param  Household  $household  The household model instance.
-     * @param  ShoppingList  $list  The shopping list model instance.
-     * @return Response The HTTP response.
-     */
-    public function edit(Household $household, ShoppingList $list, ManageShoppingListRequest $request): Response
-    {
-        $list->load('creator:id,name');
-        $list->loadCount([
-            'items',
-            'items as pending_items_count' => fn ($itemsQuery) => $itemsQuery->where('is_checked', false),
-        ]);
-
-        return Inertia::render('lists/Edit', [
-            'list' => ShoppingListResource::make($list)->response($request)->getData(true)['data'],
-            'household' => $household,
         ]);
     }
 

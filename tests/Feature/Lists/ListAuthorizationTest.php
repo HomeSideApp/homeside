@@ -30,7 +30,6 @@ class ListAuthorizationTest extends TestCase
         Permission::create(['route_name' => 'households.lists.show', 'permission_group_id' => $listasGroup->id]);
         Permission::create(['route_name' => 'households.lists.create', 'permission_group_id' => $listasGroup->id]);
         Permission::create(['route_name' => 'households.lists.store', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['route_name' => 'households.lists.edit', 'permission_group_id' => $listasGroup->id]);
         Permission::create(['route_name' => 'households.lists.update', 'permission_group_id' => $listasGroup->id]);
         Permission::create(['route_name' => 'households.lists.destroy', 'permission_group_id' => $listasGroup->id]);
         Permission::create(['route_name' => 'households.lists.items.store', 'permission_group_id' => $listasGroup->id]);
@@ -40,7 +39,7 @@ class ListAuthorizationTest extends TestCase
         // Create 'user' role with basic list permissions
         $userRole = Role::create(['name' => 'user', 'slug' => 'user']);
         $userRole->syncPermissions([
-            'households.lists.index', 'households.lists.show', 'households.lists.edit', 'households.lists.update', 'households.lists.destroy',
+            'households.lists.index', 'households.lists.show', 'households.lists.update', 'households.lists.destroy',
             'households.lists.items.store', 'households.lists.items.update', 'households.lists.items.destroy',
         ]);
     }
@@ -96,25 +95,10 @@ class ListAuthorizationTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_household_member_can_edit_list_created_by_another_member(): void
-    {
-        $owner = User::factory()->create();
-        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.edit', 'households.lists.update']);
-
-        $household = $this->createHouseholdForUser($owner);
-        $this->addUserToHousehold($user, $household);
-
-        $list = ShoppingList::factory()->create(['created_by' => $owner->id, 'household_id' => $household->id]);
-
-        $response = $this->actingAs($user)->get(route('households.lists.edit', [$household, $list]));
-
-        $response->assertOk();
-    }
-
     public function test_household_member_can_update_list_created_by_another_member(): void
     {
         $owner = User::factory()->create();
-        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.edit', 'households.lists.update']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.update']);
 
         $household = $this->createHouseholdForUser($owner);
         $this->addUserToHousehold($user, $household);
@@ -153,7 +137,7 @@ class ListAuthorizationTest extends TestCase
     public function test_non_member_cannot_access_household_list_even_with_route_permissions(): void
     {
         $owner = User::factory()->create();
-        $user = $this->createUserWithRole('outsider', ['households.lists.index', 'households.lists.show', 'households.lists.edit', 'households.lists.update', 'households.lists.destroy']);
+        $user = $this->createUserWithRole('outsider', ['households.lists.index', 'households.lists.show', 'households.lists.update', 'households.lists.destroy']);
 
         $household = $this->createHouseholdForUser($owner);
         $list = ShoppingList::factory()->create(['created_by' => $owner->id, 'household_id' => $household->id]);

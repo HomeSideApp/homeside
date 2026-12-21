@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { ArrowLeft, Pencil } from '@lucide/vue';
+import { ArrowLeft } from '@lucide/vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Button } from '@/components/ui/button';
@@ -46,12 +46,6 @@ const subtitle = computed(() => {
         </div>
 
         <div class="flex shrink-0 items-center gap-2">
-            <Button variant="outline" size="sm" as-child>
-                <Link :href="listRoutes.edit(list.id)">
-                    <Pencil aria-hidden="true" />
-                    {{ t('lists.show.edit') }}
-                </Link>
-            </Button>
             <Button variant="outline" size="sm" as-child>
                 <Link :href="listRoutes.index()">
                     <ArrowLeft aria-hidden="true" />

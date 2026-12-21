@@ -4,15 +4,18 @@ import {
     ArrowRight,
     House,
     LockKeyhole,
+    Pencil,
     Plus,
     SearchX,
     ShoppingBasket,
     Sparkles,
     TentTree,
+    Trash2,
     Utensils,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import InputError from '@/components/InputError.vue';
 import SearchInput from '@/components/SearchInput.vue';
 import { Badge } from '@/components/ui/badge';
@@ -49,6 +52,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useShoppingListRoutes } from '@/composables/useShoppingListRoutes';
 import { vCan } from '@/directives/can';
 import {
     show as showHouseholdList,
@@ -113,7 +117,12 @@ const ALL_HOUSEHOLDS = 'all';
 
 const search = ref(props.filters.search);
 const scope = ref<ListScope>(props.filters.scope);
-const showCreateDialog = ref(false);
+const showDialog = ref(false);
+const editingList = ref<ShoppingListSummary | null>(null);
+const showDeleteDialog = ref(false);
+const isDeleting = ref(false);
+
+const isEditMode = computed(() => editingList.value !== null);
 
 const currentUserId = computed(() => String(page.props.auth.user?.id ?? ''));
 
@@ -166,6 +175,7 @@ const form = useForm('post', createListUrl, {
     icon: '',
     scope: '',
     cover_image: null as File | null,
+    remove_cover: false,
 });
 
 const coverPreview = ref<string | null>(null);
@@ -174,22 +184,30 @@ function onCoverChange(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
     form.cover_image = file;
+    form.remove_cover = false;
 
-    if (coverPreview.value) {
+    if (coverPreview.value?.startsWith('blob:')) {
         URL.revokeObjectURL(coverPreview.value);
     }
 
-    coverPreview.value = file ? URL.createObjectURL(file) : null;
+    coverPreview.value = file
+        ? URL.createObjectURL(file)
+        : (editingList.value?.cover_image_url ?? null);
 }
 
 function clearCover(): void {
     form.cover_image = null;
 
-    if (coverPreview.value) {
+    if (coverPreview.value?.startsWith('blob:')) {
         URL.revokeObjectURL(coverPreview.value);
     }
 
     coverPreview.value = null;
+}
+
+function removeCover(): void {
+    form.remove_cover = true;
+    clearCover();
 }
 
 const writableHouseholds = computed(() =>
@@ -199,6 +217,39 @@ const writableHouseholds = computed(() =>
 const canCreate = computed(
     () => props.can.createPersonalList || writableHouseholds.value.length > 0,
 );
+
+const scopeOptions = computed<Array<{ value: string; label: string }>>(() => {
+    const editing = editingList.value;
+
+    if (editing) {
+        return [
+            {
+                value: editing.household?.id ?? 'personal',
+                label: editing.household
+                    ? t('lists.index.modal.householdOption', {
+                          household: editing.household.name,
+                      })
+                    : t('lists.index.modal.personalOption'),
+            },
+        ];
+    }
+
+    const options = writableHouseholds.value.map((household) => ({
+        value: household.id,
+        label: t('lists.index.modal.householdOption', {
+            household: household.name,
+        }),
+    }));
+
+    if (props.can.createPersonalList) {
+        options.push({
+            value: 'personal',
+            label: t('lists.index.modal.personalOption'),
+        });
+    }
+
+    return options;
+});
 
 const scopeTabs = computed<Array<{ value: ListScope; label: string }>>(() => [
     { value: 'all', label: t('lists.index.filters.allScopes') },
@@ -243,13 +294,32 @@ function resetFilters(): void {
     scope.value = 'all';
 }
 
+function closeDialog(): void {
+    showDialog.value = false;
+    editingList.value = null;
+    form.reset();
+    clearCover();
+}
+
+function onDialogOpenChange(open: boolean): void {
+    if (open) {
+        showDialog.value = true;
+
+        return;
+    }
+
+    closeDialog();
+}
+
 function openCreateDialog(): void {
     form.clearErrors();
     form.name = '';
     form.description = '';
     form.icon = '';
     form.cover_image = null;
+    form.remove_cover = false;
     clearCover();
+    editingList.value = null;
 
     const preferredHousehold =
         writableHouseholds.value.find(
@@ -259,17 +329,71 @@ function openCreateDialog(): void {
         ) ?? writableHouseholds.value[0];
 
     form.scope = preferredHousehold ? preferredHousehold.id : 'personal';
-    showCreateDialog.value = true;
+    showDialog.value = true;
 }
 
-function submitCreate(): void {
-    form.post(createListUrl(), {
+function openEditDialog(list: ShoppingListSummary): void {
+    form.clearErrors();
+    form.name = list.name;
+    form.description = list.description ?? '';
+    form.icon = list.icon ?? '';
+    form.scope = list.household?.id ?? 'personal';
+    form.cover_image = null;
+    form.remove_cover = false;
+    clearCover();
+    coverPreview.value = list.cover_image_url ?? null;
+    editingList.value = list;
+    showDialog.value = true;
+}
+
+function submit(): void {
+    form.clearErrors();
+
+    const options = {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
-            showCreateDialog.value = false;
-            form.reset();
-            clearCover();
+            closeDialog();
+        },
+    };
+
+    if (editingList.value) {
+        const list = editingList.value;
+
+        // Multipart PUT: PHP only parses multipart bodies on POST, so the
+        // update travels as POST with `_method=put` (same pattern as items).
+        form.transform((data) => ({ ...data, _method: 'put' })).post(
+            routesForList(list).update(list.id),
+            options,
+        );
+
+        return;
+    }
+
+    form.transform((data) => data).post(createListUrl(), options);
+}
+
+function routesForList(list: ShoppingListSummary) {
+    return useShoppingListRoutes(list.household?.id ?? null);
+}
+
+function confirmDelete(): void {
+    const list = editingList.value;
+
+    if (list === null || isDeleting.value) {
+        return;
+    }
+
+    isDeleting.value = true;
+
+    router.delete(routesForList(list).destroy(list.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            showDeleteDialog.value = false;
+            closeDialog();
+        },
+        onFinish: () => {
+            isDeleting.value = false;
         },
     });
 }
@@ -630,11 +754,11 @@ defineOptions({
                         </CardContent>
                     </div>
 
-                    <CardFooter class="px-5 pt-2 pb-5">
+                    <CardFooter class="gap-2 px-5 pt-2 pb-5">
                         <Button
                             v-can="'households.lists.show'"
                             variant="default"
-                            class="w-full"
+                            class="flex-1"
                             as-child
                         >
                             <Link :href="showList(list)">
@@ -642,21 +766,34 @@ defineOptions({
                                 <ArrowRight aria-hidden="true" />
                             </Link>
                         </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            :aria-label="t('lists.show.edit')"
+                            @click="openEditDialog(list)"
+                        >
+                            <Pencil aria-hidden="true" />
+                        </Button>
                     </CardFooter>
                 </Card>
             </div>
         </main>
     </div>
 
-    <Dialog v-model:open="showCreateDialog">
+    <Dialog :open="showDialog" @update:open="onDialogOpenChange">
         <DialogContent class="sm:max-w-md">
             <DialogHeader>
                 <DialogTitle>
-                    {{ t('lists.index.modal.title') }}
+                    {{
+                        isEditMode
+                            ? t('lists.index.modal.editTitle')
+                            : t('lists.index.modal.title')
+                    }}
                 </DialogTitle>
             </DialogHeader>
 
-            <form class="flex flex-col gap-4" @submit.prevent="submitCreate">
+            <form class="flex flex-col gap-4" @submit.prevent="submit">
                 <div class="flex flex-col gap-1.5">
                     <Label for="new-list-name">
                         {{ t('lists.index.modal.name') }}
@@ -676,28 +813,22 @@ defineOptions({
                     <Label for="new-list-scope">
                         {{ t('lists.index.modal.shareWith') }}
                     </Label>
-                    <Select v-model="form.scope">
-                        <SelectTrigger id="new-list-scope" class="w-full">
+                    <Select v-model="form.scope" :disabled="isEditMode">
+                        <SelectTrigger
+                            id="new-list-scope"
+                            class="w-full"
+                            :disabled="isEditMode"
+                        >
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                             <SelectGroup>
                                 <SelectItem
-                                    v-for="household in writableHouseholds"
-                                    :key="household.id"
-                                    :value="household.id"
+                                    v-for="option in scopeOptions"
+                                    :key="option.value"
+                                    :value="option.value"
                                 >
-                                    {{
-                                        t('lists.index.modal.householdOption', {
-                                            household: household.name,
-                                        })
-                                    }}
-                                </SelectItem>
-                                <SelectItem
-                                    v-if="can.createPersonalList"
-                                    value="personal"
-                                >
-                                    {{ t('lists.index.modal.personalOption') }}
+                                    {{ option.label }}
                                 </SelectItem>
                             </SelectGroup>
                         </SelectContent>
@@ -742,7 +873,7 @@ defineOptions({
                             v-if="coverPreview"
                             type="button"
                             variant="ghost"
-                            @click="clearCover"
+                            @click="removeCover"
                         >
                             {{ t('lists.index.modal.coverRemove') }}
                         </Button>
@@ -789,17 +920,45 @@ defineOptions({
 
                 <DialogFooter class="gap-2 border-t border-border pt-3">
                     <Button
+                        v-if="isEditMode"
+                        type="button"
+                        variant="destructive"
+                        class="mr-auto"
+                        :disabled="isDeleting"
+                        @click="showDeleteDialog = true"
+                    >
+                        <Trash2 class="size-4" aria-hidden="true" />
+                        {{ t('common.actions.delete') }}
+                    </Button>
+                    <Button
                         type="button"
                         variant="outline"
-                        @click="showCreateDialog = false"
+                        @click="closeDialog"
                     >
                         {{ t('common.actions.cancel') }}
                     </Button>
                     <Button type="submit" :disabled="form.processing">
-                        {{ t('lists.index.modal.submit') }}
+                        {{
+                            isEditMode
+                                ? t('lists.index.modal.editSubmit')
+                                : t('lists.index.modal.submit')
+                        }}
                     </Button>
                 </DialogFooter>
             </form>
         </DialogContent>
     </Dialog>
+
+    <ConfirmDialog
+        :open="showDeleteDialog"
+        :title="t('lists.edit.deleteTitle')"
+        :description="
+            t('lists.edit.deleteDescription', {
+                name: editingList?.name ?? '',
+            })
+        "
+        :processing="isDeleting"
+        @update:open="showDeleteDialog = $event"
+        @confirm="confirmDelete"
+    />
 </template>

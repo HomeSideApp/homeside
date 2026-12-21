@@ -30,7 +30,6 @@ class ShoppingListTest extends TestCase
         Permission::create(['route_name' => 'households.lists.show', 'permission_group_id' => $listasGroup->id]);
         Permission::create(['route_name' => 'households.lists.create', 'permission_group_id' => $listasGroup->id]);
         Permission::create(['route_name' => 'households.lists.store', 'permission_group_id' => $listasGroup->id]);
-        Permission::create(['route_name' => 'households.lists.edit', 'permission_group_id' => $listasGroup->id]);
         Permission::create(['route_name' => 'households.lists.update', 'permission_group_id' => $listasGroup->id]);
         Permission::create(['route_name' => 'households.lists.destroy', 'permission_group_id' => $listasGroup->id]);
         Permission::create(['route_name' => 'households.lists.items.store', 'permission_group_id' => $listasGroup->id]);
@@ -129,7 +128,7 @@ class ShoppingListTest extends TestCase
 
     public function test_user_can_edit_own_list()
     {
-        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.edit', 'households.lists.update']);
+        $user = $this->createUserWithRole('user', ['households.lists.index', 'households.lists.show', 'households.lists.update']);
         $household = $this->createHouseholdForUser($user);
         $list = ShoppingList::factory()->create(['created_by' => $user->id, 'household_id' => $household->id]);
 

@@ -789,10 +789,6 @@ return [
             'title' => 'Eliminar listas',
             'description' => 'Eliminar listas',
         ],
-        'households.lists.edit' => [
-            'title' => 'Formulario editar listas',
-            'description' => 'Formulario editar listas',
-        ],
         'households.lists.index' => [
             'title' => 'Ver listas',
             'description' => 'Ver listas',

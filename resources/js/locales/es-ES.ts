@@ -1059,6 +1059,7 @@ export default {
             },
             modal: {
                 title: 'Crear nueva lista',
+                editTitle: 'Editar lista',
                 name: 'Nombre de la lista',
                 namePlaceholder: 'Ej. Compra del viernes',
                 shareWith: 'Crear en:',
@@ -1072,6 +1073,7 @@ export default {
                 coverChange: 'Cambiar foto',
                 coverRemove: 'Quitar',
                 submit: 'Crear lista',
+                editSubmit: 'Guardar cambios',
             },
         },
         show: {
@@ -2600,10 +2602,6 @@ export default {
                 'households.lists.destroy': {
                     title: 'Eliminar listas',
                     description: 'Eliminar listas',
-                },
-                'households.lists.edit': {
-                    title: 'Formulario editar listas',
-                    description: 'Formulario editar listas',
                 },
                 'households.lists.index': {
                     title: 'Ver listas',

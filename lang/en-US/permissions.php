@@ -789,10 +789,6 @@ return [
             'title' => 'delete lists',
             'description' => 'Delete lists',
         ],
-        'households.lists.edit' => [
-            'title' => 'edit lists',
-            'description' => 'Edit lists form',
-        ],
         'households.lists.index' => [
             'title' => 'view lists',
             'description' => 'View lists',

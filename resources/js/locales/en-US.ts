@@ -1039,6 +1039,7 @@ export default {
             },
             modal: {
                 title: 'Create new list',
+                editTitle: 'Edit list',
                 name: 'List name',
                 namePlaceholder: 'E.g. Friday shopping',
                 shareWith: 'Create in:',
@@ -1052,6 +1053,7 @@ export default {
                 coverChange: 'Change photo',
                 coverRemove: 'Remove',
                 submit: 'Create list',
+                editSubmit: 'Save changes',
             },
         },
         show: {
@@ -2577,10 +2579,6 @@ export default {
                 'households.lists.destroy': {
                     title: 'delete lists',
                     description: 'Delete lists',
-                },
-                'households.lists.edit': {
-                    title: 'edit lists',
-                    description: 'Edit lists form',
                 },
                 'households.lists.index': {
                     title: 'view lists',

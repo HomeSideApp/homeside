@@ -359,7 +359,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::get('/', [PersonalShoppingListController::class, 'index'])->middleware('permission:households.lists.index')->name('index');
         Route::post('/', [PersonalShoppingListController::class, 'store'])->middleware('permission:households.lists.store')->name('store');
         Route::get('{list}', [PersonalShoppingListController::class, 'show'])->middleware('permission:households.lists.show')->name('show');
-        Route::get('{list}/edit', [PersonalShoppingListController::class, 'edit'])->middleware('permission:households.lists.edit')->name('edit');
         Route::put('{list}', [PersonalShoppingListController::class, 'update'])->middleware('permission:households.lists.update')->name('update');
         Route::delete('{list}', [PersonalShoppingListController::class, 'destroy'])->middleware('permission:households.lists.destroy')->name('destroy');
         Route::post('{list}/items', [ListItemController::class, 'store'])->middleware('permission:households.lists.items.store')->name('items.store');
@@ -427,7 +426,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
                 Route::get('lists', [ShoppingListController::class, 'index'])->middleware('permission:households.lists.index')->name('lists.index');
                 Route::post('lists', [ShoppingListController::class, 'store'])->middleware('permission:households.lists.store')->name('lists.store');
                 Route::get('lists/{list}', [ShoppingListController::class, 'show'])->middleware('permission:households.lists.show')->scopeBindings()->name('lists.show');
-                Route::get('lists/{list}/edit', [ShoppingListController::class, 'edit'])->middleware('permission:households.lists.edit')->scopeBindings()->name('lists.edit');
                 Route::put('lists/{list}', [ShoppingListController::class, 'update'])->middleware('permission:households.lists.update')->scopeBindings()->name('lists.update');
                 Route::delete('lists/{list}', [ShoppingListController::class, 'destroy'])->middleware('permission:households.lists.destroy')->scopeBindings()->name('lists.destroy');
                 Route::post('lists/{list}/items', [ListItemController::class, 'store'])->middleware('permission:households.lists.items.store')->name('lists.items.store');

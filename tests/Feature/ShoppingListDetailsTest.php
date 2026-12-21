@@ -38,7 +38,6 @@ class ShoppingListDetailsTest extends TestCase
             'households.lists.show',
             'households.lists.create',
             'households.lists.store',
-            'households.lists.edit',
             'households.lists.update',
             'households.lists.destroy',
             'households.lists.items.store',
@@ -47,7 +46,7 @@ class ShoppingListDetailsTest extends TestCase
         }
 
         $role = Role::create(['name' => 'user', 'slug' => 'user']);
-        $role->syncPermissions(['households.lists.index', 'households.lists.show', 'households.lists.create', 'households.lists.store', 'households.lists.edit', 'households.lists.update', 'households.lists.destroy', 'households.lists.items.store']);
+        $role->syncPermissions(['households.lists.index', 'households.lists.show', 'households.lists.create', 'households.lists.store', 'households.lists.update', 'households.lists.destroy', 'households.lists.items.store']);
 
         $this->user = User::factory()->create();
         $this->user->assignRole($role);
@@ -206,7 +205,7 @@ class ShoppingListDetailsTest extends TestCase
         self::assertNull($list->cover_image);
     }
 
-    public function test_web_index_and_edit_pages_expose_list_details(): void
+    public function test_web_index_page_exposes_list_details(): void
     {
         Storage::fake('local');
 
@@ -226,15 +225,6 @@ class ShoppingListDetailsTest extends TestCase
                 ->where('lists.0.description', 'Casa')
                 ->where('lists.0.icon', 'shopping-basket')
                 ->where('lists.0.cover_image_url', route('households.lists.cover', [$this->household, $list]))
-            );
-
-        $this->actingAs($this->user)
-            ->get(route('households.lists.edit', [$this->household, $list]))
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('lists/Edit')
-                ->where('list.description', 'Casa')
-                ->where('list.icon', 'shopping-basket')
-                ->where('list.cover_image_url', route('households.lists.cover', [$this->household, $list]))
             );
     }
 
