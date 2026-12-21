@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Support\HouseholdAccess;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class IndexHouseholdRecipesRequest extends FormRequest
 {
@@ -17,13 +18,10 @@ class IndexHouseholdRecipesRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        if (! $this->routeIs('api.v1.*')) {
-            return [];
-        }
-
         return [
             'search' => ['sometimes', 'string', 'max:100'],
             'tag' => ['sometimes', 'string', 'max:100'],
+            'difficulty' => ['sometimes', 'nullable', Rule::in(['easy', 'medium', 'hard'])],
             'page' => ['sometimes', 'integer', 'min:1'],
             'perPage' => ['sometimes', 'integer', 'between:1,100'],
             'sort' => ['sometimes', 'in:created_at,updated_at'],

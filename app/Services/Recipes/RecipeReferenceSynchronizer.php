@@ -4,6 +4,7 @@ namespace App\Services\Recipes;
 
 use App\Models\Recipe;
 use App\Models\RecipeStep;
+use App\Models\User;
 use HomeSide\RecipeFormats\Cooklang\Parser;
 use Illuminate\Support\Str;
 
@@ -28,9 +29,7 @@ final class RecipeReferenceSynchronizer
 
         foreach ($this->parser->parseRecipeReferences($step->description) as $order => $reference) {
             $target = isset($referencedRecipeIdsByOrder[$order])
-                ? Recipe::query()
-                    ->where('owner_id', $recipe->owner_id)
-                    ->find($referencedRecipeIdsByOrder[$order])
+                ? $this->findVisibleToOwner($recipe, (string) $referencedRecipeIdsByOrder[$order])
                 : $this->resolve($recipe, $reference['path']);
 
             if ($target === null || $target->is($recipe)) {
@@ -61,15 +60,58 @@ final class RecipeReferenceSynchronizer
         $name = Str::afterLast($normalizedPath, '/');
         $collectionPath = Str::contains($normalizedPath, '/') ? Str::beforeLast($normalizedPath, '/') : null;
 
-        $query = Recipe::query()
+        $owned = Recipe::query()
             ->where('owner_id', $recipe->owner_id)
             ->whereRaw('LOWER(name) = ?', [Str::lower($name)]);
 
         if ($collectionPath !== null) {
-            $query->whereHas('collection', fn ($collectionQuery) => $collectionQuery
+            $owned->whereHas('collection', fn ($collectionQuery) => $collectionQuery
                 ->whereRaw('LOWER(path) = ?', [Str::lower($collectionPath)]));
         }
 
-        return $query->first();
+        $ownedRecipe = $owned->first();
+
+        if ($ownedRecipe !== null) {
+            return $ownedRecipe;
+        }
+
+        $owner = $recipe->owner_id !== null
+            ? User::query()->find($recipe->owner_id)
+            : null;
+
+        if ($owner === null) {
+            return null;
+        }
+
+        $visible = Recipe::query()
+            ->visibleTo($owner)
+            ->whereRaw('LOWER(name) = ?', [Str::lower($name)]);
+
+        if ($collectionPath !== null) {
+            $visible->whereHas('collection', fn ($collectionQuery) => $collectionQuery
+                ->whereRaw('LOWER(path) = ?', [Str::lower($collectionPath)]));
+        }
+
+        return $visible->first();
+    }
+
+    private function findVisibleToOwner(Recipe $recipe, string $referencedRecipeId): ?Recipe
+    {
+        $owned = Recipe::query()
+            ->where('owner_id', $recipe->owner_id)
+            ->whereKey($referencedRecipeId)
+            ->first();
+
+        if ($owned !== null) {
+            return $owned;
+        }
+
+        $owner = $recipe->owner_id !== null
+            ? User::query()->find($recipe->owner_id)
+            : null;
+
+        return $owner !== null
+            ? Recipe::query()->visibleTo($owner)->whereKey($referencedRecipeId)->first()
+            : null;
     }
 }

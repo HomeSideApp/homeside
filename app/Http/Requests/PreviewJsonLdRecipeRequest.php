@@ -18,7 +18,8 @@ class PreviewJsonLdRecipeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'url' => ['required', 'url', 'max:2048'],
+            'url' => ['required_without:json_ld', 'nullable', 'url', 'max:2048'],
+            'json_ld' => ['required_without:url', 'nullable', 'string', 'max:200000'],
         ];
     }
 }

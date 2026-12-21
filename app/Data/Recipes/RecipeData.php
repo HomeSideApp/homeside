@@ -129,6 +129,7 @@ final readonly class RecipeData
                     timers: $timers,
                     order: $s['order'] ?? 0,
                     image_url: $s['image_url'] ?? null,
+                    reference_recipe_ids: $s['reference_recipe_ids'] ?? [],
                 );
             }
         }

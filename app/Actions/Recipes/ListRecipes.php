@@ -4,6 +4,7 @@ namespace App\Actions\Recipes;
 
 use App\Models\Recipe;
 use App\Models\User;
+use App\Services\Recipes\RecipeProductsBuilder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 /**
@@ -11,6 +12,8 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
  */
 final class ListRecipes
 {
+    public function __construct(private readonly RecipeProductsBuilder $products) {}
+
     /**
      * @param  User  $user  The owning user
      * @param  array{search?: string|null, tag?: string|null, difficulty?: string|null, cuisine?: string|null, collection?: string|null, perPage?: int, sort?: string, direction?: string}  $filters
@@ -24,6 +27,8 @@ final class ListRecipes
                 'tags',
                 'owner',
                 'collection',
+                'ingredients.product',
+                'references.referencedRecipe.ingredients.product',
             ]);
 
         if (! empty($filters['search'])) {
@@ -32,7 +37,16 @@ final class ListRecipes
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%")
                     ->orWhere('author', 'like', "%{$search}%")
-                    ->orWhere('cuisine', 'like', "%{$search}%");
+                    ->orWhere('cuisine', 'like', "%{$search}%")
+                    ->orWhereHas('ingredients', function ($ingredients) use ($search) {
+                        $ingredients->where('name', 'like', "%{$search}%")
+                            ->orWhereHas('product', function ($product) use ($search) {
+                                $product->where('name', 'like', "%{$search}%");
+                            });
+                    })
+                    ->orWhereHas('cookware', function ($cookware) use ($search) {
+                        $cookware->where('name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -54,8 +68,14 @@ final class ListRecipes
             $query->where('collection_id', $filters['collection']);
         }
 
-        return $query->orderBy($filters['sort'] ?? 'created_at', $filters['direction'] ?? 'desc')
+        $paginator = $query->orderBy($filters['sort'] ?? 'created_at', $filters['direction'] ?? 'desc')
             ->orderBy('id', $filters['direction'] ?? 'desc')
             ->paginate(perPage: $filters['perPage'] ?? 12, columns: ['*'], pageName: 'page');
+
+        $paginator->getCollection()->each(function (Recipe $recipe): void {
+            $recipe->setAttribute('products_count', $this->products->count($recipe));
+        });
+
+        return $paginator;
     }
 }

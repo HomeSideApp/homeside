@@ -29,12 +29,14 @@ final class HouseholdRecipeController extends Controller
      */
     public function index(Household $household, ListHouseholdRecipes $action, IndexHouseholdRecipesRequest $request): Response
     {
-        $filters = $request->only(['search']);
+        $filters = $request->only(['search', 'tag', 'difficulty']);
+        $householdRecipes = $action->execute($household, $filters);
 
         return Inertia::render('recipes/HouseholdIndex', [
             'household' => $household,
-            'householdRecipes' => fn () => $action->execute($household, $filters),
+            'householdRecipes' => $householdRecipes,
             'filters' => $filters,
+            'caption' => sprintf('%d recetas en %s · Cooklang', $householdRecipes->total(), $household->name),
         ]);
     }
 

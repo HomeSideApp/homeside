@@ -129,7 +129,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
     Route::get('households/create', [HouseholdController::class, 'create'])->middleware('permission:households.create')->name('households.create');
 
     // Unified image serving
-    Route::get('images/{type}/{uuid}', [ImageController::class, 'show'])->name('images.show');
+    Route::get('images/{type}/{uuid}/{step?}', [ImageController::class, 'show'])->name('images.show');
     Route::post('households', [HouseholdController::class, 'store'])->middleware('permission:households.store')->name('households.store');
     Route::post('households/switch/{household}', [HouseholdController::class, 'switchActive'])->middleware('permission:households.switch')->name('households.switch');
     Route::get('households/accept/{token}', [HouseholdController::class, 'acceptInvitation'])->name('households.accept');
@@ -296,6 +296,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::delete('collections/{recipeCollection}', [RecipeCollectionController::class, 'destroy'])->name('collections.destroy');
 
         // Importación (ANTES de {recipe} para evitar conflicto con wildcard)
+        Route::get('import', [RecipeImportController::class, 'index'])->name('import.index');
         Route::post('import/json-ld', [RecipeImportController::class, 'previewJsonLd'])->name('import.json-ld');
         Route::post('import/cooklang', [RecipeImportController::class, 'previewCooklang'])->name('import.cooklang');
         Route::post('import/review', [RecipeImportController::class, 'review'])->name('import.review');
@@ -304,6 +305,10 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::post('ai-generate', [RecipeAiController::class, 'generate'])->name('ai-generate');
 
         // Rutas con {recipe} (DESPUÉS de rutas fijas)
+        Route::match(['get', 'post'], '{recipe}/add-to-shopping/preview', [RecipeShoppingListController::class, 'preview'])->name('add-to-shopping.preview');
+        Route::post('{recipe}/add-to-shopping/confirm', [RecipeShoppingListController::class, 'confirm'])->name('add-to-shopping.confirm');
+        Route::post('{recipe}/steps/{step}/image', [RecipeController::class, 'storeStepImage'])->name('steps.image.store');
+        Route::delete('{recipe}/steps/{step}/image', [RecipeController::class, 'destroyStepImage'])->name('steps.image.destroy');
         Route::get('{recipe}', [RecipeController::class, 'show'])->name('show');
         Route::get('{recipe}/edit', [RecipeController::class, 'edit'])->name('edit');
         Route::put('{recipe}', [RecipeController::class, 'update'])->name('update');
@@ -449,6 +454,8 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
                 Route::post('recipes/{recipe}/share', [HouseholdRecipeController::class, 'share'])->middleware('permission:recipes.share')->name('recipes.share');
                 Route::delete('recipes/{recipe}/share', [HouseholdRecipeController::class, 'unshare'])->middleware('permission:recipes.unshare')->name('recipes.unshare');
                 Route::post('recipes/{recipe}/add-to-list/{list}', [RecipeShoppingListController::class, 'store'])->middleware('permission:recipes.add-to-list')->name('recipes.add-to-list');
+                Route::match(['get', 'post'], 'recipes/{recipe}/add-to-shopping/preview', [RecipeShoppingListController::class, 'householdPreview'])->middleware('permission:recipes.add-to-list')->name('recipes.add-to-shopping.preview');
+                Route::post('recipes/{recipe}/add-to-shopping/confirm', [RecipeShoppingListController::class, 'householdConfirm'])->middleware('permission:recipes.add-to-list')->name('recipes.add-to-shopping.confirm');
             });
 
             // Economía de casa (requiere módulo economy activo)

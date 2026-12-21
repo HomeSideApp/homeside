@@ -125,10 +125,14 @@ final class UpdateRecipe
                         }
                     }
 
+                    $referenceTargets = $stepData->reference_recipe_ids !== []
+                        ? $stepData->reference_recipe_ids
+                        : $referenceTargetsByStepId->get($stepData->id, []);
+
                     $this->referenceSynchronizer->sync(
                         $recipe,
                         $step,
-                        $referenceTargetsByStepId->get($stepData->id, []),
+                        $referenceTargets,
                     );
                 }
             }

@@ -43,6 +43,10 @@ final class RecipeResource extends JsonResource
                 )
                 : null,
             'notes' => $this->notes,
+            'products_count' => $this->when(
+                $this->resource->getAttribute('products_count') !== null,
+                fn (): int => (int) $this->resource->getAttribute('products_count'),
+            ),
             'owner_id' => $this->owner_id,
             'created_by' => $this->created_by,
             'derived_from_recipe_id' => $this->derived_from_recipe_id,

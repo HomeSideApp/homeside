@@ -12,20 +12,26 @@ use App\Data\Recipes\RecipeData;
 use App\Enums\AiProviderModule;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DeleteRecipeRequest;
+use App\Http\Requests\IndexRecipesRequest;
 use App\Http\Requests\ManageRecipeRequest;
 use App\Http\Requests\StoreRecipeRequest;
 use App\Http\Requests\UpdateRecipeRequest;
+use App\Http\Requests\UploadRecipeStepImageRequest;
 use App\Http\Requests\ViewRecipeRequest;
+use App\Models\Household;
 use App\Models\Product;
 use App\Models\Recipe;
 use App\Models\RecipeCollection;
 use App\Models\ShoppingList;
 use App\Models\User;
+use App\Services\Recipes\RecipeReferenceCatalog;
+use App\Services\Recipes\RecipeViewerBuilder;
 use App\Support\HouseholdAccess;
 use HomeSide\AiAgents\Models\AiGlobalSetting;
 use HomeSide\AiAgents\Providers\ProviderResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -40,14 +46,16 @@ final class RecipeController extends Controller
      * @param  ListRecipes  $action  The action responsible for the operation.
      * @return Response The HTTP response.
      */
-    public function index(ListRecipes $action, Request $request): Response
+    public function index(ListRecipes $action, IndexRecipesRequest $request): Response
     {
         $user = $this->authenticatedUser($request);
         $filters = $request->only(['search', 'tag', 'difficulty', 'cuisine', 'collection']);
+        $recipes = $action->execute($user, $filters);
 
         return Inertia::render('recipes/Index', [
-            'recipes' => fn () => $action->execute($user, $filters),
+            'recipes' => $recipes,
             'filters' => $filters,
+            'caption' => sprintf('%d recetas · Cooklang', $recipes->total()),
             'collections' => fn () => RecipeCollection::query()
                 ->where('owner_id', $user->id)
                 ->orderBy('path')
@@ -60,7 +68,7 @@ final class RecipeController extends Controller
      *
      * @return Response The HTTP response.
      */
-    public function create(Request $request): Response
+    public function create(Request $request, RecipeReferenceCatalog $referenceCatalog): Response
     {
         $user = $this->authenticatedUser($request);
         $householdId = $user->active_household_id;
@@ -68,6 +76,7 @@ final class RecipeController extends Controller
         $hasAiProvider = $resolver->resolve('recipes', $user->id, $householdId) !== null;
 
         $aiExtraPrompt = $this->getCombinedExtraPrompt(AiProviderModule::Recipes);
+        $activeHousehold = $this->activeHousehold($user);
 
         // Receta pre-generada por el Assistant (vía query param ?recipe=key)
         $draft = null;
@@ -96,6 +105,7 @@ final class RecipeController extends Controller
                 ->with('collection')
                 ->orderBy('name')
                 ->get(['id', 'name', 'collection_id']),
+            'subrecipeCatalog' => fn () => $referenceCatalog->editorCatalog($user, $activeHousehold),
             'collections' => fn () => RecipeCollection::query()
                 ->where('owner_id', $user->id)
                 ->orderBy('path')
@@ -128,18 +138,27 @@ final class RecipeController extends Controller
      * @param  GetRecipe  $action  The action responsible for the operation.
      * @return Response The HTTP response.
      */
-    public function show(Recipe $recipe, GetRecipe $action, ViewRecipeRequest $request): Response
-    {
+    public function show(
+        Recipe $recipe,
+        GetRecipe $action,
+        RecipeViewerBuilder $viewer,
+        ViewRecipeRequest $request,
+    ): Response {
         $user = $this->authenticatedUser($request);
 
-        $result = $action->execute($recipe, $this->authenticatedUser($request));
+        $result = $action->execute($recipe, $user);
 
-        $recipe->load(['households' => fn ($query) => $query->whereIn('households.id', app(HouseholdAccess::class)->householdIds($user, 'recipes'))]);
+        $household = $this->resolveScopeHousehold($result['recipe'], $user);
+        $recipePayload = $viewer->recipePayload($result['recipe'], $user);
+        $productsPanel = $viewer->productsPanel($result['recipe']);
 
         $canAddToShoppingList = $user->getPermissionRouteNames()->contains('households.recipes.add-to-list');
 
         return Inertia::render('recipes/Show', [
-            ...$result,
+            'recipe' => $recipePayload,
+            'meta' => $viewer->meta($result['recipe'], $household),
+            'products_panel' => $productsPanel,
+            'products_count' => $productsPanel['count'],
             'can' => [
                 'update' => $user->can('update', $recipe),
                 'delete' => $user->can('delete', $recipe),
@@ -197,9 +216,10 @@ final class RecipeController extends Controller
      * @param  Recipe  $recipe  The recipe model instance.
      * @return Response The HTTP response.
      */
-    public function edit(Recipe $recipe, ManageRecipeRequest $request): Response
+    public function edit(Recipe $recipe, ManageRecipeRequest $request, RecipeReferenceCatalog $referenceCatalog): Response
     {
         $user = $this->authenticatedUser($request);
+        $activeHousehold = $this->activeHousehold($user);
 
         $recipe->load(['sections', 'ingredients.product', 'steps.timers', 'steps.recipeReferences.referencedRecipe' => fn ($query) => $query->visibleTo($user), 'cookware', 'tags', 'collection']);
 
@@ -223,6 +243,7 @@ final class RecipeController extends Controller
                 ->with('collection')
                 ->orderBy('name')
                 ->get(['id', 'name', 'collection_id']),
+            'subrecipeCatalog' => fn () => $referenceCatalog->editorCatalog($user, $activeHousehold, $recipe->id),
             'collections' => fn () => RecipeCollection::query()
                 ->where('owner_id', $user->id)
                 ->orderBy('path')
@@ -271,14 +292,93 @@ final class RecipeController extends Controller
      * @param  GetRecipe  $action  The action responsible for the operation.
      * @return Response The HTTP response.
      */
-    public function cook(Recipe $recipe, GetRecipe $action, ViewRecipeRequest $request): Response
-    {
+    public function cook(
+        Recipe $recipe,
+        GetRecipe $action,
+        RecipeViewerBuilder $viewer,
+        ViewRecipeRequest $request,
+    ): Response {
+        $user = $this->authenticatedUser($request);
 
-        $result = $action->execute($recipe, $this->authenticatedUser($request));
+        $result = $action->execute($recipe, $user);
+        $household = $this->resolveScopeHousehold($result['recipe'], $user);
+        $productsPanel = $viewer->productsPanel($result['recipe']);
 
         return Inertia::render('recipes/Cook', [
-            ...$result,
+            'recipe' => $viewer->recipePayload($result['recipe'], $user),
+            'meta' => $viewer->meta($result['recipe'], $household),
+            'products_panel' => $productsPanel,
+            'products_count' => $productsPanel['count'],
+            'linked_recipes' => $viewer->linkedRecipes($result['recipe'], $user),
+            'main_recipe' => [
+                'id' => $result['recipe']->id,
+                'name' => $result['recipe']->name,
+            ],
         ]);
+    }
+
+    /**
+     * Upload a photo for one of the recipe's steps.
+     */
+    public function storeStepImage(
+        Recipe $recipe,
+        UploadRecipeStepImageRequest $request,
+    ): RedirectResponse {
+        $validated = $request->validated();
+        $stepId = $request->route('step');
+        $step = $recipe->steps()->whereKey($stepId)->firstOrFail();
+        $path = $validated['image']->store("recipes/{$recipe->id}/steps", 'local');
+
+        if (is_string($step->image_path) && $step->image_path !== '' && Storage::disk('local')->exists($step->image_path)) {
+            Storage::disk('local')->delete($step->image_path);
+        }
+
+        $step->update(['image_path' => $path]);
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Foto del paso actualizada.']);
+    }
+
+    /**
+     * Delete the photo of one of the recipe's steps.
+     */
+    public function destroyStepImage(Recipe $recipe, ManageRecipeRequest $request): RedirectResponse
+    {
+        $stepId = $request->route('step');
+        $step = $recipe->steps()->whereKey($stepId)->firstOrFail();
+
+        if (is_string($step->image_path) && $step->image_path !== '' && Storage::disk('local')->exists($step->image_path)) {
+            Storage::disk('local')->delete($step->image_path);
+        }
+
+        $step->update(['image_path' => null]);
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Foto del paso eliminada.']);
+    }
+
+    /**
+     * Load the recipe's accessible household shares and pick the active one
+     * when present, otherwise the first accessible share.
+     */
+    private function resolveScopeHousehold(Recipe $recipe, User $user): ?Household
+    {
+        $householdIds = app(HouseholdAccess::class)->householdIds($user, 'recipes');
+
+        $recipe->load(['households' => fn ($query) => $query->whereIn('households.id', $householdIds)]);
+
+        return $recipe->households->firstWhere('id', $user->active_household_id)
+            ?? $recipe->households->first();
+    }
+
+    /**
+     * Resolve the user's active household when it exists.
+     */
+    private function activeHousehold(User $user): ?Household
+    {
+        if ($user->active_household_id === null) {
+            return null;
+        }
+
+        return Household::query()->find($user->active_household_id);
     }
 
     /**

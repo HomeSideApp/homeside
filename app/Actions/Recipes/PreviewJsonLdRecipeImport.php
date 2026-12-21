@@ -32,6 +32,28 @@ final class PreviewJsonLdRecipeImport
             return ['result' => null, 'error' => 'No se pudo obtener el contenido de la URL: '.$exception->getMessage()];
         }
 
+        return $this->importFromHtml($html, $url);
+    }
+
+    /**
+     * Import a raw JSON-LD block pasted by the user.
+     *
+     * @return array{result: RecipeImportResult|null, error: string|null}
+     */
+    public function executeJsonLd(string $jsonLd): array
+    {
+        $html = '<html><head><script type="application/ld+json">'.$jsonLd.'</script></head><body></body></html>';
+
+        return $this->importFromHtml($html);
+    }
+
+    /**
+     * Run the shared JSON-LD import pipeline over already available HTML.
+     *
+     * @return array{result: RecipeImportResult|null, error: string|null}
+     */
+    private function importFromHtml(string $html, ?string $url = null): array
+    {
         $recipes = $this->extractor->extract($html);
 
         if ($recipes === []) {

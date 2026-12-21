@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Actions\Recipes;
 
 use App\Ai\Execution\RecipeNormalizer;
+use App\Enums\AiProviderModule;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Recipes\RecipeReferenceCatalog;
 use App\Services\Recipes\RecipeReferenceTargetResolver;
 use HomeSide\AiAgents\AiAgentManager;
 use HomeSide\AiAgents\Execution\AiExecutionContextData;
+use HomeSide\AiAgents\Models\AiProvider;
+use HomeSide\AiAgents\Providers\ProviderResolver;
 use Illuminate\Support\Collection;
 use RuntimeException;
 
@@ -28,6 +31,7 @@ final class GenerateRecipeWithAi
         private readonly AiAgentManager $agentManager,
         private readonly RecipeReferenceTargetResolver $referenceResolver,
         private readonly RecipeReferenceCatalog $referenceCatalog,
+        private readonly ProviderResolver $providerResolver,
     ) {}
 
     /**
@@ -68,7 +72,62 @@ final class GenerateRecipeWithAi
             );
         }
 
+        $normalized['ingredients'] = $this->withMatchedProducts($normalized['ingredients'] ?? [], $availableProducts);
+        $normalized['provider'] = $this->activeProvider($user);
+
         return $this->referenceResolver->applyToSteps($normalized, $user);
+    }
+
+    /**
+     * Add the `matched` product (id and name) to each normalized ingredient,
+     * or null when it does not belong to the catalog.
+     *
+     * @param  array<int, array<string, mixed>>  $ingredients
+     * @param  Collection<int, Product>  $products
+     * @return array<int, array<string, mixed>>
+     */
+    private function withMatchedProducts(array $ingredients, Collection $products): array
+    {
+        $productsById = $products->keyBy(fn (Product $product): string => (string) $product->getKey());
+
+        return array_map(function (array $ingredient) use ($productsById): array {
+            $productId = $ingredient['product_id'] ?? null;
+            $product = is_string($productId) ? $productsById->get($productId) : null;
+
+            $ingredient['matched'] = $product instanceof Product
+                ? ['id' => $product->id, 'name' => $product->name]
+                : null;
+
+            return $ingredient;
+        }, $ingredients);
+    }
+
+    /**
+     * Describe the active provider for the AI modal footer.
+     *
+     * @return array{id: string, name: string, model: string, driver: string, scope: string}|null
+     */
+    private function activeProvider(User $user): ?array
+    {
+        $provider = $this->providerResolver->resolve(
+            AiProviderModule::Recipes->value,
+            $user->id,
+            $user->active_household_id,
+        );
+
+        if (! $provider instanceof AiProvider) {
+            return null;
+        }
+
+        return [
+            'id' => $provider->id,
+            'name' => $provider->name,
+            'model' => $provider->model,
+            'driver' => $provider->driver ?? $provider->type,
+            'scope' => $provider->user_id !== null
+                ? 'user'
+                : ($provider->household_id !== null ? 'household' : 'global'),
+        ];
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class IndexRecipesRequest extends FormRequest
 {
@@ -18,7 +19,7 @@ class IndexRecipesRequest extends FormRequest
             'search' => ['sometimes', 'string', 'max:100'],
             'tag' => ['sometimes', 'string', 'max:100'],
             'collection' => ['sometimes', 'uuid'],
-            'difficulty' => ['sometimes', 'string', 'max:50'],
+            'difficulty' => ['sometimes', 'nullable', Rule::in(['easy', 'medium', 'hard'])],
             'cuisine' => ['sometimes', 'string', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'perPage' => ['sometimes', 'integer', 'between:1,100'],
