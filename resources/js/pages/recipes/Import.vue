@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useHttp } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import {
     AlertCircle,
     ArrowLeft,
@@ -43,15 +43,6 @@ const preview = ref<ImportedRecipePreview | null>(null);
 const confirming = ref(false);
 const confirmError = ref<string | null>(null);
 
-const jsonLdRequest = useHttp<
-    { url?: string; json_ld?: string },
-    ImportPreviewResponse
->(previewJsonLd(), {});
-const cooklangRequest = useHttp<{ cooklang: string }, ImportPreviewResponse>(
-    previewCooklang(),
-    { cooklang: '' },
-);
-
 function extractErrorMessage(response: { data: unknown }): string | null {
     let data = response.data;
 
@@ -92,6 +83,43 @@ function extractErrorMessage(response: { data: unknown }): string | null {
     return null;
 }
 
+function xsrfToken(): string {
+    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/);
+
+    return match ? decodeURIComponent(match[1]) : '';
+}
+
+async function postJson(
+    url: string,
+    payload: Record<string, unknown>,
+): Promise<ImportPreviewResponse> {
+    const response = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-XSRF-TOKEN': xsrfToken(),
+        },
+        body: JSON.stringify(payload),
+    });
+
+    let data: unknown = null;
+
+    try {
+        data = await response.json();
+    } catch {
+        data = null;
+    }
+
+    if (!response.ok) {
+        throw Object.assign(new Error('request_failed'), { data });
+    }
+
+    return data as ImportPreviewResponse;
+}
+
 function applyPreview(response: ImportPreviewResponse): void {
     const recipe = response?.data?.recipe ?? null;
 
@@ -124,21 +152,11 @@ async function analyze(): Promise<void> {
                 return;
             }
 
-            cooklangRequest.cooklang = cooklangText.value;
-
-            await cooklangRequest.submit({
-                onSuccess: (response) => {
-                    applyPreview(response);
-                },
-                onHttpException: (response) => {
-                    errorMessage.value =
-                        extractErrorMessage(response) ??
-                        t('recipes.import.error.description');
-                },
-                onNetworkError: () => {
-                    errorMessage.value = t('common.validation.connection');
-                },
+            const response = await postJson(previewCooklang().url, {
+                cooklang: cooklangText.value,
             });
+
+            applyPreview(response);
 
             return;
         }
@@ -152,31 +170,22 @@ async function analyze(): Promise<void> {
             return;
         }
 
-        if (hasUrl) {
-            jsonLdRequest.url = url.value.trim();
-            jsonLdRequest.json_ld = undefined;
-        } else {
-            jsonLdRequest.url = undefined;
-            jsonLdRequest.json_ld = jsonLdText.value.trim();
-        }
+        const response = await postJson(
+            previewJsonLd().url,
+            hasUrl
+                ? { url: url.value.trim() }
+                : { json_ld: jsonLdText.value.trim() },
+        );
 
-        await jsonLdRequest.submit({
-            onSuccess: (response) => {
-                applyPreview(response);
-            },
-            onHttpException: (response) => {
-                errorMessage.value =
-                    extractErrorMessage(response) ??
-                    t('recipes.import.error.description');
-            },
-            onNetworkError: () => {
-                errorMessage.value = t('common.validation.connection');
-            },
-        });
-    } catch {
-        if (!errorMessage.value) {
-            errorMessage.value = t('recipes.import.error.description');
-        }
+        applyPreview(response);
+    } catch (error) {
+        const data = (error as { data?: any })?.data;
+
+        errorMessage.value =
+            extractErrorMessage({ data }) ??
+            (error instanceof TypeError
+                ? t('common.validation.connection')
+                : t('recipes.import.error.description'));
     } finally {
         loading.value = false;
     }
