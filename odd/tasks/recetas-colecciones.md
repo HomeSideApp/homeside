@@ -31,11 +31,12 @@ S9 — Verification: `vendor/bin/sail artisan test --filter=Recipe` (and the col
 
 ## Tasks
 
-- T1 (S1-S6,S8 backend) migration + model + allowlist/validation + cover + move + delete job + show/index payloads + routes + tests — route: worker — commit:
-- T2 (S7 frontend) index redesign + detail page + shared modal + RecipeForm collection select + locales — route: worker — commit:
+- T1 (S1-S6,S8 backend) migration + model + allowlist/validation + cover + move + delete job + show/index payloads + routes + tests — route: worker + parent (API controller + show collections payload) — commit: 11af178
+- T2 (S7 frontend) index redesign + detail page + shared modal + RecipeForm collection select + locales — route: worker — commit: 11af178
 
 ## Log
 
 L1 (user, verbatim): "Las colecciones ya estan diseñadas Recetas — Colecciones en claro y oscuro, ha cambiado bastante el diseño y las caracteristicas ahora las colecciones se crean en modal, tienen imagen e icono, la anidación ahora va en pagina nueva en la visualización y se ven los titulos de las recetas con su imagen y todo, pregunta cualquier duda antes de implementarlas."
 L2 (design sources): Stitch screens "Recetas — Colecciones (Web)" `node_3856243749495769733` and "(Web Oscuro)" `node_7954871322375185951`; local HTML `/tmp/vistas2/colecciones-claro.html`, `colecciones-oscuro.html`; rendered previews `/tmp/stitch-generated/claro-{index,detail,modal}.png`, `oscuro-{index,detail,modal}.png`. Also new screen "Recetas — Importar receta (Web)" `node_7214325566637113399` (out of scope here).
 L3 (user decisions): recipe assignment only from the recipe editor; edit modal may change parent (move); delete with ConfirmDialog + cascade, and recipes of deleted collections end up with no collection via a background job. User chose "Sin colección (solo desvincular)" for the re-link target.
+L4 (result so far): backend + frontend implemented (worker T1/T2), parent added the API collection controller persistence of icon/cover/parent (it was still calling rename/3-arg create) and the full `collections` option list in the show payload so the detail modal parent select is complete (worker had flagged it partial). Also fixed a root-owned `storage/app/private/collection-covers` test artifact dir (chowned chain to developer) that made repo-root ESLint fail with EACCES. Backend checks per worker: `--filter=Recipe` 132/132, `--filter=Collection` 16/16, pint, phpstan clean; parent: types:check, build 7.37s. Browser flow (Playwright, temp spec): created root collections via modal (icon + bread cover), created a subcollection from the detail page, seeded two recipes into Postres via tinker factory, captured index/empty/modal/detail light+dark in `storage/app/screenshots/col-*.png`. Note: the collection cards order/selection in the first run put the subcollection under Cocina rápida (first card); a follow-up capture targets Postres detail with its two recipe cards.
