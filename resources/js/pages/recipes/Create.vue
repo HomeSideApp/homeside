@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+import type {
+    RecipeCollectionOption,
+    SubrecipeCatalogItem,
+} from '@/components/recipes/recipeEditorTypes';
 import RecipeForm from '@/components/recipes/RecipeForm.vue';
 
 interface Product {
@@ -28,17 +32,26 @@ interface RecipeDraft {
     cookware: any[];
 }
 
-defineProps<{
-    products: Product[];
-    hasAiProvider: boolean;
-    aiExtraPrompt: string | null;
-    draft?: RecipeDraft | null;
-    referenceRecipes: Array<{
-        id: string;
-        name: string;
-        collection_path: string | null;
-    }>;
-}>();
+withDefaults(
+    defineProps<{
+        products: Product[];
+        hasAiProvider: boolean;
+        aiExtraPrompt: string | null;
+        draft?: RecipeDraft | null;
+        referenceRecipes: Array<{
+            id: string;
+            name: string;
+            collection_path: string | null;
+        }>;
+        subrecipeCatalog?: SubrecipeCatalogItem[];
+        collections?: RecipeCollectionOption[];
+    }>(),
+    {
+        draft: null,
+        subrecipeCatalog: () => [],
+        collections: () => [],
+    },
+);
 
 defineOptions({
     layout: {
@@ -61,6 +74,8 @@ defineOptions({
         :ai-extra-prompt="aiExtraPrompt"
         :recipe="draft as any"
         :reference-recipes="referenceRecipes"
+        :subrecipe-catalog="subrecipeCatalog"
+        :collections="collections"
         submit-permission="recipes.create"
     />
 </template>

@@ -1,104 +1,176 @@
 <script setup lang="ts">
 import { useHttp } from '@inertiajs/vue3';
-import { Sparkles, Loader2 } from '@lucide/vue';
-import { computed, onBeforeUnmount, ref } from 'vue';
+import {
+    AlertTriangle,
+    CircleCheck,
+    Download,
+    Loader2,
+    RotateCcw,
+    Sparkles,
+} from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { generate as generateRecipe } from '@/actions/App/Http/Controllers/Web/RecipeAiController';
+import type {
+    AiProviderInfo,
+    AiRecipeResult,
+} from '@/components/recipes/recipeEditorTypes';
+import {
+    formatAmount,
+    formatDuration,
+} from '@/components/recipes/recipeFormat';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
-    DialogHeader,
-    DialogTitle,
     DialogDescription,
+    DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
 const { t } = useI18n();
 
 const props = withDefaults(
     defineProps<{
-        hasProvider: boolean;
+        open: boolean;
+        hasProvider?: boolean | null;
         extraPrompt?: string | null;
+        provider?: AiProviderInfo | null;
     }>(),
     {
+        hasProvider: null,
         extraPrompt: null,
+        provider: null,
     },
 );
 
 const emit = defineEmits<{
-    generated: [recipe: any];
+    'update:open': [value: boolean];
+    applied: [recipe: AiRecipeResult];
 }>();
 
-const showModal = ref(false);
 const prompt = ref('');
+const extraInstructions = ref('');
 const loading = ref(false);
 const error = ref<string | null>(null);
+const result = ref<AiRecipeResult | null>(null);
+const providerFromResponse = ref<AiProviderInfo | null>(null);
+
 const generation = useHttp<{ prompt: string }, any>(generateRecipe(), {
     prompt: '',
 });
-const elapsedSeconds = ref(0);
-let elapsedTimer: ReturnType<typeof setInterval> | null = null;
 
-const generationStatus = computed(() => {
-    if (elapsedSeconds.value < 3) {
-        return t('recipes.aiGenerator.statusPreparing');
-    }
+const providerInfo = computed<AiProviderInfo | null>(
+    () => providerFromResponse.value ?? props.provider ?? null,
+);
 
-    if (elapsedSeconds.value < 12) {
-        return t('recipes.aiGenerator.statusIngredients');
-    }
+const providerScopeLabel = computed<string>(() => {
+    const scope = providerInfo.value?.scope ?? 'global';
 
-    if (elapsedSeconds.value < 25) {
-        return t('recipes.aiGenerator.statusOrganizing');
-    }
-
-    return t('recipes.aiGenerator.statusValidating');
+    return t(`recipes.aiGenerator.providerScope.${scope}`);
 });
 
-function startElapsedTimer() {
-    elapsedSeconds.value = 0;
-    elapsedTimer = setInterval(() => {
-        elapsedSeconds.value += 1;
-    }, 1000);
-}
+const canGenerate = computed<boolean>(
+    () => prompt.value.trim() !== '' && !loading.value,
+);
 
-function stopElapsedTimer() {
-    if (elapsedTimer !== null) {
-        clearInterval(elapsedTimer);
-        elapsedTimer = null;
+const detectedIngredients = computed(() => result.value?.ingredients ?? []);
+
+const matchedCount = computed<number>(
+    () =>
+        detectedIngredients.value.filter(
+            (ingredient) => ingredient.matched != null,
+        ).length,
+);
+
+const newCount = computed<number>(
+    () => detectedIngredients.value.length - matchedCount.value,
+);
+
+const resultMetaLine = computed<string>(() => {
+    const recipe = result.value;
+
+    if (!recipe) {
+        return '';
     }
+
+    const parts: string[] = [];
+
+    if (recipe.servings != null) {
+        parts.push(
+            t('recipes.aiGenerator.metaServings', {
+                count: recipe.servings,
+            }),
+        );
+    }
+
+    if (recipe.prep_time_seconds) {
+        parts.push(
+            t('recipes.aiGenerator.metaPrep', {
+                time: formatDuration(recipe.prep_time_seconds),
+            }),
+        );
+    }
+
+    if (recipe.cook_time_seconds) {
+        parts.push(
+            t('recipes.aiGenerator.metaCook', {
+                time: formatDuration(recipe.cook_time_seconds),
+            }),
+        );
+    }
+
+    const tags = (recipe.tags ?? []).filter(
+        (tag): tag is string => typeof tag === 'string' && tag.trim() !== '',
+    );
+
+    if (tags.length > 0) {
+        parts.push(tags.join(', '));
+    }
+
+    return parts.join(' · ');
+});
+
+function buildPrompt(): string {
+    const base = prompt.value.trim();
+    const extra = extraInstructions.value.trim();
+    const combined = extra ? `${base}\n\n${extra}` : base;
+
+    return combined.slice(0, 500);
 }
 
-function formatElapsed(seconds: number): string {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
+async function generate(): Promise<void> {
+    if (!canGenerate.value) {
+        return;
+    }
 
-    return `${minutes}:${String(remainingSeconds).padStart(2, '0')}`;
-}
-
-onBeforeUnmount(stopElapsedTimer);
-
-async function generate() {
     loading.value = true;
     error.value = null;
-    startElapsedTimer();
+    result.value = null;
 
     try {
-        generation.prompt = prompt.value;
+        generation.prompt = buildPrompt();
         await generation.submit({
-            onSuccess: (recipe) => {
-                emit('generated', recipe);
-                showModal.value = false;
-                prompt.value = '';
+            onSuccess: (recipe: any) => {
+                result.value = recipe as AiRecipeResult;
+                providerFromResponse.value =
+                    (recipe?.provider as AiProviderInfo | null) ?? null;
             },
-            onHttpException: (response) => {
-                const data =
-                    typeof response.data === 'string'
-                        ? JSON.parse(response.data)
-                        : response.data;
+            onHttpException: (response: any) => {
+                let data: any = response?.data;
+
+                if (typeof data === 'string') {
+                    try {
+                        data = JSON.parse(data);
+                    } catch {
+                        data = { message: data };
+                    }
+                }
+
                 error.value = String(
-                    data.message ?? t('recipes.aiGenerator.generationError'),
+                    data?.message ?? t('recipes.aiGenerator.generationError'),
                 );
             },
         });
@@ -107,97 +179,143 @@ async function generate() {
             error.value = t('common.validation.connection');
         }
     } finally {
-        stopElapsedTimer();
         loading.value = false;
     }
 }
+
+function applyResult(): void {
+    if (!result.value) {
+        return;
+    }
+
+    emit('applied', result.value);
+    emit('update:open', false);
+    result.value = null;
+    error.value = null;
+    prompt.value = '';
+    extraInstructions.value = '';
+}
+
+function close(): void {
+    emit('update:open', false);
+}
+
+watch(
+    () => props.open,
+    (open) => {
+        if (open) {
+            error.value = null;
+        }
+    },
+);
 </script>
 
 <template>
-    <div v-if="hasProvider">
-        <Button type="button" variant="outline" @click="showModal = true">
-            <Sparkles class="mr-2 h-4 w-4" />
-            {{ t('recipes.aiGenerator.generate') }}
-        </Button>
-
-        <Dialog v-model:open="showModal">
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{{
-                        t('recipes.aiGenerator.title')
-                    }}</DialogTitle>
-                    <DialogDescription>
+    <Dialog :open="open" @update:open="emit('update:open', $event)">
+        <DialogContent
+            class="flex max-h-[90vh] w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
+        >
+            <div
+                class="flex shrink-0 items-start gap-3.5 border-b border-border bg-card p-6"
+            >
+                <div
+                    class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground"
+                >
+                    <Sparkles class="size-5" aria-hidden="true" />
+                </div>
+                <div class="flex min-w-0 flex-col gap-1">
+                    <DialogTitle
+                        class="font-headline text-headline-sm text-foreground"
+                    >
+                        {{ t('recipes.aiGenerator.title') }}
+                    </DialogTitle>
+                    <DialogDescription
+                        class="font-body text-body-sm text-pretty text-muted-foreground"
+                    >
                         {{ t('recipes.aiGenerator.description') }}
                     </DialogDescription>
-                </DialogHeader>
+                </div>
+            </div>
 
-                <div class="space-y-4">
-                    <div
-                        v-if="props.extraPrompt"
-                        class="rounded-md bg-muted p-3"
+            <div class="flex flex-col gap-5 overflow-y-auto p-6">
+                <div class="flex flex-col gap-1.5">
+                    <label
+                        class="font-label text-label-md text-foreground"
+                        for="ai-modal-prompt"
+                        >{{ t('recipes.aiGenerator.promptLabel') }}</label
                     >
-                        <p
-                            class="mb-1 text-xs font-medium text-muted-foreground"
-                        >
-                            {{ t('recipes.aiGenerator.systemInstructions') }}
-                        </p>
-                        <p
-                            class="text-sm whitespace-pre-wrap text-muted-foreground"
-                        >
-                            {{ props.extraPrompt }}
-                        </p>
-                    </div>
-
                     <Textarea
+                        id="ai-modal-prompt"
                         v-model="prompt"
                         :placeholder="
                             t('recipes.aiGenerator.promptPlaceholder')
                         "
                         rows="3"
+                        class="bg-background"
                         :disabled="loading"
                     />
+                </div>
 
-                    <div
-                        v-if="loading"
-                        role="status"
-                        aria-live="polite"
-                        class="flex items-start gap-3 rounded-lg border bg-muted/50 p-4"
-                    >
-                        <Loader2
-                            class="mt-0.5 size-5 shrink-0 animate-spin text-primary"
-                        />
-                        <div class="min-w-0 space-y-1">
-                            <p class="text-sm font-medium">
-                                {{ generationStatus }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ t('recipes.aiGenerator.elapsed') }}
-                                <span class="tabular-nums">{{
-                                    formatElapsed(elapsedSeconds)
-                                }}</span>
-                            </p>
-                        </div>
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <label
+                            class="font-label text-label-md text-foreground"
+                            for="ai-modal-extra"
+                            >{{ t('recipes.aiGenerator.extraLabel') }}</label
+                        >
+                        <span
+                            class="font-caption text-caption text-muted-foreground"
+                            >{{ t('recipes.aiGenerator.optional') }}</span
+                        >
                     </div>
+                    <Input
+                        id="ai-modal-extra"
+                        v-model="extraInstructions"
+                        :placeholder="t('recipes.aiGenerator.extraPlaceholder')"
+                        :disabled="loading"
+                    />
+                </div>
 
-                    <p v-if="error" class="text-sm text-destructive">
-                        {{ error }}
-                    </p>
+                <div
+                    class="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4"
+                >
+                    <div
+                        v-if="providerInfo"
+                        class="flex min-w-0 items-center gap-2 text-muted-foreground"
+                    >
+                        <Sparkles class="size-4 shrink-0" aria-hidden="true" />
+                        <span class="truncate font-caption text-caption">{{
+                            t('recipes.aiGenerator.providerLine', {
+                                provider: `${providerInfo.name} · ${providerInfo.model}`,
+                                scope: providerScopeLabel,
+                            })
+                        }}</span>
+                    </div>
+                    <div v-else class="flex-1" />
 
-                    <div class="flex justify-end gap-2">
+                    <div class="flex shrink-0 items-center gap-3">
                         <Button
-                            variant="outline"
-                            @click="showModal = false"
+                            type="button"
+                            variant="secondary"
                             :disabled="loading"
+                            @click="close"
                         >
                             {{ t('common.actions.cancel') }}
                         </Button>
                         <Button
+                            type="button"
+                            :disabled="!canGenerate"
                             @click="generate"
-                            :disabled="!prompt.trim() || loading"
                         >
                             <Loader2
                                 v-if="loading"
-                                class="mr-2 h-4 w-4 animate-spin"
+                                class="size-4 animate-spin"
+                                aria-hidden="true"
+                            />
+                            <Sparkles
+                                v-else
+                                class="size-4"
+                                aria-hidden="true"
                             />
                             {{
                                 loading
@@ -207,7 +325,189 @@ async function generate() {
                         </Button>
                     </div>
                 </div>
-            </DialogContent>
-        </Dialog>
-    </div>
+
+                <div
+                    v-if="loading"
+                    role="status"
+                    aria-live="polite"
+                    class="flex flex-col gap-4 rounded-lg border border-border bg-background p-5"
+                >
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-2.5">
+                            <Loader2
+                                class="size-4 shrink-0 animate-spin text-primary"
+                                aria-hidden="true"
+                            />
+                            <span
+                                class="font-label text-label-md text-foreground"
+                                >{{ t('recipes.aiGenerator.generating') }}</span
+                            >
+                        </div>
+                        <span
+                            class="font-caption text-caption text-muted-foreground"
+                            >{{
+                                t('recipes.aiGenerator.loadingSubtitle')
+                            }}</span
+                        >
+                    </div>
+                    <div class="flex flex-col gap-2.5">
+                        <div
+                            class="h-5 w-2/5 animate-pulse rounded-md bg-muted"
+                        />
+                        <div
+                            class="h-4 w-3/5 animate-pulse rounded-md bg-muted"
+                        />
+                        <div class="grid grid-cols-3 gap-3 pt-1">
+                            <div
+                                class="h-9 animate-pulse rounded-md bg-muted"
+                            />
+                            <div
+                                class="h-9 animate-pulse rounded-md bg-muted"
+                            />
+                            <div
+                                class="h-9 animate-pulse rounded-md bg-muted"
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <div
+                    v-if="error && !loading"
+                    role="alert"
+                    class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-destructive/40 bg-destructive/10 p-4"
+                >
+                    <div class="flex min-w-0 items-start gap-3">
+                        <AlertTriangle
+                            class="mt-0.5 size-5 shrink-0 text-destructive"
+                            aria-hidden="true"
+                        />
+                        <div class="flex min-w-0 flex-col gap-0.5">
+                            <span
+                                class="font-label text-label-md text-destructive"
+                                >{{ t('recipes.aiGenerator.errorTitle') }}</span
+                            >
+                            <p
+                                class="font-body text-body-sm text-pretty text-foreground"
+                            >
+                                {{ error }}
+                            </p>
+                        </div>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        class="shrink-0"
+                        @click="generate"
+                    >
+                        <RotateCcw class="size-4" aria-hidden="true" />
+                        {{ t('recipes.aiGenerator.retry') }}
+                    </Button>
+                </div>
+
+                <div
+                    v-if="result && !loading"
+                    class="flex flex-col gap-4 rounded-lg border border-border bg-background p-5"
+                >
+                    <div
+                        class="flex items-start justify-between gap-4 border-b border-border pb-3.5"
+                    >
+                        <div class="flex min-w-0 flex-col gap-1">
+                            <Badge variant="accent" class="self-start">
+                                <CircleCheck
+                                    class="size-3.5"
+                                    aria-hidden="true"
+                                />
+                                {{ t('recipes.aiGenerator.resultBadge') }}
+                            </Badge>
+                            <h3
+                                class="mt-1 font-title text-title-md text-foreground"
+                            >
+                                {{ result.name }}
+                            </h3>
+                            <p
+                                v-if="resultMetaLine"
+                                class="font-body text-body-sm text-muted-foreground tabular-nums"
+                            >
+                                {{ resultMetaLine }}
+                            </p>
+                        </div>
+                        <Button
+                            type="button"
+                            class="shrink-0"
+                            @click="applyResult"
+                        >
+                            <Download class="size-4" aria-hidden="true" />
+                            {{ t('recipes.aiGenerator.apply') }}
+                        </Button>
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span
+                                class="font-label text-label-md text-foreground"
+                                >{{
+                                    t('recipes.aiGenerator.ingredientsTitle', {
+                                        count: detectedIngredients.length,
+                                    })
+                                }}</span
+                            >
+                            <span
+                                class="font-caption text-caption text-muted-foreground tabular-nums"
+                                >{{
+                                    t('recipes.aiGenerator.catalogSummary', {
+                                        matched: matchedCount,
+                                        newCount: newCount,
+                                    })
+                                }}</span
+                            >
+                        </div>
+                        <ul
+                            class="divide-y divide-border rounded-md border border-border bg-card"
+                        >
+                            <li
+                                v-for="(
+                                    ingredient, index
+                                ) in detectedIngredients"
+                                :key="`${ingredient.name}-${index}`"
+                                class="flex items-center justify-between gap-3 px-3.5 py-2"
+                            >
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                        class="shrink-0 font-label text-label-md text-foreground tabular-nums"
+                                        >{{
+                                            formatAmount(
+                                                ingredient.quantity,
+                                                ingredient.unit,
+                                            ) || '—'
+                                        }}</span
+                                    >
+                                    <span
+                                        class="truncate font-body text-body-sm text-foreground"
+                                        >{{ ingredient.name }}</span
+                                    >
+                                </div>
+                                <Badge
+                                    :variant="
+                                        ingredient.matched
+                                            ? 'accent'
+                                            : 'secondary'
+                                    "
+                                    class="shrink-0"
+                                >
+                                    {{
+                                        ingredient.matched
+                                            ? t(
+                                                  'recipes.aiGenerator.matchedBadge',
+                                              )
+                                            : t('recipes.aiGenerator.newBadge')
+                                    }}
+                                </Badge>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </DialogContent>
+    </Dialog>
 </template>

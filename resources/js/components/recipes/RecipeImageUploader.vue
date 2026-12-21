@@ -97,11 +97,7 @@ function triggerUpload() {
                 @click="triggerUpload"
             >
                 <Camera aria-hidden="true" />
-                {{
-                    previewUrl
-                        ? t('recipes.form.changePhoto')
-                        : t('recipes.form.choosePhoto')
-                }}
+                {{ t('recipes.form.choosePhoto') }}
             </Button>
         </div>
 

@@ -2,6 +2,10 @@
 import { Head, useForm } from '@inertiajs/vue3';
 import { Trash2 } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
+import type {
+    RecipeCollectionOption,
+    SubrecipeCatalogItem,
+} from '@/components/recipes/recipeEditorTypes';
 import RecipeForm from '@/components/recipes/RecipeForm.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,15 +25,27 @@ interface Product {
     name: string;
 }
 
-const props = defineProps<{
-    recipe: any;
-    products: Product[];
-    referenceRecipes: Array<{
-        id: string;
-        name: string;
-        collection_path: string | null;
-    }>;
-}>();
+const props = withDefaults(
+    defineProps<{
+        recipe: any;
+        products: Product[];
+        referenceRecipes: Array<{
+            id: string;
+            name: string;
+            collection_path: string | null;
+        }>;
+        subrecipeCatalog?: SubrecipeCatalogItem[];
+        collections?: RecipeCollectionOption[];
+        hasAiProvider?: boolean | null;
+        aiExtraPrompt?: string | null;
+    }>(),
+    {
+        subrecipeCatalog: () => [],
+        collections: () => [],
+        hasAiProvider: null,
+        aiExtraPrompt: null,
+    },
+);
 
 const { t } = useI18n();
 
@@ -58,6 +74,10 @@ function deleteRecipe() {
         :recipe="recipe"
         :products="products"
         :reference-recipes="referenceRecipes"
+        :subrecipe-catalog="subrecipeCatalog"
+        :collections="collections"
+        :has-ai-provider="hasAiProvider"
+        :ai-extra-prompt="aiExtraPrompt"
         submit-permission="recipes.update"
     >
         <template #actions>

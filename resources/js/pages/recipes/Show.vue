@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     ChefHat,
+    Link2,
     Pencil,
     ShoppingBasket,
     Timer,
@@ -12,32 +13,29 @@ import {
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import AddToShoppingModal from '@/components/recipes/AddToShoppingModal.vue';
 import CooklangRenderer from '@/components/recipes/CooklangRenderer.vue';
+import {
+    formatAmount,
+    formatDuration,
+} from '@/components/recipes/recipeFormat';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 
 interface RecipeTimer {
     id: string;
-    name: string;
+    name: string | null;
     duration_seconds: number;
+}
+
+interface RecipeReference {
+    path: string;
+    name?: string | null;
+    quantity?: number | null;
+    unit?: string | null;
+    scaled_quantity?: number | null;
+    scaled_unit?: string | null;
+    referenced_recipe: { id: string; name: string } | null;
 }
 
 interface RecipeStep {
@@ -46,25 +44,8 @@ interface RecipeStep {
     description: string;
     image_url: string | null;
     order: number;
-    ingredients: Array<{ id: string; name: string }>;
-    cookware: Array<{ id: string; name: string }>;
     timers: RecipeTimer[];
-    recipe_references: Array<{
-        path: string;
-        referenced_recipe: { id: string; name: string } | null;
-    }>;
-}
-
-interface RecipeIngredient {
-    id: string;
-    name: string;
-    quantity: number | string | null;
-    quantity_text: string | null;
-    unit: string | null;
-    preparation: string | null;
-    notes: string | null;
-    optional: boolean;
-    product?: { id: string; name: string } | null;
+    recipe_references: RecipeReference[];
 }
 
 interface RecipeSection {
@@ -84,11 +65,45 @@ interface RecipeTag {
     name: string;
 }
 
-interface ShoppingListOption {
-    id: string;
+interface ProductRow {
+    key?: string | null;
+    ingredient_id?: string | null;
+    product_id?: string | null;
+    product_name?: string | null;
+    custom_name?: string | null;
     name: string;
-    household_id: string;
+    quantity: number | null;
+    quantity_text?: string | null;
+    unit: string | null;
+    preparation?: string | null;
+    optional?: boolean;
+}
+
+interface ProductGroup {
+    recipe_id: string;
+    reference_id: string;
+    name: string;
+    path: string | null;
+    quantity: number | null;
+    unit: string | null;
+    label: string;
+    items: ProductRow[];
+}
+
+interface ProductsPanel {
+    count: number;
+    includes_subrecipe: boolean;
+    items: ProductRow[];
+    groups: ProductGroup[];
+}
+
+interface ShowMeta {
+    household_id: string | null;
     household_name: string | null;
+    scope_label: string;
+    difficulty: string | null;
+    total_time_seconds: number | null;
+    servings: number | null;
 }
 
 const props = defineProps<{
@@ -115,22 +130,29 @@ const props = defineProps<{
         creator: { id: string; name: string } | null;
         tags: Array<string | RecipeTag>;
         sections: RecipeSection[];
-        ingredients: RecipeIngredient[];
         steps: RecipeStep[];
         cookware: RecipeCookware[];
         households: Array<{ id: string; name: string }>;
         created_at: string;
     };
+    meta: ShowMeta;
+    products_panel: ProductsPanel;
+    products_count: number;
     can: {
-        fork: boolean;
+        fork?: boolean;
         update: boolean;
         delete: boolean;
-        manage: boolean;
-        share: boolean;
-        export: boolean;
+        manage?: boolean;
+        share?: boolean;
+        export?: boolean;
         addToShoppingList: boolean;
     };
-    shoppingLists?: ShoppingListOption[];
+    shoppingLists?: Array<{
+        id: string;
+        name: string;
+        household_id: string;
+        household_name: string | null;
+    }>;
 }>();
 
 const { t } = useI18n();
@@ -144,26 +166,6 @@ defineOptions({
     },
 });
 
-function formatTime(seconds: number | null): string {
-    if (!seconds) {
-        return '-';
-    }
-
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-
-    if (hours > 0) {
-        return minutes > 0 ? `${hours}h ${minutes}min` : `${hours}h`;
-    }
-
-    if (minutes > 0) {
-        return secs > 0 ? `${minutes} min ${secs}s` : `${minutes} min`;
-    }
-
-    return `${secs}s`;
-}
-
 function getDifficultyLabel(difficulty: string | null): string {
     const labels: Record<string, string> = {
         easy: t('recipes.householdIndex.difficulty.easy'),
@@ -175,32 +177,6 @@ function getDifficultyLabel(difficulty: string | null): string {
     return labels[difficulty ?? ''] ?? difficulty ?? '';
 }
 
-function formatQuantity(
-    quantity: number | string | null,
-    quantityText: string | null,
-): string {
-    if (quantity !== null && quantity !== '') {
-        const numeric = Number(quantity);
-
-        if (!Number.isNaN(numeric)) {
-            return Number.isInteger(numeric)
-                ? String(numeric)
-                : String(Number(numeric.toFixed(2)));
-        }
-    }
-
-    return quantityText ?? '';
-}
-
-function ingredientAmount(ingredient: RecipeIngredient): string {
-    const quantity = formatQuantity(
-        ingredient.quantity,
-        ingredient.quantity_text,
-    );
-
-    return [quantity, ingredient.unit].filter(Boolean).join(' ');
-}
-
 function tagLabel(tag: string | RecipeTag): string {
     return typeof tag === 'string' ? tag : tag.name;
 }
@@ -208,47 +184,52 @@ function tagLabel(tag: string | RecipeTag): string {
 const metaParts = computed(() => {
     const parts: string[] = [];
 
-    if (props.recipe.difficulty) {
-        parts.push(getDifficultyLabel(props.recipe.difficulty));
+    if (props.meta.scope_label) {
+        parts.push(props.meta.scope_label);
     }
 
-    if (props.recipe.total_time_seconds) {
-        parts.push(formatTime(props.recipe.total_time_seconds));
+    if (props.meta.difficulty) {
+        parts.push(getDifficultyLabel(props.meta.difficulty));
     }
 
-    if (props.recipe.servings) {
-        parts.push(`${props.recipe.servings} ${t('recipes.show.servings')}`);
+    const duration = formatDuration(props.meta.total_time_seconds);
+
+    if (duration) {
+        parts.push(duration);
+    }
+
+    if (props.meta.servings) {
+        parts.push(
+            t('recipes.show.metaServings', { count: props.meta.servings }),
+        );
     }
 
     return parts;
 });
 
-const showDeleteDialog = ref(false);
-const showShoppingDialog = ref(false);
-const shoppingProcessing = ref(false);
-const selectedListId = ref('');
-const targetServings = ref<number>(props.recipe.servings ?? 1);
+const productsCount = computed(
+    () => props.products_panel?.count ?? props.products_count ?? 0,
+);
+const productItems = computed(() => props.products_panel?.items ?? []);
+const subrecipeGroups = computed(() => props.products_panel?.groups ?? []);
+const hasTags = computed(() => (props.recipe.tags ?? []).length > 0);
 
-const shoppingLists = computed(() => props.shoppingLists ?? []);
-const selectedList = computed(
-    () =>
-        shoppingLists.value.find((list) => list.id === selectedListId.value) ??
-        null,
-);
-const canAddToShoppingList = computed(
-    () => props.can.addToShoppingList && shoppingLists.value.length > 0,
-);
+const showDeleteDialog = ref(false);
+const showShoppingModal = ref(false);
+const canAddToShoppingList = computed(() => props.can.addToShoppingList);
 
 const deleteDescription = computed(() => {
     const base = t('recipes.show.delete.description', {
         name: props.recipe.name,
     });
 
-    if (props.recipe.households.length === 0) {
+    const households = props.recipe.households ?? [];
+
+    if (households.length === 0) {
         return base;
     }
 
-    return `${base} ${t('recipes.show.delete.sharedIn')} ${props.recipe.households
+    return `${base} ${t('recipes.show.delete.sharedIn')} ${households
         .map((household) => household.name)
         .join(', ')}. ${t('recipes.show.delete.deleteNote')}`;
 });
@@ -258,47 +239,12 @@ function deleteRecipe() {
     router.delete(`/recipes/${props.recipe.id}`);
 }
 
-function openShoppingDialog() {
+function openShoppingModal() {
     if (!canAddToShoppingList.value) {
         return;
     }
 
-    selectedListId.value = shoppingLists.value[0]?.id ?? '';
-    targetServings.value = props.recipe.servings ?? 1;
-    showShoppingDialog.value = true;
-}
-
-function updateTargetServings(value: string | number) {
-    const parsed =
-        typeof value === 'number' ? value : Number.parseInt(value, 10);
-    targetServings.value = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
-}
-
-function submitAddToShoppingList() {
-    const list = selectedList.value;
-
-    if (!list) {
-        return;
-    }
-
-    const servings = Math.max(1, Math.round(Number(targetServings.value) || 1));
-
-    router.post(
-        `/households/${list.household_id}/recipes/${props.recipe.id}/add-to-list/${list.id}`,
-        { target_servings: servings },
-        {
-            preserveScroll: true,
-            onStart: () => {
-                shoppingProcessing.value = true;
-            },
-            onFinish: () => {
-                shoppingProcessing.value = false;
-            },
-            onSuccess: () => {
-                showShoppingDialog.value = false;
-            },
-        },
-    );
+    showShoppingModal.value = true;
 }
 
 const groupedSteps = computed(() => {
@@ -349,13 +295,11 @@ const groupedSteps = computed(() => {
 <template>
     <Head :title="recipe.name" />
 
-    <div
-        class="mx-auto flex w-full max-w-content-max flex-col gap-6 px-4 py-6 sm:px-8"
-    >
+    <div class="flex flex-col">
         <header
-            class="flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-center lg:justify-between"
+            class="flex flex-col gap-4 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8"
         >
-            <div class="flex min-w-0 items-start gap-3">
+            <div class="flex min-w-0 items-center gap-3">
                 <Button variant="outline" size="icon" as-child class="shrink-0">
                     <Link
                         href="/recipes"
@@ -373,7 +317,7 @@ const groupedSteps = computed(() => {
                     </h1>
                     <p
                         v-if="metaParts.length > 0"
-                        class="mt-1 font-caption text-caption text-muted-foreground tabular-nums"
+                        class="font-caption text-caption text-muted-foreground tabular-nums"
                     >
                         {{ metaParts.join(' · ') }}
                     </p>
@@ -408,7 +352,9 @@ const groupedSteps = computed(() => {
             </div>
         </header>
 
-        <main class="grid grid-cols-12 items-start gap-6">
+        <main
+            class="mx-auto grid w-full max-w-content-max grid-cols-12 items-start gap-6 px-4 py-6 sm:px-8"
+        >
             <aside class="col-span-12 flex flex-col gap-5 lg:col-span-4">
                 <div
                     class="overflow-hidden rounded-xl border border-border bg-card"
@@ -417,19 +363,16 @@ const groupedSteps = computed(() => {
                         v-if="recipe.cover_image_url"
                         :src="recipe.cover_image_url"
                         :alt="recipe.name"
-                        class="h-48 w-full object-cover"
+                        class="h-56 w-full object-cover"
                     />
                     <div
                         v-else
-                        class="flex h-48 w-full items-center justify-center bg-secondary text-muted-foreground"
+                        class="flex h-56 w-full items-center justify-center bg-secondary text-muted-foreground"
                     >
                         <UtensilsCrossed class="size-8" aria-hidden="true" />
                     </div>
                     <div
-                        v-if="
-                            recipe.description ||
-                            (recipe.tags && recipe.tags.length > 0)
-                        "
+                        v-if="recipe.description || hasTags"
                         class="flex flex-col gap-3 p-4"
                     >
                         <p
@@ -438,10 +381,7 @@ const groupedSteps = computed(() => {
                         >
                             {{ recipe.description }}
                         </p>
-                        <div
-                            v-if="recipe.tags && recipe.tags.length > 0"
-                            class="flex flex-wrap gap-1.5"
-                        >
+                        <div v-if="hasTags" class="flex flex-wrap gap-1.5">
                             <Badge
                                 v-for="(tag, index) in recipe.tags"
                                 :key="`${tagLabel(tag)}-${index}`"
@@ -454,34 +394,53 @@ const groupedSteps = computed(() => {
                 </div>
 
                 <section
-                    v-if="recipe.ingredients.length > 0"
+                    v-if="productsCount > 0"
                     class="flex flex-col gap-3 rounded-lg border border-border bg-card p-5"
                 >
-                    <h2 class="font-title text-title-md text-foreground">
-                        {{
-                            t('recipes.show.products', {
-                                count: recipe.ingredients.length,
-                            })
-                        }}
-                    </h2>
-                    <div class="divide-y divide-border">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <h2
+                            class="shrink-0 font-title text-title-md text-foreground"
+                        >
+                            {{
+                                t('recipes.show.products', {
+                                    count: productsCount,
+                                })
+                            }}
+                        </h2>
+                        <span
+                            v-if="products_panel.includes_subrecipe"
+                            class="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 font-caption text-caption text-primary"
+                        >
+                            {{ t('recipes.show.includesSubrecipe') }}
+                        </span>
+                    </div>
+
+                    <div
+                        v-if="productItems.length > 0"
+                        class="divide-y divide-border"
+                    >
                         <div
-                            v-for="ingredient in recipe.ingredients"
-                            :key="ingredient.id"
-                            class="flex items-center justify-between gap-3 py-2"
+                            v-for="item in productItems"
+                            :key="
+                                item.key ??
+                                `${item.name}-${item.ingredient_id ?? ''}`
+                            "
+                            class="flex items-center justify-between gap-2 py-2"
                         >
                             <span
                                 class="min-w-0 font-body text-body-sm text-foreground"
                             >
-                                {{ ingredient.name }}
+                                {{ item.name }}
                                 <span
-                                    v-if="ingredient.preparation"
+                                    v-if="item.preparation"
                                     class="text-muted-foreground"
                                 >
-                                    ({{ ingredient.preparation }})
+                                    ({{ item.preparation }})
                                 </span>
                                 <span
-                                    v-if="ingredient.optional"
+                                    v-if="item.optional"
                                     class="ml-1 font-caption text-caption text-muted-foreground"
                                 >
                                     {{ t('recipes.show.optional') }}
@@ -490,10 +449,73 @@ const groupedSteps = computed(() => {
                             <span
                                 class="shrink-0 font-label text-label-md text-primary tabular-nums"
                             >
-                                {{ ingredientAmount(ingredient) || '-' }}
+                                {{
+                                    formatAmount(
+                                        item.quantity,
+                                        item.unit,
+                                        item.quantity_text,
+                                    ) || '-'
+                                }}
                             </span>
                         </div>
                     </div>
+
+                    <div
+                        v-for="group in subrecipeGroups"
+                        :key="group.reference_id"
+                        class="flex flex-col gap-2 rounded-md border border-primary/25 bg-primary/5 p-3"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <span
+                                class="inline-flex min-w-0 items-center gap-1.5 font-caption text-caption text-primary"
+                            >
+                                <Link2
+                                    class="size-3.5 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <span class="truncate">
+                                    {{
+                                        t('recipes.show.fromSubrecipe', {
+                                            name: group.name,
+                                        })
+                                    }}
+                                </span>
+                            </span>
+                            <span
+                                class="shrink-0 font-caption text-caption whitespace-nowrap text-muted-foreground tabular-nums"
+                            >
+                                {{ formatAmount(group.quantity, group.unit) }}
+                            </span>
+                        </div>
+                        <div class="divide-y divide-primary/15">
+                            <div
+                                v-for="item in group.items"
+                                :key="
+                                    item.key ??
+                                    `${item.name}-${item.ingredient_id ?? ''}`
+                                "
+                                class="flex items-center justify-between gap-2 py-1.5"
+                            >
+                                <span
+                                    class="font-body text-body-sm text-foreground"
+                                >
+                                    {{ item.name }}
+                                </span>
+                                <span
+                                    class="shrink-0 font-label text-label-md text-primary tabular-nums"
+                                >
+                                    {{
+                                        formatAmount(
+                                            item.quantity,
+                                            item.unit,
+                                            item.quantity_text,
+                                        ) || '-'
+                                    }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
                     <Button
                         type="button"
                         variant="secondary"
@@ -502,9 +524,9 @@ const groupedSteps = computed(() => {
                         :title="
                             canAddToShoppingList
                                 ? undefined
-                                : t('recipes.show.addToList.noLists')
+                                : t('recipes.show.addToList.noPermission')
                         "
-                        @click="openShoppingDialog"
+                        @click="openShoppingModal"
                     >
                         <ShoppingBasket aria-hidden="true" />
                         {{ t('recipes.show.addToShoppingList') }}
@@ -568,7 +590,7 @@ const groupedSteps = computed(() => {
                             class="col-span-12 h-44 w-full object-cover sm:col-span-5"
                         />
                         <div
-                            class="flex flex-col justify-center gap-3"
+                            class="flex flex-col justify-center gap-2"
                             :class="
                                 step.image_url
                                     ? 'col-span-12 p-5 sm:col-span-7'
@@ -600,7 +622,11 @@ const groupedSteps = computed(() => {
                                             class="size-3.5"
                                             aria-hidden="true"
                                         />
-                                        {{ formatTime(timer.duration_seconds) }}
+                                        {{
+                                            formatDuration(
+                                                timer.duration_seconds,
+                                            )
+                                        }}
                                     </span>
                                 </div>
                             </div>
@@ -689,82 +715,12 @@ const groupedSteps = computed(() => {
         </main>
     </div>
 
-    <Dialog v-model:open="showShoppingDialog">
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle class="flex items-center gap-2">
-                    <ShoppingBasket class="size-5" aria-hidden="true" />
-                    {{ t('recipes.show.addToList.title') }}
-                </DialogTitle>
-                <DialogDescription>
-                    {{ t('recipes.show.addToList.description') }}
-                </DialogDescription>
-            </DialogHeader>
-
-            <div class="flex flex-col gap-4">
-                <div class="flex flex-col gap-1.5">
-                    <Label for="shopping-list-target">
-                        {{ t('recipes.show.addToList.listLabel') }}
-                    </Label>
-                    <Select v-model="selectedListId">
-                        <SelectTrigger id="shopping-list-target" class="w-full">
-                            <SelectValue
-                                :placeholder="
-                                    t('recipes.show.addToList.listPlaceholder')
-                                "
-                            />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                <SelectItem
-                                    v-for="list in shoppingLists"
-                                    :key="list.id"
-                                    :value="list.id"
-                                >
-                                    {{
-                                        list.household_name
-                                            ? `${list.household_name} · ${list.name}`
-                                            : list.name
-                                    }}
-                                </SelectItem>
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                </div>
-
-                <div class="flex flex-col gap-1.5">
-                    <Label for="shopping-list-servings">
-                        {{ t('recipes.show.addToList.servingsLabel') }}
-                    </Label>
-                    <Input
-                        id="shopping-list-servings"
-                        type="number"
-                        min="1"
-                        :model-value="targetServings"
-                        @update:model-value="updateTargetServings"
-                    />
-                </div>
-            </div>
-
-            <DialogFooter>
-                <Button
-                    type="button"
-                    variant="outline"
-                    @click="showShoppingDialog = false"
-                >
-                    {{ t('common.actions.cancel') }}
-                </Button>
-                <Button
-                    type="button"
-                    :disabled="!selectedListId || shoppingProcessing"
-                    @click="submitAddToShoppingList"
-                >
-                    <ShoppingBasket aria-hidden="true" />
-                    {{ t('recipes.show.addToList.submit') }}
-                </Button>
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
+    <AddToShoppingModal
+        v-model:open="showShoppingModal"
+        :recipe-id="recipe.id"
+        :household-id="meta.household_id"
+        :recipe-servings="meta.servings ?? recipe.servings"
+    />
 
     <ConfirmDialog
         v-model:open="showDeleteDialog"

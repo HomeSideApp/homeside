@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { Clock, BookOpen } from '@lucide/vue';
+import { Clock, Link2 } from '@lucide/vue';
 import { computed } from 'vue';
 import {
     hasCooklangSyntax,
@@ -29,15 +29,29 @@ interface RecipeTimer {
 
 interface RecipeReference {
     path: string;
+    quantity?: number | string | null;
+    unit?: string | null;
+    scaled_quantity?: number | string | null;
+    scaled_unit?: string | null;
     referenced_recipe: { id: string; name: string } | null;
 }
 
-const props = defineProps<{
-    text: string;
-    ingredients?: RecipeIngredient[];
-    cookware?: RecipeCookware[];
-    timers?: RecipeTimer[];
-    references?: RecipeReference[];
+const props = withDefaults(
+    defineProps<{
+        text: string;
+        ingredients?: RecipeIngredient[];
+        cookware?: RecipeCookware[];
+        timers?: RecipeTimer[];
+        references?: RecipeReference[];
+        interactiveReferences?: boolean;
+    }>(),
+    {
+        interactiveReferences: false,
+    },
+);
+
+const emit = defineEmits<{
+    (e: 'reference-click', reference: RecipeReference): void;
 }>();
 
 interface TextSegment {
@@ -56,11 +70,51 @@ interface TextSegment {
     durationSeconds?: number | null;
 }
 
-function resolvedRecipe(path: string): RecipeReference['referenced_recipe'] {
+function resolvedReference(path: string): RecipeReference | null {
     return (
-        props.references?.find((reference) => reference.path === path)
-            ?.referenced_recipe ?? null
+        props.references?.find(
+            (reference) => (reference.path ?? '').trim() === path.trim(),
+        ) ?? null
     );
+}
+
+function handleReferenceClick(path: string): void {
+    if (!props.interactiveReferences) {
+        return;
+    }
+
+    const reference = resolvedReference(path);
+
+    if (reference) {
+        emit('reference-click', reference);
+    }
+}
+
+function resolvedRecipe(path: string): RecipeReference['referenced_recipe'] {
+    return resolvedReference(path)?.referenced_recipe ?? null;
+}
+
+function recipeChipAmount(
+    path: string,
+    quantity: number | null | undefined,
+    unit: string | null | undefined,
+): string {
+    const reference = resolvedReference(path);
+    const resolvedQuantity =
+        reference?.scaled_quantity ?? reference?.quantity ?? quantity ?? null;
+    const resolvedUnit =
+        reference?.scaled_unit ?? reference?.unit ?? unit ?? null;
+
+    if (resolvedQuantity === null || resolvedQuantity === undefined) {
+        return '';
+    }
+
+    const numeric = Number(resolvedQuantity);
+    const formatted = Number.isNaN(numeric)
+        ? String(resolvedQuantity)
+        : String(Number(numeric.toFixed(2)));
+
+    return resolvedUnit ? `${formatted} ${resolvedUnit}` : formatted;
 }
 
 const segments = computed<TextSegment[]>(() => {
@@ -227,30 +281,67 @@ function formatQuantity(quantity: number | null, unit: string | null): string {
             <!-- Referenced recipe chip -->
             <span
                 v-else-if="segment.type === 'recipe'"
-                class="mx-0.5 inline-flex items-center gap-1 rounded-xs border border-primary/40 px-1.5 py-0.5 font-label text-body-sm text-primary"
+                class="mx-0.5 inline-flex items-center gap-1 rounded-xs border border-primary/25 bg-primary/15 px-1.5 py-0.5 font-label text-body-sm text-primary"
             >
-                <Link
-                    v-if="resolvedRecipe(segment.content)"
-                    :href="show(resolvedRecipe(segment.content)!.id).url"
-                    class="inline-flex items-center gap-1 hover:underline"
-                >
-                    <BookOpen class="size-3.5" aria-hidden="true" />
-                    {{ resolvedRecipe(segment.content)!.name }}
-                    <span
-                        v-if="segment.quantity != null"
-                        class="font-normal opacity-75"
+                <template v-if="resolvedRecipe(segment.content)">
+                    <button
+                        v-if="interactiveReferences"
+                        type="button"
+                        class="inline-flex cursor-pointer items-center gap-1 text-left hover:underline"
+                        @click="handleReferenceClick(segment.content)"
                     >
-                        ×
-                        {{
-                            formatQuantity(
-                                segment.quantity ?? null,
-                                segment.unit ?? null,
-                            )
-                        }}
-                    </span>
-                </Link>
+                        <Link2 class="size-3.5 shrink-0" aria-hidden="true" />
+                        <span>{{ resolvedRecipe(segment.content)!.name }}</span>
+                        <span
+                            v-if="
+                                recipeChipAmount(
+                                    segment.content,
+                                    segment.quantity,
+                                    segment.unit,
+                                )
+                            "
+                            class="font-normal"
+                        >
+                            ·
+                            {{
+                                recipeChipAmount(
+                                    segment.content,
+                                    segment.quantity,
+                                    segment.unit,
+                                )
+                            }}
+                        </span>
+                    </button>
+                    <Link
+                        v-else
+                        :href="show(resolvedRecipe(segment.content)!.id).url"
+                        class="inline-flex items-center gap-1 hover:underline"
+                    >
+                        <Link2 class="size-3.5 shrink-0" aria-hidden="true" />
+                        <span>{{ resolvedRecipe(segment.content)!.name }}</span>
+                        <span
+                            v-if="
+                                recipeChipAmount(
+                                    segment.content,
+                                    segment.quantity,
+                                    segment.unit,
+                                )
+                            "
+                            class="font-normal"
+                        >
+                            ·
+                            {{
+                                recipeChipAmount(
+                                    segment.content,
+                                    segment.quantity,
+                                    segment.unit,
+                                )
+                            }}
+                        </span>
+                    </Link>
+                </template>
                 <span v-else class="inline-flex items-center gap-1">
-                    <BookOpen class="size-3.5" aria-hidden="true" />
+                    <Link2 class="size-3.5 shrink-0" aria-hidden="true" />
                     {{ segment.content.replace(/^\.\//, '') }}
                 </span>
             </span>

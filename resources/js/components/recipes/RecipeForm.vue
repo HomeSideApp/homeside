@@ -1,85 +1,35 @@
-<script lang="ts">
-export interface RecipeData {
-    id?: string;
-    name: string;
-    description: string | null;
-    servings: number | null;
-    cover_image_url: string | null;
-    yield_text: string | null;
-    prep_time_seconds: number | null;
-    cook_time_seconds: number | null;
-    total_time_seconds: number | null;
-    difficulty: string | null;
-    cuisine: string | null;
-    cooking_method: string | null;
-    recipe_category: string | null;
-    collection_path: string | null;
-    author: string | null;
-    source_url: string | null;
-    source_name: string | null;
-    notes: string | null;
-    sections: Array<{
-        client_id: string;
-        id?: string;
-        name: string;
-        order: number | null;
-    }>;
-    ingredients: Array<{
-        client_id: string;
-        id?: string;
-        name: string;
-        product_id: string | null;
-        quantity: number | null;
-        quantity_text: string | null;
-        unit: string | null;
-        preparation: string | null;
-        notes: string | null;
-        optional: boolean;
-        order: number | null;
-        section_id: string | null;
-    }>;
-    steps: Array<{
-        client_id: string;
-        id?: string;
-        description: string;
-        image_path?: string | null;
-        image_url?: string | null;
-        section_id: string | null;
-        order: number | null;
-        ingredients: string[];
-        cookware: string[];
-        timers: Array<{
-            client_id: string;
-            id?: string;
-            name: string;
-            duration_seconds: number | null;
-            duration_unit: 'seconds' | 'minutes' | 'hours';
-            order: number | null;
-        }>;
-    }>;
-    cookware: Array<{
-        client_id: string;
-        id?: string;
-        name: string;
-        type: string;
-        quantity: number | null;
-        quantity_text: string | null;
-        unit: string | null;
-        section_id: string | null;
-        order: number | null;
-    }>;
-    tags: string[];
-}
-</script>
-
 <script setup lang="ts">
-import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, BookOpen, Plus, Trash2 } from '@lucide/vue';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { ArrowLeft, CircleCheck, Plus, Sparkles, Trash2 } from '@lucide/vue';
 import type { AcceptableValue } from 'reka-ui';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import RecipeAiGenerator from '@/components/recipes/RecipeAiGenerator.vue';
+import type {
+    AiProviderInfo,
+    AiRecipeResult,
+    EditorProduct,
+    RecipeCollectionOption,
+    RecipeCookwareRow,
+    RecipeData,
+    RecipeIngredientRow,
+    RecipeSectionRow,
+    RecipeStepData,
+    RecipeStepRow,
+    RecipeTimerRow,
+    ReferenceRecipeOption,
+    ReferenceTargets,
+    SubrecipeCatalogItem,
+} from '@/components/recipes/recipeEditorTypes';
+import {
+    buildReferenceTargets,
+    detectBestUnit,
+    existingReferencesByOrder,
+    generateClientId,
+    normalizeKnownPathTargets,
+    normalizeSearchText,
+} from '@/components/recipes/recipeEditorTypes';
 import RecipeImageUploader from '@/components/recipes/RecipeImageUploader.vue';
 import RecipeIngredientsEditor from '@/components/recipes/RecipeIngredientsEditor.vue';
 import RecipeSectionEditor from '@/components/recipes/RecipeSectionEditor.vue';
@@ -104,59 +54,33 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { vCan } from '@/directives/can';
-
-interface Product {
-    id: string;
-    name: string;
-}
-
-interface RecipeCollectionOption {
-    id: string;
-    path: string;
-}
-
-interface Cookware {
-    id: string;
-    name: string;
-}
-
-/** A cookware entry as the form holds it: `id` is absent until the recipe is persisted. */
-interface RecipeCookwareRow {
-    client_id: string;
-    id?: string;
-    name: string;
-    type: string;
-    quantity: number | null;
-    quantity_text: string | null;
-    unit: string | null;
-    section_id: string | null;
-    order: number | null;
-}
+import { store as storeStepImage } from '@/routes/recipes/steps/image';
 
 const props = withDefaults(
     defineProps<{
         action: string;
         method: string;
-        recipe?: RecipeData;
-        products: Product[];
-        cookware?: Cookware[];
-        hasAiProvider?: boolean;
+        recipe?: RecipeData | null;
+        products: EditorProduct[];
+        cookware?: Array<{ id: string; name: string }>;
+        hasAiProvider?: boolean | null;
         aiExtraPrompt?: string | null;
+        aiProvider?: AiProviderInfo | null;
         submitPermission?: string;
-        referenceRecipes?: Array<{
-            id: string;
-            name: string;
-            collection_path: string | null;
-        }>;
+        referenceRecipes?: ReferenceRecipeOption[];
         collections?: RecipeCollectionOption[];
+        subrecipeCatalog?: SubrecipeCatalogItem[];
     }>(),
     {
+        recipe: null,
         cookware: () => [],
-        hasAiProvider: false,
+        hasAiProvider: null,
         aiExtraPrompt: null,
+        aiProvider: null,
         submitPermission: '',
         referenceRecipes: () => [],
         collections: () => [],
+        subrecipeCatalog: () => [],
     },
 );
 
@@ -178,13 +102,8 @@ const isEdit = computed(() => props.method.toUpperCase() === 'PUT');
 const cancelHref = computed(() =>
     props.recipe?.id ? `/recipes/${props.recipe.id}` : '/recipes',
 );
-const headerTitle = computed(() =>
-    isEdit.value
-        ? t('recipes.form.editorTitleEdit', {
-              name: props.recipe?.name ?? '',
-          })
-        : t('recipes.form.editorTitle'),
-);
+const headerTitle = computed(() => t('recipes.form.editorTitle'));
+const showAiButton = computed(() => props.hasAiProvider !== false);
 
 const defaultOpenSections = [
     'classification',
@@ -194,23 +113,104 @@ const defaultOpenSections = [
     'steps',
 ];
 
-function generateClientId(): string {
-    return crypto.randomUUID();
-}
-
-function detectBestUnit(seconds: number): 'seconds' | 'minutes' | 'hours' {
-    if (seconds >= 3600 && seconds % 3600 === 0) {
-        return 'hours';
-    }
-
-    if (seconds >= 60 && seconds % 60 === 0) {
-        return 'minutes';
-    }
-
-    return 'seconds';
-}
-
 const submitMethod = props.method.toUpperCase() === 'PUT' ? 'put' : 'post';
+
+const knownReferenceTargets = normalizeKnownPathTargets(props.recipe?.steps);
+
+const initialSections: RecipeSectionRow[] = (props.recipe?.sections ?? []).map(
+    (section) => ({
+        client_id: section.client_id || generateClientId(),
+        id: section.id,
+        name: section.name,
+        order: section.order,
+    }),
+);
+
+const sectionIdToClientId = new Map<string, string>();
+
+for (const section of initialSections) {
+    if (section.id) {
+        sectionIdToClientId.set(section.id, section.client_id);
+    }
+}
+
+function remapSectionId(sectionId: string | null | undefined): string | null {
+    if (!sectionId) {
+        return null;
+    }
+
+    return sectionIdToClientId.get(sectionId) ?? sectionId;
+}
+
+function initialReferenceTargets(step: RecipeStepData): ReferenceTargets {
+    const existingByOrder = existingReferencesByOrder(step);
+
+    return buildReferenceTargets(step.description ?? '', {
+        catalog: props.subrecipeCatalog,
+        knownPathTargets: knownReferenceTargets,
+        existingByOrder,
+    });
+}
+
+const initialIngredients: RecipeIngredientRow[] = (
+    props.recipe?.ingredients ?? []
+).map((ingredient) => ({
+    client_id: ingredient.client_id || generateClientId(),
+    id: ingredient.id,
+    name: ingredient.name,
+    product_id: ingredient.product_id,
+    quantity: ingredient.quantity,
+    quantity_text: ingredient.quantity_text,
+    unit: ingredient.unit,
+    preparation: ingredient.preparation,
+    notes: ingredient.notes,
+    optional: ingredient.optional ?? false,
+    order: ingredient.order,
+    section_id: remapSectionId(ingredient.section_id),
+}));
+
+const initialCookware: RecipeCookwareRow[] = (props.recipe?.cookware ?? []).map(
+    (item) => ({
+        client_id: item.client_id || generateClientId(),
+        id: item.id,
+        name: item.name,
+        type: item.type ?? 'tool',
+        quantity: item.quantity,
+        quantity_text: item.quantity_text,
+        unit: item.unit,
+        section_id: remapSectionId(item.section_id),
+        order: item.order,
+    }),
+);
+
+const initialSteps: RecipeStepRow[] = (props.recipe?.steps ?? []).map(
+    (step) => {
+        const timers: RecipeTimerRow[] = (step.timers ?? []).map((timer) => ({
+            client_id: timer.client_id || generateClientId(),
+            id: timer.id,
+            name: timer.name ?? '',
+            duration_seconds: timer.duration_seconds,
+            duration_unit: detectBestUnit(timer.duration_seconds ?? 0),
+            order: timer.order,
+        }));
+
+        return {
+            client_id: step.client_id || generateClientId(),
+            id: step.id,
+            description: step.description ?? '',
+            image_path: step.image_path ?? null,
+            image_url: step.image_url ?? null,
+            image: null,
+            preview_url: null,
+            section_id: remapSectionId(step.section_id),
+            order: step.order,
+            ingredients: step.ingredients ?? [],
+            cookware: step.cookware ?? [],
+            reference_recipe_ids: initialReferenceTargets(step),
+            timers,
+        };
+    },
+);
 
 const form = useForm(submitMethod, props.action, {
     name: props.recipe?.name ?? '',
@@ -220,8 +220,6 @@ const form = useForm(submitMethod, props.action, {
     prep_time_seconds: props.recipe?.prep_time_seconds ?? null,
     cook_time_seconds: props.recipe?.cook_time_seconds ?? null,
     total_time_seconds: props.recipe?.total_time_seconds ?? null,
-    // Widened so the difficulty Select can clear the field to `null`; the submitted value is
-    // unchanged (empty string when the recipe has no difficulty).
     difficulty: (props.recipe?.difficulty ?? '') as string | null,
     cuisine: props.recipe?.cuisine ?? '',
     cooking_method: props.recipe?.cooking_method ?? '',
@@ -231,118 +229,26 @@ const form = useForm(submitMethod, props.action, {
     source_url: props.recipe?.source_url ?? '',
     source_name: props.recipe?.source_name ?? '',
     notes: props.recipe?.notes ?? '',
-    sections:
-        props.recipe?.sections?.map((s) => ({
-            client_id: s.client_id || generateClientId(),
-            id: s.id,
-            name: s.name,
-            order: s.order,
-        })) ?? [],
-    ingredients:
-        props.recipe?.ingredients?.map((i) => ({
-            client_id: i.client_id || generateClientId(),
-            id: i.id,
-            name: i.name,
-            product_id: i.product_id,
-            quantity: i.quantity,
-            quantity_text: i.quantity_text,
-            unit: i.unit,
-            preparation: i.preparation,
-            notes: i.notes,
-            optional: i.optional ?? false,
-            order: i.order,
-            section_id: i.section_id,
-        })) ?? [],
-    steps:
-        props.recipe?.steps?.map((s) => ({
-            client_id: s.client_id || generateClientId(),
-            id: s.id,
-            description: s.description,
-            image_path: s.image_path ?? null,
-            image_url: s.image_url ?? null,
-            image: null as File | null,
-            section_id: s.section_id,
-            order: s.order,
-            ingredients: s.ingredients ?? [],
-            cookware: s.cookware ?? [],
-            reference_recipe_ids: (s as any).reference_recipe_ids ?? [],
-            timers:
-                s.timers?.map((t) => ({
-                    client_id: t.client_id || generateClientId(),
-                    id: t.id,
-                    name: t.name,
-                    duration_seconds: t.duration_seconds,
-                    duration_unit: detectBestUnit(t.duration_seconds ?? 0),
-                    order: t.order,
-                })) ?? [],
-        })) ?? [],
-    cookware:
-        props.recipe?.cookware?.map((c): RecipeCookwareRow => ({
-            client_id: c.client_id || generateClientId(),
-            id: c.id,
-            name: c.name,
-            type: c.type ?? 'tool',
-            quantity: c.quantity,
-            quantity_text: c.quantity_text,
-            unit: c.unit,
-            section_id: c.section_id,
-            order: c.order,
-        })) ?? [],
-    tags: (props.recipe?.tags ?? []).map((t: any) =>
-        typeof t === 'string' ? t : (t.name ?? ''),
-    ),
-    cover_image: null as File | null,
+    sections: initialSections,
+    ingredients: initialIngredients,
+    steps: initialSteps,
+    cookware: initialCookware,
+    tags: (props.recipe?.tags ?? []).map((tag: string) => tag),
 });
 
-// When editing an existing recipe, remap section_id references from DB IDs to client_ids.
-// The backend $sectionMap uses client_id as keys, so steps/ingredients/cookware must
-// reference the client_id, not the DB id.
-if (form.sections.length > 0) {
-    const sectionIdToClientId = new Map<string, string>();
-
-    for (const section of form.sections) {
-        if (section.id) {
-            sectionIdToClientId.set(section.id, section.client_id);
-        }
-    }
-
-    for (const step of form.steps) {
-        if (step.section_id && sectionIdToClientId.has(step.section_id)) {
-            step.section_id = sectionIdToClientId.get(step.section_id)!;
-        }
-    }
-
-    for (const ingredient of form.ingredients) {
-        if (
-            ingredient.section_id &&
-            sectionIdToClientId.has(ingredient.section_id)
-        ) {
-            ingredient.section_id = sectionIdToClientId.get(
-                ingredient.section_id,
-            )!;
-        }
-    }
-
-    for (const cookware of form.cookware) {
-        if (
-            cookware.section_id &&
-            sectionIdToClientId.has(cookware.section_id)
-        ) {
-            cookware.section_id = sectionIdToClientId.get(cookware.section_id)!;
-        }
-    }
-}
-
-const sections = computed(() => form.sections);
-
+const coverFile = ref<File | null>(null);
 const tagInput = ref('');
+const aiModalOpen = ref(false);
+const appliedToast = ref(false);
+let appliedToastTimer: ReturnType<typeof setTimeout> | null = null;
+
+const postSaveUploads = ref<Array<{ url: string; file: File }>>([]);
 
 function cleanErrorMessage(message: string): string {
-    // Strip Laravel's default field path prefix from messages like "The field steps.0.ingredients.0 ..."
     return message.replace(/^(El campo |The )\S+ (field )?/i, '').trim();
 }
 
-function addTag(tag: string) {
+function addTag(tag: string): void {
     const trimmed = tag.trim();
 
     if (trimmed && !form.tags.includes(trimmed)) {
@@ -350,16 +256,16 @@ function addTag(tag: string) {
     }
 }
 
-function addTagFromInput() {
+function addTagFromInput(): void {
     addTag(tagInput.value);
     tagInput.value = '';
 }
 
-function removeTag(index: number) {
+function removeTag(index: number): void {
     form.tags.splice(index, 1);
 }
 
-function handleTagKeydown(event: KeyboardEvent) {
+function handleTagKeydown(event: KeyboardEvent): void {
     const target = event.target as HTMLInputElement;
 
     if (event.key === 'Enter' || event.key === ',') {
@@ -370,7 +276,7 @@ function handleTagKeydown(event: KeyboardEvent) {
     }
 }
 
-function addCookware() {
+function addCookware(): void {
     form.cookware.push({
         client_id: generateClientId(),
         name: '',
@@ -383,19 +289,120 @@ function addCookware() {
     });
 }
 
-function removeCookware(index: number) {
+function removeCookware(index: number): void {
     form.cookware.splice(index, 1);
 }
 
-function handleSubmit() {
-    if (props.method.toUpperCase() === 'PUT') {
-        form.put(props.action);
-    } else {
-        form.post(props.action);
+function findProductIdByName(name: string | null | undefined): string | null {
+    if (!name) {
+        return null;
     }
+
+    const normalized = normalizeSearchText(name.trim());
+    const match = props.products.find(
+        (product) => normalizeSearchText(product.name.trim()) === normalized,
+    );
+
+    return match?.id ?? null;
 }
 
-function handleAiGenerated(recipe: any) {
+function handleAiApplied(recipe: AiRecipeResult): void {
+    const aiSections: RecipeSectionRow[] = (recipe.sections ?? []).map(
+        (section, index) => ({
+            client_id: section.client_id || generateClientId(),
+            name: section.name ?? '',
+            order: section.order ?? index + 1,
+        }),
+    );
+    const sectionIds = new Set(aiSections.map((section) => section.client_id));
+
+    const aiCookware: RecipeCookwareRow[] = (recipe.cookware ?? []).map(
+        (item, index) => ({
+            client_id: item.client_id || generateClientId(),
+            name: item.name ?? '',
+            type: item.type ?? 'tool',
+            quantity: item.quantity ?? null,
+            quantity_text: null,
+            unit: item.unit ?? null,
+            section_id:
+                item.section_id && sectionIds.has(item.section_id)
+                    ? item.section_id
+                    : null,
+            order: item.order ?? index + 1,
+        }),
+    );
+    const cookwareIds = new Set(aiCookware.map((item) => item.client_id));
+
+    const aiIngredients: RecipeIngredientRow[] = (recipe.ingredients ?? []).map(
+        (ingredient, index) => ({
+            client_id: ingredient.client_id || generateClientId(),
+            name: ingredient.name ?? '',
+            product_id:
+                ingredient.matched?.id ??
+                ingredient.product_id ??
+                findProductIdByName(ingredient.name),
+            quantity: ingredient.quantity ?? null,
+            quantity_text: null,
+            unit: ingredient.unit ?? null,
+            preparation: ingredient.preparation ?? null,
+            notes: ingredient.notes ?? null,
+            optional: Boolean(ingredient.optional),
+            order: ingredient.order ?? index + 1,
+            section_id:
+                ingredient.section_id && sectionIds.has(ingredient.section_id)
+                    ? ingredient.section_id
+                    : null,
+        }),
+    );
+    const ingredientIds = new Set(
+        aiIngredients.map((ingredient) => ingredient.client_id),
+    );
+
+    const aiSteps: RecipeStepRow[] = (recipe.steps ?? []).map((step, index) => {
+        const timers: RecipeTimerRow[] = (step.timers ?? []).map(
+            (timer, timerIndex) => {
+                const seconds = Number(timer.duration_seconds ?? 0);
+                const safeSeconds = Number.isFinite(seconds) ? seconds : 0;
+
+                return {
+                    client_id: timer.client_id || generateClientId(),
+                    name: timer.name ?? '',
+                    duration_seconds: safeSeconds,
+                    duration_unit: detectBestUnit(safeSeconds),
+                    order: timer.order ?? timerIndex + 1,
+                };
+            },
+        );
+        const description = step.description ?? '';
+
+        return {
+            client_id: step.client_id || generateClientId(),
+            description,
+            image_path: null,
+            image_url: null,
+            image: null,
+            preview_url: null,
+            section_id:
+                step.section_id && sectionIds.has(step.section_id)
+                    ? step.section_id
+                    : null,
+            order: step.order ?? index + 1,
+            ingredients: (step.ingredients ?? []).filter(
+                (id): id is string =>
+                    typeof id === 'string' && ingredientIds.has(id),
+            ),
+            cookware: (step.cookware ?? []).filter(
+                (id): id is string =>
+                    typeof id === 'string' && cookwareIds.has(id),
+            ),
+            reference_recipe_ids: buildReferenceTargets(description, {
+                catalog: props.subrecipeCatalog,
+                knownPathTargets: knownReferenceTargets,
+            }),
+            timers,
+        };
+    });
+
     form.name = recipe.name ?? '';
     form.description = recipe.description ?? '';
     form.servings = recipe.servings ?? null;
@@ -407,62 +414,173 @@ function handleAiGenerated(recipe: any) {
     form.cuisine = recipe.cuisine ?? '';
     form.cooking_method = recipe.cooking_method ?? '';
     form.recipe_category = recipe.recipe_category ?? '';
-    form.collection_path = recipe.collection_path ?? '';
     form.author = recipe.author ?? '';
+
+    if (recipe.collection_path != null) {
+        form.collection_path = recipe.collection_path;
+    }
+
     form.notes = recipe.notes ?? '';
-    form.tags = recipe.tags ?? [];
+    form.tags = (recipe.tags ?? [])
+        .filter((tag): tag is string => typeof tag === 'string')
+        .map((tag) => tag.trim())
+        .filter((tag) => tag !== '');
+    form.sections = aiSections;
+    form.ingredients = aiIngredients;
+    form.cookware = aiCookware;
+    form.steps = aiSteps;
+    form.clearErrors();
 
-    form.sections = (recipe.sections ?? []).map((s: any) => ({
-        client_id: s.client_id || generateClientId(),
-        name: s.name,
-        order: s.order,
-    }));
+    appliedToast.value = true;
 
-    form.ingredients = (recipe.ingredients ?? []).map((i: any) => ({
-        client_id: i.client_id || generateClientId(),
-        name: i.name,
-        product_id: i.product_id ?? null,
-        quantity: i.quantity,
-        quantity_text: null,
-        unit: i.unit,
-        preparation: i.preparation,
-        notes: i.notes,
-        optional: i.optional ?? false,
-        order: i.order,
-        section_id: i.section_id,
-    }));
+    if (appliedToastTimer !== null) {
+        clearTimeout(appliedToastTimer);
+    }
 
-    form.steps = (recipe.steps ?? []).map((s: any) => ({
-        client_id: s.client_id || generateClientId(),
-        description: s.description,
-        image_path: null,
-        image_url: null,
-        image: null,
-        section_id: s.section_id,
-        order: s.order,
-        ingredients: s.ingredients ?? [],
-        cookware: s.cookware ?? [],
-        reference_recipe_ids: s.reference_recipe_ids ?? [],
-        timers: (s.timers ?? []).map((t: any) => ({
-            client_id: t.client_id || generateClientId(),
-            name: t.name,
-            duration_seconds: t.duration_seconds,
-            duration_unit: detectBestUnit(t.duration_seconds ?? 0),
-            order: t.order,
+    appliedToastTimer = setTimeout(() => {
+        appliedToast.value = false;
+    }, 2600);
+}
+
+function normalizeOrder(): void {
+    form.sections.forEach((section, index) => {
+        section.order = index + 1;
+    });
+    form.ingredients.forEach((ingredient, index) => {
+        ingredient.order = index + 1;
+    });
+    form.cookware.forEach((item, index) => {
+        item.order = index + 1;
+    });
+    form.steps.forEach((step, index) => {
+        step.order = index + 1;
+        step.timers.forEach((timer, timerIndex) => {
+            timer.order = timerIndex + 1;
+        });
+        step.reference_recipe_ids = buildReferenceTargets(step.description, {
+            catalog: props.subrecipeCatalog,
+            knownPathTargets: knownReferenceTargets,
+        });
+    });
+}
+
+function applyPayloadTransform(): void {
+    form.transform((data) => ({
+        ...data,
+        steps: data.steps.map((step) => ({
+            client_id: step.client_id,
+            id: step.id,
+            description: step.description,
+            image_path: step.image_path,
+            section_id: step.section_id,
+            order: step.order,
+            ingredients: step.ingredients,
+            cookware: step.cookware,
+            reference_recipe_ids: step.reference_recipe_ids,
+            timers: step.timers.map((timer) => ({
+                client_id: timer.client_id,
+                id: timer.id,
+                name: timer.name,
+                duration_seconds: timer.duration_seconds,
+                order: timer.order,
+            })),
         })),
     }));
-
-    form.cookware = (recipe.cookware ?? []).map((c: any) => ({
-        client_id: c.client_id || generateClientId(),
-        name: c.name,
-        type: c.type ?? 'tool',
-        quantity: c.quantity,
-        quantity_text: null,
-        unit: c.unit,
-        section_id: c.section_id,
-        order: c.order,
-    }));
 }
+
+function uploadPostSaveQueue(queue: Array<{ url: string; file: File }>): void {
+    const [next, ...rest] = queue;
+
+    if (!next) {
+        return;
+    }
+
+    router.post(
+        next.url,
+        { image: next.file },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            preserveState: true,
+            onFinish: () => {
+                uploadPostSaveQueue(rest);
+            },
+        },
+    );
+}
+
+function handleSubmit(): void {
+    normalizeOrder();
+
+    const pendingPhotos = form.steps
+        .map((step) => ({
+            step,
+            file: step.image instanceof File ? step.image : null,
+        }))
+        .filter(
+            (entry): entry is { step: RecipeStepRow; file: File } =>
+                entry.file !== null && !entry.step.id,
+        )
+        .map((entry) => ({
+            order: entry.step.order ?? 0,
+            file: entry.file,
+        }));
+
+    postSaveUploads.value = [];
+    applyPayloadTransform();
+
+    const options = {
+        preserveScroll: true,
+        onSuccess: (responsePage: any) => {
+            const savedRecipe = responsePage?.props?.recipe;
+            const savedSteps: any[] = Array.isArray(savedRecipe?.steps)
+                ? savedRecipe.steps
+                : [];
+            const savedId: string | undefined =
+                savedRecipe?.id ?? props.recipe?.id;
+
+            if (!savedId || pendingPhotos.length === 0) {
+                return;
+            }
+
+            for (const pending of pendingPhotos) {
+                const target =
+                    savedSteps.find(
+                        (candidate) =>
+                            Number(candidate.order) === pending.order,
+                    ) ?? savedSteps[pending.order - 1];
+
+                if (target?.id) {
+                    postSaveUploads.value.push({
+                        url: storeStepImage.url([savedId, target.id]),
+                        file: pending.file,
+                    });
+                }
+            }
+        },
+        onFinish: () => {
+            if (postSaveUploads.value.length === 0) {
+                return;
+            }
+
+            const queue = [...postSaveUploads.value];
+            postSaveUploads.value = [];
+            uploadPostSaveQueue(queue);
+        },
+    };
+
+    if (isEdit.value) {
+        form.put(props.action, options);
+    } else {
+        form.post(props.action, options);
+    }
+}
+
+onBeforeUnmount(() => {
+    if (appliedToastTimer !== null) {
+        clearTimeout(appliedToastTimer);
+    }
+});
 </script>
 
 <template>
@@ -495,21 +613,21 @@ function handleAiGenerated(recipe: any) {
 
             <div class="flex flex-wrap items-center gap-2">
                 <slot name="actions" />
-                <RecipeAiGenerator
-                    :has-provider="props.hasAiProvider ?? false"
-                    :extra-prompt="props.aiExtraPrompt"
-                    @generated="handleAiGenerated"
-                />
+                <Button
+                    v-if="showAiButton"
+                    type="button"
+                    variant="secondary"
+                    @click="aiModalOpen = true"
+                >
+                    <Sparkles class="size-4" aria-hidden="true" />
+                    {{ t('recipes.aiGenerator.generate') }}
+                </Button>
                 <Button
                     type="submit"
                     form="recipe-form"
                     v-can="props.submitPermission ?? ''"
                 >
-                    {{
-                        isEdit
-                            ? t('recipes.form.save')
-                            : t('recipes.form.create')
-                    }}
+                    {{ t('recipes.form.save') }}
                 </Button>
             </div>
         </header>
@@ -521,7 +639,6 @@ function handleAiGenerated(recipe: any) {
             class="mx-auto flex w-full max-w-content-max flex-col gap-6 px-4 py-6 sm:px-8"
             @submit.prevent="handleSubmit"
         >
-            <!-- Errores de validación -->
             <div
                 v-if="form.hasErrors"
                 class="rounded-md border border-destructive/50 bg-destructive/10 p-4"
@@ -543,21 +660,12 @@ function handleAiGenerated(recipe: any) {
                 :default-value="defaultOpenSections"
                 class="grid grid-cols-12 items-start gap-6"
             >
-                <!-- Left column -->
                 <section class="col-span-12 flex flex-col gap-5 lg:col-span-5">
-                    <!-- Imagen de portada -->
                     <RecipeImageUploader
-                        :model-value="form.cover_image"
-                        :current-url="recipe?.cover_image_url"
-                        :error="form.errors.cover_image"
-                        @update:model-value="
-                            (val: File | null) => {
-                                form.cover_image = val;
-                            }
-                        "
+                        v-model="coverFile"
+                        :current-url="props.recipe?.cover_image_url ?? null"
                     />
 
-                    <!-- Datos generales -->
                     <div
                         class="flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
                     >
@@ -606,6 +714,7 @@ function handleAiGenerated(recipe: any) {
                                     :model-value="form.servings ?? undefined"
                                     type="number"
                                     min="1"
+                                    class="tabular-nums"
                                     :placeholder="
                                         t('recipes.form.servingsPlaceholder')
                                     "
@@ -639,7 +748,7 @@ function handleAiGenerated(recipe: any) {
                         </div>
 
                         <div
-                            class="flex flex-col gap-3 border-t border-border pt-2"
+                            class="flex flex-col gap-3 border-t border-border pt-3"
                         >
                             <Field>
                                 <FieldLabel>{{
@@ -700,7 +809,7 @@ function handleAiGenerated(recipe: any) {
                         </div>
 
                         <div
-                            class="grid grid-cols-2 gap-3 border-t border-border pt-2"
+                            class="grid grid-cols-2 gap-3 border-t border-border pt-3"
                         >
                             <Field>
                                 <FieldLabel for="difficulty">{{
@@ -831,7 +940,6 @@ function handleAiGenerated(recipe: any) {
                         </Field>
                     </div>
 
-                    <!-- Clasificación y origen -->
                     <div class="rounded-lg border border-border bg-card">
                         <AccordionItem
                             value="classification"
@@ -1007,71 +1115,12 @@ function handleAiGenerated(recipe: any) {
                                         :message="form.errors.source_url"
                                     />
                                 </Field>
-
-                                <div
-                                    class="flex gap-3 rounded-md border border-border bg-secondary p-3"
-                                >
-                                    <BookOpen
-                                        class="mt-0.5 size-4 shrink-0 text-primary"
-                                        aria-hidden="true"
-                                    />
-                                    <div class="grid gap-1">
-                                        <p
-                                            class="font-label text-label-md text-foreground"
-                                        >
-                                            {{
-                                                t(
-                                                    'recipes.form.dependentRecipes',
-                                                )
-                                            }}
-                                        </p>
-                                        <p
-                                            class="font-body text-body-sm text-muted-foreground"
-                                        >
-                                            {{
-                                                t(
-                                                    'recipes.form.dependentDescription',
-                                                )
-                                            }}
-                                        </p>
-                                        <p
-                                            v-if="
-                                                props.referenceRecipes
-                                                    .length === 0
-                                            "
-                                            class="font-caption text-caption text-warning-foreground"
-                                        >
-                                            {{
-                                                t(
-                                                    'recipes.form.noReferenceRecipes',
-                                                )
-                                            }}
-                                        </p>
-                                        <p
-                                            v-else
-                                            class="font-caption text-caption text-muted-foreground"
-                                        >
-                                            {{
-                                                t(
-                                                    'recipes.form.availableRecipes',
-                                                    {
-                                                        count: props
-                                                            .referenceRecipes
-                                                            .length,
-                                                    },
-                                                )
-                                            }}
-                                        </p>
-                                    </div>
-                                </div>
                             </AccordionContent>
                         </AccordionItem>
                     </div>
                 </section>
 
-                <!-- Right column -->
                 <section class="col-span-12 flex flex-col gap-5 lg:col-span-7">
-                    <!-- Secciones -->
                     <div class="rounded-lg border border-border bg-card">
                         <AccordionItem value="sections" class="border-b-0">
                             <AccordionTrigger
@@ -1092,7 +1141,7 @@ function handleAiGenerated(recipe: any) {
                                 class="border-t border-border px-5 pt-4 pb-5"
                             >
                                 <RecipeSectionEditor
-                                    :sections="sections"
+                                    :sections="form.sections"
                                     :errors="form.errors"
                                     :validate="() => {}"
                                 />
@@ -1100,7 +1149,6 @@ function handleAiGenerated(recipe: any) {
                         </AccordionItem>
                     </div>
 
-                    <!-- Ingredientes -->
                     <div class="rounded-lg border border-border bg-card">
                         <AccordionItem value="ingredients" class="border-b-0">
                             <AccordionTrigger
@@ -1122,16 +1170,15 @@ function handleAiGenerated(recipe: any) {
                             >
                                 <RecipeIngredientsEditor
                                     :ingredients="form.ingredients"
-                                    :products="products"
+                                    :products="props.products"
                                     :errors="form.errors"
-                                    :sections="sections"
+                                    :sections="form.sections"
                                     :validate="() => {}"
                                 />
                             </AccordionContent>
                         </AccordionItem>
                     </div>
 
-                    <!-- Menaje y utensilios -->
                     <div class="rounded-lg border border-border bg-card">
                         <AccordionItem value="cookware" class="border-b-0">
                             <AccordionTrigger
@@ -1193,31 +1240,25 @@ function handleAiGenerated(recipe: any) {
                                         <div
                                             class="col-span-10 flex flex-col gap-1 sm:col-span-4"
                                         >
-                                            <Select v-model="item.type">
-                                                <SelectTrigger
-                                                    class="h-9 w-full"
-                                                    :aria-label="
-                                                        t(
-                                                            'recipes.form.cookwareType',
-                                                        )
-                                                    "
-                                                >
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="tool">{{
-                                                        t('recipes.form.tool')
-                                                    }}</SelectItem>
-                                                    <SelectItem
-                                                        value="supply"
-                                                        >{{
-                                                            t(
-                                                                'recipes.form.supply',
-                                                            )
-                                                        }}</SelectItem
-                                                    >
-                                                </SelectContent>
-                                            </Select>
+                                            <select
+                                                :id="`cookware-type-${index}`"
+                                                v-model="item.type"
+                                                :aria-label="
+                                                    t(
+                                                        'recipes.form.cookwareType',
+                                                    )
+                                                "
+                                                class="h-9 w-full rounded-md border border-input bg-card px-2 font-body text-body-sm text-foreground focus:border-ring focus:ring-2 focus:ring-ring focus:outline-none"
+                                            >
+                                                <option value="tool">
+                                                    {{ t('recipes.form.tool') }}
+                                                </option>
+                                                <option value="supply">
+                                                    {{
+                                                        t('recipes.form.supply')
+                                                    }}
+                                                </option>
+                                            </select>
                                         </div>
                                         <div
                                             class="col-span-2 flex justify-end sm:col-span-1"
@@ -1254,14 +1295,15 @@ function handleAiGenerated(recipe: any) {
                         </AccordionItem>
                     </div>
 
-                    <!-- Pasos -->
                     <div class="rounded-lg border border-border bg-card">
                         <AccordionItem value="steps" class="border-b-0">
                             <AccordionTrigger
                                 class="px-5 py-4 font-title text-title-md text-foreground hover:no-underline"
                             >
                                 <span class="flex items-center gap-2">
-                                    <span>{{ t('recipes.form.steps') }}</span>
+                                    <span>{{
+                                        t('recipes.stepsEditor.title')
+                                    }}</span>
                                     <Badge
                                         variant="secondary"
                                         class="tabular-nums"
@@ -1277,9 +1319,13 @@ function handleAiGenerated(recipe: any) {
                                     :ingredients="form.ingredients"
                                     :cookware="form.cookware"
                                     :errors="form.errors"
-                                    :sections="sections"
-                                    :reference-recipes="props.referenceRecipes"
+                                    :sections="form.sections"
                                     :validate="() => {}"
+                                    :subrecipe-catalog="props.subrecipeCatalog"
+                                    :known-reference-targets="
+                                        knownReferenceTargets
+                                    "
+                                    :recipe-id="props.recipe?.id ?? null"
                                 />
                             </AccordionContent>
                         </AccordionItem>
@@ -1287,5 +1333,27 @@ function handleAiGenerated(recipe: any) {
                 </section>
             </Accordion>
         </form>
+
+        <RecipeAiGenerator
+            v-model:open="aiModalOpen"
+            :has-provider="props.hasAiProvider"
+            :extra-prompt="props.aiExtraPrompt"
+            :provider="props.aiProvider"
+            @applied="handleAiApplied"
+        />
+
+        <div
+            v-if="appliedToast"
+            role="status"
+            class="fixed right-6 bottom-6 z-50 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-lg"
+        >
+            <CircleCheck
+                class="size-4 shrink-0 text-primary"
+                aria-hidden="true"
+            />
+            <span class="font-body text-body-sm text-foreground">{{
+                t('recipes.aiGenerator.appliedToast')
+            }}</span>
+        </div>
     </div>
 </template>

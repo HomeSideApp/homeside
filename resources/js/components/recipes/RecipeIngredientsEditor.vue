@@ -64,7 +64,6 @@ const creatingProducts = ref<Record<string, boolean>>({});
 const allProducts = ref<Product[]>([...props.products]);
 const page = usePage();
 
-// Watch for new products arriving via flash data
 watch(
     () =>
         (page.props.flash as Record<string, unknown>)?.newProduct as
@@ -107,7 +106,6 @@ function getIngredientError(index: number, field: string): string | undefined {
     return props.errors[`ingredients.${index}.${field}`];
 }
 
-/** Filter products based on search query for a specific ingredient */
 function filteredProducts(clientId: string): Product[] {
     const query = searchQueries.value[clientId]?.toLowerCase() ?? '';
 
@@ -120,7 +118,6 @@ function filteredProducts(clientId: string): Product[] {
     );
 }
 
-/** Handle product selection from combobox */
 function selectProduct(ingredient: RecipeIngredient, product: Product | null) {
     ingredient.product_id = product?.id ?? null;
 
@@ -135,7 +132,6 @@ function selectProduct(ingredient: RecipeIngredient, product: Product | null) {
     props.validate(`ingredients.${props.ingredients.indexOf(ingredient)}.name`);
 }
 
-/** Create a personal product using Inertia */
 function createPersonalProduct(ingredient: RecipeIngredient) {
     const query = searchQueries.value[ingredient.client_id];
 
@@ -159,7 +155,6 @@ function createPersonalProduct(ingredient: RecipeIngredient) {
     });
 }
 
-/** Get the display name for a product */
 function getProductDisplayName(productId: string | null): string {
     if (!productId) {
         return '';
@@ -186,28 +181,6 @@ function getProductDisplayName(productId: string | null): string {
                 :key="ingredient.client_id"
                 class="flex flex-col gap-2 rounded-md border border-border bg-background p-3"
             >
-                <div class="flex items-center justify-between gap-2">
-                    <span
-                        class="font-caption text-caption text-muted-foreground"
-                    >
-                        {{
-                            t('recipes.ingredientsEditor.ingredientN', {
-                                index: index + 1,
-                            })
-                        }}
-                    </span>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        class="text-muted-foreground hover:text-destructive"
-                        :aria-label="t('recipes.ingredientsEditor.remove')"
-                        @click="removeIngredient(index)"
-                    >
-                        <Trash2 aria-hidden="true" />
-                    </Button>
-                </div>
-
                 <div class="grid grid-cols-12 items-start gap-2">
                     <div class="col-span-12 flex flex-col gap-1 sm:col-span-4">
                         <Input
@@ -234,6 +207,7 @@ function getProductDisplayName(productId: string | null): string {
                                     const product = allProducts.find(
                                         (p) => p.id === val,
                                     );
+
                                     selectProduct(ingredient, product ?? null);
                                 }
                             "
@@ -262,6 +236,7 @@ function getProductDisplayName(productId: string | null): string {
                                         (e: Event) => {
                                             const target =
                                                 e.target as HTMLInputElement;
+
                                             searchQueries[
                                                 ingredient.client_id
                                             ] = target.value;
@@ -398,7 +373,9 @@ function getProductDisplayName(productId: string | null): string {
                             :message="getIngredientError(index, 'unit')"
                         />
                     </div>
+                </div>
 
+                <div class="grid grid-cols-12 items-start gap-2">
                     <div class="col-span-12 flex flex-col gap-1 sm:col-span-4">
                         <Input
                             :id="`ingredient-preparation-${index}`"
@@ -429,7 +406,7 @@ function getProductDisplayName(productId: string | null): string {
                         />
                     </div>
 
-                    <div class="col-span-12 flex flex-col gap-1 sm:col-span-3">
+                    <div class="col-span-12 flex flex-col gap-1 sm:col-span-2">
                         <Input
                             :id="`ingredient-notes-${index}`"
                             :model-value="ingredient.notes ?? undefined"
@@ -451,10 +428,7 @@ function getProductDisplayName(productId: string | null): string {
                         />
                     </div>
 
-                    <div
-                        v-if="sections.length > 0"
-                        class="col-span-12 flex flex-col gap-1 sm:col-span-3"
-                    >
+                    <div class="col-span-12 flex flex-col gap-1 sm:col-span-3">
                         <Select
                             :model-value="ingredient.section_id ?? '__none__'"
                             @update:model-value="
@@ -496,7 +470,7 @@ function getProductDisplayName(productId: string | null): string {
                     </div>
 
                     <div
-                        class="col-span-12 flex items-center gap-2 pt-1 sm:col-span-2"
+                        class="col-span-8 flex items-center gap-1.5 pt-2 sm:col-span-2"
                     >
                         <Checkbox
                             :id="`ingredient-optional-${index}`"
@@ -516,6 +490,19 @@ function getProductDisplayName(productId: string | null): string {
                                 t('recipes.ingredientsEditor.optional')
                             }}</label
                         >
+                    </div>
+
+                    <div class="col-span-4 flex justify-end sm:col-span-1">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="text-muted-foreground hover:text-destructive"
+                            :aria-label="t('recipes.ingredientsEditor.remove')"
+                            @click="removeIngredient(index)"
+                        >
+                            <Trash2 aria-hidden="true" />
+                        </Button>
                     </div>
                 </div>
             </div>

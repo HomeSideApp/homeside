@@ -1,12 +1,37 @@
 <script setup lang="ts">
-import { BookOpen, CookingPot, Plus, Tag, Trash2 } from '@lucide/vue';
-import { refDebounced } from '@vueuse/core';
-import { nextTick, ref, toRef, watch } from 'vue';
+import { router } from '@inertiajs/vue3';
+import { CookingPot, Image as ImageIcon, Plus, Tag, Trash2 } from '@lucide/vue';
+import { computed, nextTick, ref, toRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
-import CooklangWysiwyg from '@/components/recipes/CooklangWysiwyg.vue';
+import type {
+    RecipeCookwareRow,
+    RecipeIngredientRow,
+    RecipeStepRow,
+    RecipeTimerRow,
+    StepReferenceInsert,
+    SubrecipeCatalogItem,
+} from '@/components/recipes/recipeEditorTypes';
+import {
+    buildReferenceTargets,
+    generateClientId,
+    normalizeSearchText,
+} from '@/components/recipes/recipeEditorTypes';
+import {
+    formatAmount,
+    formatDuration,
+} from '@/components/recipes/recipeFormat';
+import RecipeSubrecipeModal from '@/components/recipes/RecipeSubrecipeModal.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
     Popover,
@@ -14,114 +39,235 @@ import {
     PopoverTrigger,
 } from '@/components/ui/popover';
 import {
+    parseCooklangSegments,
     parseCookware,
     parseIngredients,
     parseTimers,
 } from '@/composables/useCooklangParser';
+import {
+    destroy as destroyStepImage,
+    store as storeStepImage,
+} from '@/routes/recipes/steps/image';
 
-interface RecipeStepTimer {
-    client_id: string;
-    id?: string;
-    name: string;
-    duration_seconds: number | null;
-    duration_unit: 'seconds' | 'minutes' | 'hours';
-    order: number | null;
-}
-
-interface RecipeStep {
-    client_id: string;
-    id?: string;
-    description: string;
-    image_path: string | null;
-    image_url: string | null;
-    image: File | null;
-    section_id: string | null;
-    order: number | null;
-    ingredients: string[];
-    cookware: string[];
-    timers: RecipeStepTimer[];
-}
-
-interface Ingredient {
-    client_id: string;
-    id?: string;
-    name: string;
+interface PreviewToken {
+    kind:
+        | 'text'
+        | 'strong'
+        | 'em'
+        | 'ingredient'
+        | 'cookware'
+        | 'timer'
+        | 'recipe';
+    text: string;
     quantity?: number | null;
-    quantity_text?: string | null;
     unit?: string | null;
-    preparation?: string | null;
-}
-
-interface Cookware {
-    client_id: string;
-    id?: string;
-    name: string;
-    type?: string;
-    quantity?: number | null;
-    quantity_text?: string | null;
-    unit?: string | null;
-    section_id?: string | null;
-    order?: number | null;
+    durationSeconds?: number | null;
 }
 
 const { t } = useI18n();
 
-const props = defineProps<{
-    steps: RecipeStep[];
-    ingredients: Ingredient[];
-    cookware: Cookware[];
-    errors: Record<string, string>;
-    sections: Array<{ client_id: string; name: string }>;
-    validate: (field?: string) => void;
-    referenceRecipes: Array<{
-        id: string;
-        name: string;
-        collection_path: string | null;
-    }>;
-}>();
+const props = withDefaults(
+    defineProps<{
+        steps: RecipeStepRow[];
+        ingredients: RecipeIngredientRow[];
+        cookware: RecipeCookwareRow[];
+        errors: Record<string, string>;
+        sections: Array<{ client_id: string; name: string }>;
+        validate: (field?: string) => void;
+        subrecipeCatalog?: SubrecipeCatalogItem[];
+        knownReferenceTargets?: Record<string, string>;
+        recipeId?: string | null;
+    }>(),
+    {
+        subrecipeCatalog: () => [],
+        knownReferenceTargets: () => ({}),
+        recipeId: null,
+    },
+);
 
 const steps = toRef(props, 'steps');
 const ingredients = toRef(props, 'ingredients');
 const cookware = toRef(props, 'cookware');
 
-const recipePickerOpen = ref<Record<string, boolean>>({});
-const recipeSearch = ref('');
-const debouncedRecipeSearch = refDebounced(recipeSearch, 200);
+const textareaRefs: Record<string, HTMLTextAreaElement | null> = {};
+const lastSelections: Record<string, { start: number; end: number }> = {};
+const uploadingStepIds = ref<Record<string, boolean>>({});
+const photoErrors = ref<Record<string, string>>({});
 
-function normalizeSearch(value: string): string {
-    return value
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLocaleLowerCase();
-}
+function setTextareaRef(
+    clientId: string,
+    element: Element | { $el?: Element } | null,
+): void {
+    if (element instanceof HTMLTextAreaElement) {
+        textareaRefs[clientId] = element;
 
-function filteredReferenceRecipes() {
-    const query = normalizeSearch(debouncedRecipeSearch.value);
-
-    if (!query) {
-        return props.referenceRecipes;
+        return;
     }
 
-    return props.referenceRecipes.filter((recipe) => {
-        const label = [recipe.collection_path, recipe.name]
-            .filter(Boolean)
-            .join('/');
+    const inner = (element as { $el?: unknown } | null)?.$el;
 
-        return normalizeSearch(label).includes(query);
+    textareaRefs[clientId] =
+        inner instanceof HTMLTextAreaElement ? inner : null;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Cooklang text handling                                                    */
+/* ------------------------------------------------------------------------ */
+
+function buildIngredientToken(ingredient: {
+    name: string;
+    quantity?: number | null;
+    quantity_text?: string | null;
+    unit?: string | null;
+    preparation?: string | null;
+}): string {
+    const quantity =
+        ingredient.quantity_text ||
+        (ingredient.quantity != null ? String(ingredient.quantity) : '');
+    const unit = ingredient.unit ?? '';
+    const quantityPart = quantity
+        ? `{${quantity}${unit ? `%${unit}` : ''}}`
+        : '{}';
+    const preparation = ingredient.preparation
+        ? `(${ingredient.preparation})`
+        : '';
+
+    return `@${ingredient.name}${quantityPart}${preparation}`;
+}
+
+function buildCookwareToken(cookwareItem: { name: string }): string {
+    return `#${cookwareItem.name}{}`;
+}
+
+function buildTimerToken(
+    name: string,
+    quantity: number | string,
+    unit: string,
+): string {
+    return name.trim() !== ''
+        ? `~${name.trim()}{${quantity}%${unit}}`
+        : `~{${quantity}%${unit}}`;
+}
+
+function setDescription(step: RecipeStepRow, value: string): void {
+    step.description = value;
+    syncStepFromText(step);
+}
+
+function syncStepReferences(step: RecipeStepRow): void {
+    step.reference_recipe_ids = buildReferenceTargets(step.description, {
+        catalog: props.subrecipeCatalog,
+        knownPathTargets: props.knownReferenceTargets,
     });
 }
 
-function generateClientId(): string {
-    return crypto.randomUUID();
+function syncIngredientsFromText(step: RecipeStepRow): void {
+    const detected = parseIngredients(step.description ?? '');
+    const matchedIds: string[] = [];
+
+    for (const ingredient of detected) {
+        const recipeIngredient = props.ingredients.find(
+            (candidate) =>
+                candidate.name.toLowerCase() === ingredient.name.toLowerCase(),
+        );
+
+        if (
+            recipeIngredient &&
+            !matchedIds.includes(recipeIngredient.client_id)
+        ) {
+            matchedIds.push(recipeIngredient.client_id);
+        }
+    }
+
+    step.ingredients = matchedIds;
 }
 
-/**
- * Watch ingredient property changes (name, quantity, unit, preparation) and update
- * the corresponding @ingredient{qty%unit}(prep) references in step descriptions.
- * Uses a manual snapshot to reliably track old names.
- */
+function syncCookwareFromText(step: RecipeStepRow): void {
+    const detected = parseCookware(step.description ?? '');
+    const matchedIds: string[] = [];
+
+    for (const item of detected) {
+        const recipeCookware = props.cookware.find(
+            (candidate) =>
+                candidate.name.toLowerCase() === item.name.toLowerCase(),
+        );
+
+        if (recipeCookware && !matchedIds.includes(recipeCookware.client_id)) {
+            matchedIds.push(recipeCookware.client_id);
+        }
+    }
+
+    step.cookware = matchedIds;
+}
+
+function syncStepFromText(step: RecipeStepRow): void {
+    syncStepReferences(step);
+    syncIngredientsFromText(step);
+    syncCookwareFromText(step);
+}
+
+function insertTextAt(
+    step: RecipeStepRow,
+    text: string,
+    range?: { start: number; end: number } | null,
+): void {
+    const textarea = textareaRefs[step.client_id];
+    const current = step.description ?? '';
+    const start = range?.start ?? textarea?.selectionStart ?? current.length;
+    const end = range?.end ?? textarea?.selectionEnd ?? start;
+
+    setDescription(
+        step,
+        current.substring(0, start) + text + current.substring(end),
+    );
+
+    nextTick(() => {
+        if (!textarea) {
+            return;
+        }
+
+        textarea.focus();
+        const position = start + text.length;
+        textarea.selectionStart = textarea.selectionEnd = position;
+    });
+}
+
+function wrapSelection(
+    step: RecipeStepRow,
+    before: string,
+    after: string,
+): void {
+    const textarea = textareaRefs[step.client_id];
+    const current = step.description ?? '';
+    const start = textarea?.selectionStart ?? current.length;
+    const end = textarea?.selectionEnd ?? start;
+    const selected = current.substring(start, end);
+
+    setDescription(
+        step,
+        current.substring(0, start) +
+            before +
+            selected +
+            after +
+            current.substring(end),
+    );
+
+    nextTick(() => {
+        if (!textarea) {
+            return;
+        }
+
+        textarea.focus();
+        const position = start + before.length + selected.length;
+        textarea.selectionStart = textarea.selectionEnd = position;
+    });
+}
+
+/* ------------------------------------------------------------------------ */
+/* Ingredient property sync (updates @references in step descriptions)       */
+/* ------------------------------------------------------------------------ */
+
 let isSyncingIngredients = false;
-let isInsertingFromToolbar = false;
 
 function snapshotIngredients(): Array<{
     name: string;
@@ -130,65 +276,61 @@ function snapshotIngredients(): Array<{
     unit: string | null;
     preparation: string | null;
 }> {
-    return props.ingredients.map((i) => ({
-        name: i.name,
-        quantity: i.quantity ?? null,
-        quantity_text: i.quantity_text ?? null,
-        unit: i.unit ?? null,
-        preparation: i.preparation ?? null,
+    return props.ingredients.map((ingredient) => ({
+        name: ingredient.name,
+        quantity: ingredient.quantity ?? null,
+        quantity_text: ingredient.quantity_text ?? null,
+        unit: ingredient.unit ?? null,
+        preparation: ingredient.preparation ?? null,
     }));
 }
 
 const prevIngredientSnapshot = ref(snapshotIngredients());
 
+function escapeRegex(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 watch(
     () => props.ingredients,
     () => {
-        if (isSyncingIngredients || isInsertingFromToolbar) {
+        if (isSyncingIngredients) {
             return;
         }
 
         const newSnapshot = snapshotIngredients();
         const oldSnapshot = prevIngredientSnapshot.value;
 
-        for (let i = 0; i < newSnapshot.length; i++) {
-            const newVal = newSnapshot[i];
-            const oldVal = oldSnapshot[i];
+        for (let index = 0; index < newSnapshot.length; index++) {
+            const newValue = newSnapshot[index];
+            const oldValue = oldSnapshot[index];
 
-            if (!oldVal || !newVal) {
+            if (!oldValue || !newValue) {
                 continue;
             }
 
-            // Check if any relevant property changed
             if (
-                newVal.name === oldVal.name &&
-                newVal.quantity === oldVal.quantity &&
-                newVal.quantity_text === oldVal.quantity_text &&
-                newVal.unit === oldVal.unit &&
-                newVal.preparation === oldVal.preparation
+                newValue.name === oldValue.name &&
+                newValue.quantity === oldValue.quantity &&
+                newValue.quantity_text === oldValue.quantity_text &&
+                newValue.unit === oldValue.unit &&
+                newValue.preparation === oldValue.preparation
             ) {
                 continue;
             }
 
-            const oldName = oldVal.name;
+            const oldName = oldValue.name;
 
             if (!oldName) {
                 continue;
             }
 
             isSyncingIngredients = true;
+            const newReference = buildIngredientToken({
+                ...newValue,
+                name: newValue.name || oldName,
+            });
 
-            // Build new reference from current ingredient data
-            const qty =
-                newVal.quantity_text ||
-                (newVal.quantity != null ? String(newVal.quantity) : '');
-            const unit = newVal.unit || '';
-            const qtyPart = qty ? `{${qty}${unit ? '%' + unit : ''}}` : '';
-            const prep = newVal.preparation ? `(${newVal.preparation})` : '';
-            const newName = newVal.name || oldName;
-            const newRef = `@${newName}${qtyPart}${prep}`;
-
-            // Update all steps that reference this ingredient
             for (const step of props.steps) {
                 if (!step.description) {
                     continue;
@@ -207,7 +349,7 @@ watch(
 
                 step.description =
                     text.substring(0, match.index) +
-                    newRef +
+                    newReference +
                     text.substring(match.index + match[0].length);
             }
 
@@ -219,45 +361,288 @@ watch(
     { deep: true },
 );
 
-function addStep() {
+/* ------------------------------------------------------------------------ */
+/* Step CRUD                                                                 */
+/* ------------------------------------------------------------------------ */
+
+function addStep(): void {
     steps.value.push({
         client_id: generateClientId(),
         description: '',
         image_path: null,
         image_url: null,
         image: null,
+        preview_url: null,
         section_id: null,
         order: steps.value.length + 1,
         ingredients: [],
         cookware: [],
+        reference_recipe_ids: {},
         timers: [],
     });
 }
 
-function addRecipeReference(step: RecipeStep, recipeId: string) {
-    const recipe = props.referenceRecipes.find(
-        (candidate) => candidate.id === recipeId,
-    );
-
-    if (!recipe) {
-        return;
-    }
-
-    const path = [recipe.collection_path, recipe.name]
-        .filter(Boolean)
-        .join('/');
-    const separator =
-        step.description && !step.description.endsWith(' ') ? ' ' : '';
-    step.description += `${separator}@./${path}{}`;
-    recipePickerOpen.value[step.client_id] = false;
-    recipeSearch.value = '';
-}
-
-function removeStep(index: number) {
+function removeStep(index: number): void {
     steps.value.splice(index, 1);
 }
 
-function addTimer(step: RecipeStep) {
+function getStepError(index: number, field: string): string | undefined {
+    return props.errors[`steps.${index}.${field}`];
+}
+
+function getTimerError(
+    stepIndex: number,
+    timerIndex: number,
+    field: string,
+): string | undefined {
+    return props.errors[`steps.${stepIndex}.timers.${timerIndex}.${field}`];
+}
+
+/* ------------------------------------------------------------------------ */
+/* Subrecipe modal integration                                               */
+/* ------------------------------------------------------------------------ */
+
+const subrecipeModalOpen = ref(false);
+const activeSubrecipeStepId = ref<string | null>(null);
+const savedSelection = ref<{ start: number; end: number } | null>(null);
+
+function rememberSelection(step: RecipeStepRow): void {
+    const textarea = textareaRefs[step.client_id];
+
+    if (textarea) {
+        lastSelections[step.client_id] = {
+            start: textarea.selectionStart,
+            end: textarea.selectionEnd,
+        };
+    }
+}
+
+function openSubrecipeModal(step: RecipeStepRow): void {
+    savedSelection.value = lastSelections[step.client_id] ?? {
+        start: step.description.length,
+        end: step.description.length,
+    };
+    activeSubrecipeStepId.value = step.client_id;
+    subrecipeModalOpen.value = true;
+}
+
+function handleSubrecipeInsert(payload: StepReferenceInsert): void {
+    const step = steps.value.find(
+        (candidate) => candidate.client_id === activeSubrecipeStepId.value,
+    );
+
+    if (!step) {
+        return;
+    }
+
+    const current = step.description ?? '';
+    const start = savedSelection.value?.start ?? current.length;
+    const leadingSpace =
+        start > 0 && start <= current.length && !/\s/.test(current[start - 1])
+            ? ' '
+            : '';
+
+    insertTextAt(step, `${leadingSpace}${payload.text} `, savedSelection.value);
+    syncStepReferences(step);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Toolbar insert popovers and dialogs                                       */
+/* ------------------------------------------------------------------------ */
+
+const ingredientPopoverStepId = ref<string | null>(null);
+const ingredientSearch = ref('');
+const newIngredientDialogOpen = ref(false);
+const newIngredientStepId = ref<string | null>(null);
+const newIngredientName = ref('');
+const newIngredientQuantity = ref<string | number>('');
+const newIngredientUnit = ref('');
+const newIngredientPreparation = ref('');
+
+const cookwarePopoverStepId = ref<string | null>(null);
+const cookwareSearch = ref('');
+const newCookwareDialogOpen = ref(false);
+const newCookwareStepId = ref<string | null>(null);
+const newCookwareName = ref('');
+const newCookwareType = ref('tool');
+
+const timerDialogOpen = ref(false);
+const timerDialogStepId = ref<string | null>(null);
+const timerDialogName = ref('');
+const timerDialogQuantity = ref<string | number>('');
+const timerDialogUnit = ref<'seconds' | 'minutes' | 'hours'>('minutes');
+
+const filteredRecipeIngredients = computed(() => {
+    const query = normalizeSearchText(ingredientSearch.value.trim());
+
+    if (!query) {
+        return props.ingredients;
+    }
+
+    return props.ingredients.filter((ingredient) =>
+        normalizeSearchText(ingredient.name).includes(query),
+    );
+});
+
+const filteredRecipeCookware = computed(() => {
+    const query = normalizeSearchText(cookwareSearch.value.trim());
+
+    if (!query) {
+        return props.cookware;
+    }
+
+    return props.cookware.filter((item) =>
+        normalizeSearchText(item.name).includes(query),
+    );
+});
+
+function insertExistingIngredient(
+    step: RecipeStepRow,
+    ingredient: RecipeIngredientRow,
+): void {
+    insertTextAt(step, `${buildIngredientToken(ingredient)} `);
+    ingredientPopoverStepId.value = null;
+    ingredientSearch.value = '';
+}
+
+function openNewIngredientDialog(step: RecipeStepRow): void {
+    newIngredientStepId.value = step.client_id;
+    newIngredientName.value = '';
+    newIngredientQuantity.value = '';
+    newIngredientUnit.value = '';
+    newIngredientPreparation.value = '';
+    ingredientPopoverStepId.value = null;
+    newIngredientDialogOpen.value = true;
+}
+
+function insertNewIngredient(): void {
+    const name = newIngredientName.value.trim();
+    const step = steps.value.find(
+        (candidate) => candidate.client_id === newIngredientStepId.value,
+    );
+
+    if (!name || !step) {
+        return;
+    }
+
+    const quantity =
+        newIngredientQuantity.value !== '' &&
+        !Number.isNaN(Number(newIngredientQuantity.value))
+            ? Number(newIngredientQuantity.value)
+            : null;
+    const unit = newIngredientUnit.value.trim() || null;
+    const preparation = newIngredientPreparation.value.trim() || null;
+
+    if (!props.ingredients.some((item) => item.name === name)) {
+        ingredients.value.push({
+            client_id: generateClientId(),
+            name,
+            product_id: null,
+            quantity,
+            quantity_text: null,
+            unit,
+            preparation,
+            notes: null,
+            optional: false,
+            order: ingredients.value.length + 1,
+            section_id: null,
+        });
+    }
+
+    insertTextAt(
+        step,
+        `${buildIngredientToken({ name, quantity, unit, preparation })} `,
+    );
+    newIngredientDialogOpen.value = false;
+}
+
+function insertExistingCookware(
+    step: RecipeStepRow,
+    item: RecipeCookwareRow,
+): void {
+    insertTextAt(step, `${buildCookwareToken(item)} `);
+    cookwarePopoverStepId.value = null;
+    cookwareSearch.value = '';
+}
+
+function openNewCookwareDialog(step: RecipeStepRow): void {
+    newCookwareStepId.value = step.client_id;
+    newCookwareName.value = '';
+    newCookwareType.value = 'tool';
+    cookwarePopoverStepId.value = null;
+    newCookwareDialogOpen.value = true;
+}
+
+function insertNewCookware(): void {
+    const name = newCookwareName.value.trim();
+    const step = steps.value.find(
+        (candidate) => candidate.client_id === newCookwareStepId.value,
+    );
+
+    if (!name || !step) {
+        return;
+    }
+
+    if (!props.cookware.some((item) => item.name === name)) {
+        cookware.value.push({
+            client_id: generateClientId(),
+            name,
+            type: newCookwareType.value || 'tool',
+            quantity: null,
+            quantity_text: null,
+            unit: null,
+            section_id: null,
+            order: cookware.value.length + 1,
+        });
+    }
+
+    insertTextAt(step, `${buildCookwareToken({ name })} `);
+    newCookwareDialogOpen.value = false;
+}
+
+function openTimerDialog(step: RecipeStepRow): void {
+    timerDialogStepId.value = step.client_id;
+    timerDialogName.value = '';
+    timerDialogQuantity.value = '';
+    timerDialogUnit.value = 'minutes';
+    timerDialogOpen.value = true;
+}
+
+function insertTimerFromDialog(): void {
+    const quantity = Number(timerDialogQuantity.value);
+    const step = steps.value.find(
+        (candidate) => candidate.client_id === timerDialogStepId.value,
+    );
+
+    if (!step || !Number.isFinite(quantity) || quantity <= 0) {
+        return;
+    }
+
+    const unit = timerDialogUnit.value;
+    const name = timerDialogName.value.trim();
+    const seconds =
+        quantity * (unit === 'hours' ? 3600 : unit === 'seconds' ? 1 : 60);
+
+    step.timers.push({
+        client_id: generateClientId(),
+        name: name || t('recipes.cooklangEditor.timer'),
+        duration_seconds: seconds,
+        duration_unit: unit,
+        order: step.timers.length + 1,
+    });
+
+    insertTextAt(
+        step,
+        `${buildTimerToken(name, timerDialogQuantity.value, unit)} `,
+    );
+    timerDialogOpen.value = false;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Timers                                                                    */
+/* ------------------------------------------------------------------------ */
+
+function addTimer(step: RecipeStepRow): void {
     step.timers.push({
         client_id: generateClientId(),
         name: '',
@@ -267,26 +652,66 @@ function addTimer(step: RecipeStep) {
     });
 }
 
-function removeTimer(step: RecipeStep, timerIndex: number) {
+function removeTimer(step: RecipeStepRow, timerIndex: number): void {
     step.timers.splice(timerIndex, 1);
 }
 
-function addTimerFromToolbar(
-    step: RecipeStep,
-    timer: { name: string; duration_seconds: number },
-) {
-    // Detect the best unit for display
-    const unit = detectBestUnit(timer.duration_seconds);
-    step.timers.push({
-        client_id: generateClientId(),
-        name: timer.name,
-        duration_seconds: timer.duration_seconds,
-        duration_unit: unit,
-        order: step.timers.length + 1,
-    });
+function removeTimerFromText(step: RecipeStepRow, timerIndex: number): void {
+    const text = step.description;
+    const reference = parseTimers(text)[timerIndex];
+
+    if (!reference) {
+        return;
+    }
+
+    const afterText = text.substring(reference.end);
+    const spaceToRemove = afterText.startsWith(' ') ? 1 : 0;
+
+    setDescription(
+        step,
+        text.substring(0, reference.start) +
+            text.substring(reference.end + spaceToRemove),
+    );
 }
 
-function syncTimerToText(step: RecipeStep, timerIndex: number) {
+function convertSecondsToUnit(
+    seconds: number,
+    unit: 'seconds' | 'minutes' | 'hours',
+): number {
+    if (unit === 'hours') {
+        return Math.round(seconds / 3600);
+    }
+
+    if (unit === 'minutes') {
+        return Math.round(seconds / 60);
+    }
+
+    return seconds;
+}
+
+function convertUnitToSeconds(
+    value: number,
+    unit: 'seconds' | 'minutes' | 'hours',
+): number {
+    if (unit === 'hours') {
+        return value * 3600;
+    }
+
+    if (unit === 'minutes') {
+        return value * 60;
+    }
+
+    return value;
+}
+
+function getTimerDisplayValue(timer: RecipeTimerRow): number {
+    const seconds = timer.duration_seconds || 0;
+    const unit = timer.duration_unit || 'seconds';
+
+    return convertSecondsToUnit(seconds, unit);
+}
+
+function syncTimerToText(step: RecipeStepRow, timerIndex: number): void {
     const timer = step.timers[timerIndex];
 
     if (!timer) {
@@ -306,265 +731,280 @@ function syncTimerToText(step: RecipeStep, timerIndex: number) {
     const unitCooklang =
         displayValue === 1 && unit.endsWith('s') ? unit.slice(0, -1) : unit;
     const duration = `${displayValue}%${unitCooklang}`;
-    const newRef = name ? `~${name}{${duration}}` : `~{${duration}}`;
-    step.description =
+    const newReference = name ? `~${name}{${duration}}` : `~{${duration}}`;
+
+    setDescription(
+        step,
         text.substring(0, reference.start) +
-        newRef +
-        text.substring(reference.end);
-}
-
-function removeTimerFromText(step: RecipeStep, timerIndex: number) {
-    const text = step.description;
-    const reference = parseTimers(text)[timerIndex];
-
-    if (!reference) {
-        return;
-    }
-
-    const afterText = text.substring(reference.end);
-    const spaceToRemove = afterText.startsWith(' ') ? 1 : 0;
-    step.description =
-        text.substring(0, reference.start) +
-        text.substring(reference.end + spaceToRemove);
-}
-
-function getTimerDisplayValue(timer: RecipeStepTimer): number {
-    const seconds = timer.duration_seconds || 0;
-    const unit = timer.duration_unit || 'seconds';
-
-    return convertSecondsToUnit(seconds, unit);
-}
-
-function convertSecondsToUnit(
-    seconds: number,
-    unit: 'seconds' | 'minutes' | 'hours',
-): number {
-    if (unit === 'hours') {
-        return Math.round(seconds / 3600);
-    }
-
-    if (unit === 'minutes') {
-        return Math.round(seconds / 60);
-    }
-
-    return seconds;
-}
-
-function detectBestUnit(seconds: number): 'seconds' | 'minutes' | 'hours' {
-    if (seconds >= 3600 && seconds % 3600 === 0) {
-        return 'hours';
-    }
-
-    if (seconds >= 60 && seconds % 60 === 0) {
-        return 'minutes';
-    }
-
-    return 'seconds';
+            newReference +
+            text.substring(reference.end),
+    );
 }
 
 function onTimerValueChange(
-    step: RecipeStep,
+    step: RecipeStepRow,
     timerIndex: number,
     newValue: string | number,
-) {
+): void {
     const timer = step.timers[timerIndex];
 
     if (!timer) {
         return;
     }
 
-    const numValue = newValue ? Number(newValue) : 0;
+    const numeric = newValue ? Number(newValue) : 0;
     const unit = timer.duration_unit || 'seconds';
-    timer.duration_seconds = convertUnitToSeconds(numValue, unit);
+
+    timer.duration_seconds = convertUnitToSeconds(numeric, unit);
     syncTimerToText(step, timerIndex);
 }
 
 function onTimerUnitChange(
-    step: RecipeStep,
+    step: RecipeStepRow,
     timerIndex: number,
     newUnit: string,
-) {
+): void {
     const timer = step.timers[timerIndex];
 
     if (!timer) {
         return;
     }
 
-    // Get display value in the OLD unit, then convert to seconds using old unit
     const oldValue = getTimerDisplayValue(timer);
     const oldUnit = timer.duration_unit || 'seconds';
-    // Convert old display value to seconds using the OLD unit
     const seconds = convertUnitToSeconds(oldValue, oldUnit);
-    // Now set the new unit and convert seconds to new display value
+
     timer.duration_unit = newUnit as 'seconds' | 'minutes' | 'hours';
     timer.duration_seconds = seconds;
     syncTimerToText(step, timerIndex);
 }
 
-function convertUnitToSeconds(
-    value: number,
-    unit: 'seconds' | 'minutes' | 'hours',
-): number {
-    if (unit === 'hours') {
-        return value * 3600;
+/* ------------------------------------------------------------------------ */
+/* Step photos                                                               */
+/* ------------------------------------------------------------------------ */
+
+function stepPhotoUrl(step: RecipeStepRow): string | null {
+    return step.preview_url ?? step.image_url ?? null;
+}
+
+function stepPhotoName(step: RecipeStepRow): string {
+    if (step.image?.name) {
+        return step.image.name;
     }
 
-    if (unit === 'minutes') {
-        return value * 60;
+    const fromPath = step.image_path?.split('/').pop();
+
+    if (fromPath) {
+        return fromPath;
     }
 
-    return value;
+    return step.image_url?.split('/').pop() ?? 'foto';
 }
 
-/**
- * Sync ingredients from Cooklang text → step.ingredients (checkboxes).
- * Matches detected @ingredient references by name to recipe ingredients.
- */
-function syncIngredientsFromText(
-    step: RecipeStep,
-    detected: Array<{
-        name: string;
-        quantity: number | null;
-        unit: string | null;
-        preparation: string | null;
-    }>,
-) {
-    const matchedIds: string[] = [];
+function onPhotoSelected(step: RecipeStepRow, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
 
-    for (const ing of detected) {
-        const recipeIng = props.ingredients.find(
-            (ri) => ri.name.toLowerCase() === ing.name.toLowerCase(),
-        );
-
-        if (recipeIng && !matchedIds.includes(recipeIng.client_id)) {
-            matchedIds.push(recipeIng.client_id);
-        }
+    if (!file) {
+        return;
     }
 
-    step.ingredients = matchedIds;
-}
+    photoErrors.value[step.client_id] = '';
 
-/**
- * Sync cookware from Cooklang text → step.cookware (checkboxes).
- * Matches detected #cookware references by name to recipe cookware.
- */
-function syncCookwareFromText(
-    step: RecipeStep,
-    detected: Array<{ name: string }>,
-) {
-    const matchedIds: string[] = [];
-
-    for (const cw of detected) {
-        const recipeCw = props.cookware.find(
-            (rc) => rc.name.toLowerCase() === cw.name.toLowerCase(),
-        );
-
-        if (recipeCw && !matchedIds.includes(recipeCw.client_id)) {
-            matchedIds.push(recipeCw.client_id);
-        }
+    if (step.preview_url?.startsWith('blob:')) {
+        URL.revokeObjectURL(step.preview_url);
     }
 
-    step.cookware = matchedIds;
+    step.image = file;
+    step.preview_url = URL.createObjectURL(file);
+    input.value = '';
+
+    if (step.id && props.recipeId) {
+        uploadStepPhoto(step, file);
+    }
 }
 
-function escapeRegex(str: string): string {
-    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * Get the ingredient names referenced in a step's Cooklang text.
- */
-function getReferencedIngredientNames(step: RecipeStep): string[] {
-    if (!step.description) {
-        return [];
+function uploadStepPhoto(step: RecipeStepRow, file: File): void {
+    if (!step.id || !props.recipeId) {
+        return;
     }
 
-    const refs = parseIngredients(step.description);
+    uploadingStepIds.value[step.client_id] = true;
 
-    return [...new Set(refs.map((r) => r.name))];
-}
+    router.post(
+        storeStepImage.url([props.recipeId, step.id]),
+        { image: file },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: (page) => {
+                const savedRecipe = (page.props as Record<string, any>).recipe;
+                const savedStep = (savedRecipe?.steps ?? []).find(
+                    (candidate: any) => candidate.id === step.id,
+                );
 
-/**
- * Get the cookware names referenced in a step's Cooklang text.
- */
-function getReferencedCookwareNames(step: RecipeStep): string[] {
-    if (!step.description) {
-        return [];
-    }
+                if (savedStep) {
+                    if (step.preview_url?.startsWith('blob:')) {
+                        URL.revokeObjectURL(step.preview_url);
+                    }
 
-    const refs = parseCookware(step.description);
-
-    return [...new Set(refs.map((r) => r.name))];
-}
-
-function getStepError(index: number, field: string): string | undefined {
-    return props.errors[`steps.${index}.${field}`];
-}
-
-function getTimerError(
-    stepIndex: number,
-    timerIndex: number,
-    field: string,
-): string | undefined {
-    return props.errors[`steps.${stepIndex}.timers.${timerIndex}.${field}`];
-}
-
-/**
- * Called when a new ingredient is created via CooklangWysiwyg dialog.
- * Adds it to the recipe's ingredients list if not already present.
- */
-function addIngredientFromEditor(data: {
-    name: string;
-    quantity: number | null;
-    unit: string | null;
-    preparation: string | null;
-}) {
-    isInsertingFromToolbar = true;
-    const existing = props.ingredients.find(
-        (i) => i.name.toLowerCase() === data.name.toLowerCase(),
+                    step.image_path = savedStep.image_path ?? null;
+                    step.image_url = savedStep.image_url ?? null;
+                    step.image = null;
+                    step.preview_url = savedStep.image_url ?? null;
+                }
+            },
+            onError: (errors) => {
+                photoErrors.value[step.client_id] =
+                    Object.values(errors)[0] ??
+                    t('recipes.stepsEditor.photoUploadError');
+            },
+            onFinish: () => {
+                uploadingStepIds.value[step.client_id] = false;
+            },
+        },
     );
+}
 
-    if (!existing) {
-        ingredients.value.push({
-            client_id: generateClientId(),
-            name: data.name,
-            quantity: data.quantity,
-            unit: data.unit,
-            preparation: data.preparation,
+function removeStepPhoto(step: RecipeStepRow): void {
+    photoErrors.value[step.client_id] = '';
+
+    if (step.preview_url?.startsWith('blob:')) {
+        URL.revokeObjectURL(step.preview_url);
+    }
+
+    step.image = null;
+    step.preview_url = null;
+
+    if (step.id && props.recipeId) {
+        uploadingStepIds.value[step.client_id] = true;
+
+        router.delete(destroyStepImage.url([props.recipeId, step.id]), {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => {
+                step.image_path = null;
+                step.image_url = null;
+            },
+            onError: (errors) => {
+                photoErrors.value[step.client_id] =
+                    Object.values(errors)[0] ??
+                    t('recipes.stepsEditor.photoUploadError');
+            },
+            onFinish: () => {
+                uploadingStepIds.value[step.client_id] = false;
+            },
+        });
+
+        return;
+    }
+
+    step.image_path = null;
+    step.image_url = null;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Step text preview                                                         */
+/* ------------------------------------------------------------------------ */
+
+function parseInlineMarkdown(text: string): PreviewToken[] {
+    const tokens: PreviewToken[] = [];
+    const pattern = /\*\*(.+?)\*\*|\*(.+?)\*/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+
+    while ((match = pattern.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+            tokens.push({
+                kind: 'text',
+                text: text.substring(lastIndex, match.index),
+            });
+        }
+
+        if (match[1] !== undefined) {
+            tokens.push({ kind: 'strong', text: match[1] });
+        } else if (match[2] !== undefined) {
+            tokens.push({ kind: 'em', text: match[2] });
+        }
+
+        lastIndex = match.index + match[0].length;
+    }
+
+    if (lastIndex < text.length) {
+        tokens.push({ kind: 'text', text: text.substring(lastIndex) });
+    }
+
+    return tokens;
+}
+
+function previewLine(line: string): PreviewToken[] {
+    if (line === '') {
+        return [{ kind: 'text', text: '' }];
+    }
+
+    const tokens: PreviewToken[] = [];
+
+    for (const segment of parseCooklangSegments(line)) {
+        if (segment.type === 'text') {
+            tokens.push(...parseInlineMarkdown(segment.content));
+
+            continue;
+        }
+
+        if (segment.type === 'timer') {
+            tokens.push({
+                kind: 'timer',
+                text: segment.content ?? '',
+                durationSeconds: segment.durationSeconds ?? null,
+            });
+
+            continue;
+        }
+
+        tokens.push({
+            kind: segment.type,
+            text: segment.content,
+            quantity: segment.quantity ?? null,
+            unit: segment.unit ?? null,
         });
     }
 
-    nextTick(() => {
-        isInsertingFromToolbar = false;
-    });
+    return tokens;
 }
 
-/**
- * Called when new cookware is created via CooklangWysiwyg dialog.
- * Adds it to the recipe's cookware list if not already present.
- */
-function addCookwareFromEditor(data: { name: string; type: string }) {
-    isInsertingFromToolbar = true;
-    const existing = props.cookware.find(
-        (c) => c.name.toLowerCase() === data.name.toLowerCase(),
-    );
-
-    if (!existing) {
-        cookware.value.push({
-            client_id: generateClientId(),
-            name: data.name,
-            type: data.type || 'tool',
-            quantity: null,
-            quantity_text: null,
-            unit: null,
-            section_id: null,
-            order: cookware.value.length + 1,
-        });
+function previewLines(description: string): PreviewToken[][] {
+    if (!description) {
+        return [];
     }
 
-    nextTick(() => {
-        isInsertingFromToolbar = false;
-    });
+    return description.split('\n').map((line) => previewLine(line));
+}
+
+function ingredientPreviewLabel(token: PreviewToken): string {
+    const amount = formatAmount(token.quantity, token.unit);
+
+    return amount ? `${amount} ${token.text}` : token.text;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Referenced chips                                                          */
+/* ------------------------------------------------------------------------ */
+
+function referencedIngredientNames(step: RecipeStepRow): string[] {
+    return [
+        ...new Set(
+            parseIngredients(step.description ?? '').map((item) => item.name),
+        ),
+    ];
+}
+
+function referencedCookwareNames(step: RecipeStepRow): string[] {
+    return [
+        ...new Set(
+            parseCookware(step.description ?? '').map((item) => item.name),
+        ),
+    ];
 }
 </script>
 
@@ -589,16 +1029,15 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                     }}</span>
                     <div class="flex items-center gap-2">
                         <select
-                            v-if="sections.length > 0"
                             :id="`step-section-${index}`"
                             :value="step.section_id ?? ''"
                             :aria-label="t('recipes.stepsEditor.section')"
                             class="h-8 rounded-md border border-input bg-card px-2 font-caption text-caption text-foreground focus:border-ring focus:ring-2 focus:ring-ring focus:outline-none"
                             @change="
-                                (e: Event) => {
+                                (event: Event) => {
                                     step.section_id =
-                                        (e.target as HTMLSelectElement).value ||
-                                        null;
+                                        (event.target as HTMLSelectElement)
+                                            .value || null;
                                 }
                             "
                         >
@@ -626,168 +1065,436 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                     </div>
                 </div>
 
-                <div>
-                    <CooklangWysiwyg
-                        :model-value="step.description"
-                        :recipe-ingredients="ingredients"
-                        :recipe-cookware="cookware"
-                        :reference-recipes="referenceRecipes"
+                <div
+                    class="overflow-hidden rounded-md border border-input bg-card focus-within:border-ring focus-within:ring-2 focus-within:ring-ring"
+                >
+                    <div
+                        role="toolbar"
+                        :aria-label="t('recipes.stepsEditor.toolbarAria')"
+                        class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/40 px-2.5 py-1.5"
+                    >
+                        <div class="flex flex-wrap items-center gap-1">
+                            <button
+                                type="button"
+                                class="inline-flex h-7 w-7 items-center justify-center rounded-xs font-headline text-body-sm font-bold text-foreground hover:bg-secondary"
+                                :aria-label="t('recipes.stepsEditor.bold')"
+                                @click="wrapSelection(step, '**', '**')"
+                            >
+                                B
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex h-7 w-7 items-center justify-center rounded-xs font-body text-body-sm text-foreground italic hover:bg-secondary"
+                                :aria-label="t('recipes.stepsEditor.italic')"
+                                @click="wrapSelection(step, '*', '*')"
+                            >
+                                I
+                            </button>
+                            <span
+                                class="mx-1 h-4 w-px bg-border"
+                                aria-hidden="true"
+                            />
+
+                            <Popover
+                                :open="
+                                    ingredientPopoverStepId === step.client_id
+                                "
+                                @update:open="
+                                    (open: boolean) => {
+                                        ingredientPopoverStepId = open
+                                            ? step.client_id
+                                            : null;
+                                    }
+                                "
+                            >
+                                <PopoverTrigger as-child>
+                                    <button
+                                        type="button"
+                                        class="inline-flex h-7 items-center gap-1 rounded-xs bg-accent px-2 font-caption text-caption text-accent-foreground hover:opacity-90"
+                                    >
+                                        <Tag
+                                            class="size-3"
+                                            aria-hidden="true"
+                                        />
+                                        @ Ingrediente
+                                    </button>
+                                </PopoverTrigger>
+                                <PopoverContent align="start" class="w-64 p-2">
+                                    <div class="flex flex-col gap-2">
+                                        <Input
+                                            v-model="ingredientSearch"
+                                            class="h-8"
+                                            :placeholder="
+                                                t(
+                                                    'recipes.stepsEditor.searchIngredient',
+                                                )
+                                            "
+                                            :aria-label="
+                                                t(
+                                                    'recipes.stepsEditor.searchIngredient',
+                                                )
+                                            "
+                                        />
+                                        <div
+                                            class="flex max-h-56 flex-col gap-0.5 overflow-y-auto"
+                                        >
+                                            <p
+                                                v-if="
+                                                    filteredRecipeIngredients.length ===
+                                                    0
+                                                "
+                                                class="px-2 py-3 text-center font-body text-body-sm text-muted-foreground"
+                                            >
+                                                {{
+                                                    t(
+                                                        'recipes.ingredientsEditor.noProductsFound',
+                                                    )
+                                                }}
+                                            </p>
+                                            <button
+                                                v-for="ingredient in filteredRecipeIngredients"
+                                                :key="ingredient.client_id"
+                                                type="button"
+                                                class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left font-body text-body-sm text-foreground hover:bg-secondary"
+                                                @click="
+                                                    insertExistingIngredient(
+                                                        step,
+                                                        ingredient,
+                                                    )
+                                                "
+                                            >
+                                                <span class="truncate">{{
+                                                    ingredient.name
+                                                }}</span>
+                                                <span
+                                                    v-if="
+                                                        ingredient.quantity !=
+                                                        null
+                                                    "
+                                                    class="shrink-0 font-caption text-caption text-muted-foreground"
+                                                    >{{
+                                                        formatAmount(
+                                                            ingredient.quantity,
+                                                            ingredient.unit,
+                                                        )
+                                                    }}</span
+                                                >
+                                            </button>
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            class="justify-start"
+                                            @click="
+                                                openNewIngredientDialog(step)
+                                            "
+                                        >
+                                            <Plus aria-hidden="true" />
+                                            {{
+                                                t(
+                                                    'recipes.cooklangEditor.newIngredient',
+                                                )
+                                            }}
+                                        </Button>
+                                    </div>
+                                </PopoverContent>
+                            </Popover>
+
+                            <Popover
+                                :open="cookwarePopoverStepId === step.client_id"
+                                @update:open="
+                                    (open: boolean) => {
+                                        cookwarePopoverStepId = open
+                                            ? step.client_id
+                                            : null;
+                                    }
+                                "
+                            >
+                                <PopoverTrigger as-child>
+                                    <button
+                                        type="button"
+                                        class="inline-flex h-7 items-center gap-1 rounded-xs bg-secondary px-2 font-caption text-caption text-secondary-foreground hover:bg-muted"
+                                    >
+                                        <CookingPot
+                                            class="size-3"
+                                            aria-hidden="true"
+                                        />
+                                        # Menaje
+                                    </button>
+                                </PopoverTrigger>
+                                <PopoverContent align="start" class="w-64 p-2">
+                                    <div class="flex flex-col gap-2">
+                                        <Input
+                                            v-model="cookwareSearch"
+                                            class="h-8"
+                                            :placeholder="
+                                                t(
+                                                    'recipes.stepsEditor.searchCookware',
+                                                )
+                                            "
+                                            :aria-label="
+                                                t(
+                                                    'recipes.stepsEditor.searchCookware',
+                                                )
+                                            "
+                                        />
+                                        <div
+                                            class="flex max-h-56 flex-col gap-0.5 overflow-y-auto"
+                                        >
+                                            <p
+                                                v-if="
+                                                    filteredRecipeCookware.length ===
+                                                    0
+                                                "
+                                                class="px-2 py-3 text-center font-body text-body-sm text-muted-foreground"
+                                            >
+                                                {{
+                                                    t('recipes.form.noCookware')
+                                                }}
+                                            </p>
+                                            <button
+                                                v-for="item in filteredRecipeCookware"
+                                                :key="item.client_id"
+                                                type="button"
+                                                class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left font-body text-body-sm text-foreground hover:bg-secondary"
+                                                @click="
+                                                    insertExistingCookware(
+                                                        step,
+                                                        item,
+                                                    )
+                                                "
+                                            >
+                                                <span class="truncate">{{
+                                                    item.name
+                                                }}</span>
+                                            </button>
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            class="justify-start"
+                                            @click="openNewCookwareDialog(step)"
+                                        >
+                                            <Plus aria-hidden="true" />
+                                            {{
+                                                t(
+                                                    'recipes.cooklangEditor.newCookware',
+                                                )
+                                            }}
+                                        </Button>
+                                    </div>
+                                </PopoverContent>
+                            </Popover>
+
+                            <button
+                                type="button"
+                                class="inline-flex h-7 items-center gap-1 rounded-xs bg-secondary px-2 font-caption text-caption text-secondary-foreground hover:bg-muted"
+                                @click="openTimerDialog(step)"
+                            >
+                                <span aria-hidden="true">~</span>
+                                Tiempo
+                            </button>
+                        </div>
+
+                        <span
+                            class="font-caption text-caption text-muted-foreground"
+                            >{{ t('recipes.stepsEditor.cooklangFormat') }}</span
+                        >
+                    </div>
+
+                    <textarea
+                        :id="`step-description-${index}`"
+                        :ref="
+                            (element) => setTextareaRef(step.client_id, element)
+                        "
+                        :value="step.description"
+                        :aria-label="t('recipes.stepsEditor.description')"
                         :placeholder="
                             t('recipes.stepsEditor.descriptionPlaceholder')
                         "
-                        @update:model-value="
-                            (val: string) => {
-                                step.description = val;
-                            }
+                        rows="3"
+                        class="min-h-[110px] w-full resize-y border-0 bg-card px-3 py-2 font-code text-code text-foreground focus:ring-0 focus:outline-none"
+                        @input="
+                            (event: Event) =>
+                                setDescription(
+                                    step,
+                                    (event.target as HTMLTextAreaElement).value,
+                                )
                         "
-                        @update:detected-ingredients="
-                            (detected) => {
-                                syncIngredientsFromText(step, detected);
-                            }
-                        "
-                        @update:detected-cookware="
-                            (detected) => {
-                                syncCookwareFromText(step, detected);
-                            }
-                        "
-                        @add-ingredient="
-                            (data) => {
-                                addIngredientFromEditor(data);
-                            }
-                        "
-                        @add-cookware="
-                            (data) => {
-                                addCookwareFromEditor(data);
-                            }
-                        "
-                        @add-timer="
-                            (timer) => {
-                                addTimerFromToolbar(step, timer);
-                            }
-                        "
+                        @focus="rememberSelection(step)"
+                        @blur="rememberSelection(step)"
+                        @click="rememberSelection(step)"
+                        @keyup="rememberSelection(step)"
                     />
-                    <InputError :message="getStepError(index, 'description')" />
+
+                    <div
+                        v-if="previewLines(step.description).length > 0"
+                        aria-live="polite"
+                        class="border-t border-border bg-background/70 px-3 py-2 font-body text-body-sm leading-relaxed text-foreground"
+                    >
+                        <div
+                            v-for="(line, lineIndex) in previewLines(
+                                step.description,
+                            )"
+                            :key="lineIndex"
+                        >
+                            <template
+                                v-for="(token, tokenIndex) in line"
+                                :key="tokenIndex"
+                            >
+                                <strong
+                                    v-if="token.kind === 'strong'"
+                                    class="font-semibold"
+                                    >{{ token.text }}</strong
+                                >
+                                <em
+                                    v-else-if="token.kind === 'em'"
+                                    class="italic"
+                                    >{{ token.text }}</em
+                                >
+                                <span
+                                    v-else-if="token.kind === 'ingredient'"
+                                    class="rounded-xs bg-accent px-1.5 py-0.5 font-label text-caption text-accent-foreground"
+                                    >{{ ingredientPreviewLabel(token) }}</span
+                                >
+                                <span
+                                    v-else-if="token.kind === 'cookware'"
+                                    class="rounded-xs bg-secondary px-1.5 py-0.5 font-label text-caption text-secondary-foreground"
+                                    >{{ token.text }}</span
+                                >
+                                <span
+                                    v-else-if="token.kind === 'timer'"
+                                    class="rounded-xs bg-secondary px-1.5 py-0.5 font-label text-caption text-secondary-foreground"
+                                    >{{ token.text ? `${token.text}: ` : ''
+                                    }}{{
+                                        token.durationSeconds != null
+                                            ? formatDuration(
+                                                  token.durationSeconds,
+                                              )
+                                            : ''
+                                    }}</span
+                                >
+                                <span
+                                    v-else-if="token.kind === 'recipe'"
+                                    class="rounded-xs border border-primary/25 bg-primary/15 px-1.5 py-0.5 font-label text-caption text-primary"
+                                    >@{{ token.text
+                                    }}<template v-if="token.quantity != null">
+                                        ·
+                                        {{
+                                            formatAmount(
+                                                token.quantity,
+                                                token.unit,
+                                            )
+                                        }}</template
+                                    ></span
+                                >
+                                <span v-else>{{ token.text }}</span>
+                            </template>
+                        </div>
+                    </div>
                 </div>
+
+                <InputError :message="getStepError(index, 'description')" />
 
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-1.5">
                         <Badge
-                            v-for="name in getReferencedIngredientNames(step)"
+                            v-for="name in referencedIngredientNames(step)"
                             :key="`ing-${name}`"
-                            variant="secondary"
-                            class="gap-1 bg-accent text-accent-foreground"
+                            variant="accent"
                         >
-                            <Tag class="size-3" aria-hidden="true" />
-                            {{ name }}
+                            @{{ name }}
                         </Badge>
                         <Badge
-                            v-for="name in getReferencedCookwareNames(step)"
+                            v-for="name in referencedCookwareNames(step)"
                             :key="`cw-${name}`"
                             variant="secondary"
-                            class="gap-1"
                         >
-                            <CookingPot class="size-3" aria-hidden="true" />
-                            {{ name }}
+                            #{{ name }}
                         </Badge>
                     </div>
 
-                    <Popover v-model:open="recipePickerOpen[step.client_id]">
-                        <PopoverTrigger as-child>
-                            <Button
-                                :id="`step-recipe-reference-${index}`"
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                class="font-caption text-caption"
-                                :disabled="referenceRecipes.length === 0"
-                            >
-                                <BookOpen aria-hidden="true" />
-                                {{ t('recipes.stepsEditor.addSubrecipe') }}
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent align="end" class="w-72 p-2">
-                            <div class="flex flex-col gap-2">
-                                <Input
-                                    v-model="recipeSearch"
-                                    class="h-8"
-                                    :placeholder="
-                                        t(
-                                            'recipes.stepsEditor.searchPlaceholder',
-                                        )
-                                    "
-                                    :aria-label="
-                                        t('recipes.stepsEditor.searchRecipe')
-                                    "
-                                    autocomplete="off"
-                                />
-                                <div class="max-h-64 overflow-y-auto">
-                                    <p
-                                        v-if="referenceRecipes.length === 0"
-                                        class="p-3 text-center font-body text-body-sm text-muted-foreground"
-                                    >
-                                        {{
-                                            t(
-                                                'recipes.stepsEditor.noOtherRecipes',
-                                            )
-                                        }}
-                                    </p>
-                                    <p
-                                        v-else-if="
-                                            filteredReferenceRecipes()
-                                                .length === 0
-                                        "
-                                        class="p-3 text-center font-body text-body-sm text-muted-foreground"
-                                    >
-                                        {{
-                                            t(
-                                                'recipes.stepsEditor.noRecipesFound',
-                                            )
-                                        }}
-                                    </p>
-                                    <div v-else class="flex flex-col gap-1">
-                                        <Button
-                                            v-for="recipe in filteredReferenceRecipes()"
-                                            :key="recipe.id"
-                                            type="button"
-                                            variant="ghost"
-                                            class="h-auto w-full justify-start px-2 py-2 text-left font-normal"
-                                            @click="
-                                                addRecipeReference(
-                                                    step,
-                                                    recipe.id,
-                                                )
-                                            "
-                                        >
-                                            <span class="min-w-0">
-                                                <span class="block truncate">{{
-                                                    recipe.name
-                                                }}</span>
-                                                <span
-                                                    v-if="
-                                                        recipe.collection_path
-                                                    "
-                                                    class="block truncate font-caption text-caption text-muted-foreground"
-                                                    >{{
-                                                        recipe.collection_path
-                                                    }}</span
-                                                >
-                                            </span>
-                                        </Button>
-                                    </div>
-                                </div>
-                                <p
-                                    class="font-caption text-caption text-muted-foreground"
-                                >
-                                    {{
-                                        t('recipes.stepsEditor.insertNote', {
-                                            code: '@./Carpeta/Receta{}',
-                                        })
-                                    }}
-                                </p>
-                            </div>
-                        </PopoverContent>
-                    </Popover>
+                    <div class="flex items-center gap-1.5">
+                        <Button
+                            :id="`step-recipe-reference-${index}`"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="h-8 px-2.5 font-caption text-caption"
+                            @click="openSubrecipeModal(step)"
+                        >
+                            + {{ t('recipes.stepsEditor.addSubrecipe') }}
+                        </Button>
+                        <label
+                            class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border bg-card px-2.5 font-caption text-caption text-foreground hover:bg-secondary"
+                        >
+                            <ImageIcon
+                                class="size-3.5 text-primary"
+                                aria-hidden="true"
+                            />
+                            <span>{{ t('recipes.stepsEditor.photo') }}</span>
+                            <input
+                                type="file"
+                                accept="image/*"
+                                class="sr-only"
+                                :aria-label="
+                                    t('recipes.stepsEditor.photoInputAria')
+                                "
+                                @change="
+                                    (event: Event) =>
+                                        onPhotoSelected(step, event)
+                                "
+                            />
+                        </label>
+                    </div>
                 </div>
+
+                <div
+                    v-if="
+                        stepPhotoUrl(step) || uploadingStepIds[step.client_id]
+                    "
+                    class="flex items-center gap-3 rounded-md border border-border bg-secondary p-2"
+                >
+                    <img
+                        v-if="stepPhotoUrl(step)"
+                        :src="stepPhotoUrl(step) ?? undefined"
+                        :alt="t('recipes.stepsEditor.photoStored')"
+                        class="h-12 w-16 shrink-0 rounded-xs object-cover"
+                    />
+                    <div class="min-w-0 flex-1">
+                        <p
+                            class="truncate font-caption text-caption text-foreground"
+                        >
+                            {{ stepPhotoName(step) }}
+                        </p>
+                        <p
+                            class="font-caption text-caption text-muted-foreground"
+                        >
+                            {{
+                                uploadingStepIds[step.client_id]
+                                    ? t('recipes.stepsEditor.uploadingPhoto')
+                                    : step.image
+                                      ? t(
+                                            'recipes.stepsEditor.photoPreviewLocal',
+                                        )
+                                      : t('recipes.stepsEditor.photoStored')
+                            }}
+                        </p>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        class="text-muted-foreground hover:text-destructive"
+                        :aria-label="t('recipes.stepsEditor.removePhoto')"
+                        @click="removeStepPhoto(step)"
+                    >
+                        <Trash2 aria-hidden="true" />
+                    </Button>
+                </div>
+                <InputError :message="photoErrors[step.client_id]" />
 
                 <div
                     class="flex flex-col gap-2 rounded-md border border-border bg-card p-3"
@@ -796,17 +1503,15 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                         <span
                             class="font-caption text-caption text-muted-foreground"
                         >
-                            {{ t('recipes.stepsEditor.timers') }}
+                            {{ t('recipes.stepsEditor.timersTitle') }}
                         </span>
-                        <Button
+                        <button
                             type="button"
-                            variant="ghost"
-                            size="sm"
-                            class="h-6 px-2 font-caption text-caption text-primary hover:underline"
+                            class="font-caption text-caption text-primary hover:underline"
                             @click="addTimer(step)"
                         >
                             {{ t('recipes.stepsEditor.addTimer') }}
-                        </Button>
+                        </button>
                     </div>
 
                     <div
@@ -814,7 +1519,7 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                         class="flex flex-col gap-2"
                     >
                         <div
-                            v-for="(timer, timerIdx) in step.timers"
+                            v-for="(timer, timerIndex) in step.timers"
                             :key="timer.client_id"
                             class="grid grid-cols-12 items-start gap-2"
                         >
@@ -822,7 +1527,7 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                                 class="col-span-12 flex flex-col gap-1 sm:col-span-5"
                             >
                                 <Input
-                                    :id="`timer-name-${index}-${timerIdx}`"
+                                    :id="`timer-name-${index}-${timerIndex}`"
                                     v-model="timer.name"
                                     class="h-8"
                                     :placeholder="
@@ -834,12 +1539,12 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                                         t('recipes.stepsEditor.timerName')
                                     "
                                     @update:model-value="
-                                        syncTimerToText(step, timerIdx)
+                                        syncTimerToText(step, timerIndex)
                                     "
                                 />
                                 <InputError
                                     :message="
-                                        getTimerError(index, timerIdx, 'name')
+                                        getTimerError(index, timerIndex, 'name')
                                     "
                                 />
                             </div>
@@ -847,7 +1552,7 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                                 class="col-span-6 flex flex-col gap-1 sm:col-span-3"
                             >
                                 <Input
-                                    :id="`timer-duration-${index}-${timerIdx}`"
+                                    :id="`timer-duration-${index}-${timerIndex}`"
                                     :model-value="getTimerDisplayValue(timer)"
                                     class="h-8 px-2 tabular-nums"
                                     type="number"
@@ -857,11 +1562,11 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                                         t('recipes.stepsEditor.timerDuration')
                                     "
                                     @update:model-value="
-                                        (val: string | number) =>
+                                        (value: string | number) =>
                                             onTimerValueChange(
                                                 step,
-                                                timerIdx,
-                                                val,
+                                                timerIndex,
+                                                value,
                                             )
                                     "
                                 />
@@ -869,7 +1574,7 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                                     :message="
                                         getTimerError(
                                             index,
-                                            timerIdx,
+                                            timerIndex,
                                             'duration_seconds',
                                         )
                                     "
@@ -879,19 +1584,20 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                                 class="col-span-5 flex flex-col gap-1 sm:col-span-3"
                             >
                                 <select
-                                    :id="`timer-unit-${index}-${timerIdx}`"
+                                    :id="`timer-unit-${index}-${timerIndex}`"
                                     :value="timer.duration_unit"
                                     :aria-label="
                                         t('recipes.stepsEditor.timerUnit')
                                     "
                                     class="h-8 rounded-md border border-input bg-card px-2 font-caption text-caption text-foreground focus:border-ring focus:ring-2 focus:ring-ring focus:outline-none"
                                     @change="
-                                        (e: Event) =>
+                                        (event: Event) =>
                                             onTimerUnitChange(
                                                 step,
-                                                timerIdx,
-                                                (e.target as HTMLSelectElement)
-                                                    .value,
+                                                timerIndex,
+                                                (
+                                                    event.target as HTMLSelectElement
+                                                ).value,
                                             )
                                     "
                                 >
@@ -916,8 +1622,8 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
                                         t('recipes.stepsEditor.removeTimer')
                                     "
                                     @click="
-                                        removeTimerFromText(step, timerIdx);
-                                        removeTimer(step, timerIdx);
+                                        removeTimerFromText(step, timerIndex);
+                                        removeTimer(step, timerIndex);
                                     "
                                 >
                                     <Trash2 aria-hidden="true" />
@@ -933,5 +1639,264 @@ function addCookwareFromEditor(data: { name: string; type: string }) {
             <Plus aria-hidden="true" />
             {{ t('recipes.stepsEditor.add') }}
         </Button>
+
+        <RecipeSubrecipeModal
+            v-model:open="subrecipeModalOpen"
+            :catalog="props.subrecipeCatalog"
+            :recipe-id="props.recipeId"
+            @insert="handleSubrecipeInsert"
+        />
+
+        <Dialog v-model:open="newIngredientDialogOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{{
+                        t('recipes.cooklangEditor.newIngredient')
+                    }}</DialogTitle>
+                    <DialogDescription>{{
+                        t('recipes.cooklangEditor.newIngredientDescription')
+                    }}</DialogDescription>
+                </DialogHeader>
+                <div class="grid gap-4 py-2">
+                    <div class="grid gap-2">
+                        <label
+                            class="font-label text-label-md text-foreground"
+                            for="new-step-ingredient-name"
+                            >{{
+                                t('recipes.cooklangEditor.ingredientName')
+                            }}</label
+                        >
+                        <Input
+                            id="new-step-ingredient-name"
+                            v-model="newIngredientName"
+                            :placeholder="
+                                t(
+                                    'recipes.cooklangEditor.ingredientNamePlaceholder',
+                                )
+                            "
+                        />
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="grid gap-2">
+                            <label
+                                class="font-label text-label-md text-foreground"
+                                for="new-step-ingredient-quantity"
+                                >{{
+                                    t('recipes.cooklangEditor.quantity')
+                                }}</label
+                            >
+                            <Input
+                                id="new-step-ingredient-quantity"
+                                v-model="newIngredientQuantity"
+                                type="number"
+                                step="0.5"
+                                placeholder="200"
+                            />
+                        </div>
+                        <div class="grid gap-2">
+                            <label
+                                class="font-label text-label-md text-foreground"
+                                for="new-step-ingredient-unit"
+                                >{{ t('recipes.cooklangEditor.unit') }}</label
+                            >
+                            <Input
+                                id="new-step-ingredient-unit"
+                                v-model="newIngredientUnit"
+                                :placeholder="
+                                    t('recipes.cooklangEditor.unitPlaceholder')
+                                "
+                            />
+                        </div>
+                    </div>
+                    <div class="grid gap-2">
+                        <label
+                            class="font-label text-label-md text-foreground"
+                            for="new-step-ingredient-preparation"
+                            >{{
+                                t('recipes.cooklangEditor.preparation')
+                            }}</label
+                        >
+                        <Input
+                            id="new-step-ingredient-preparation"
+                            v-model="newIngredientPreparation"
+                            :placeholder="
+                                t(
+                                    'recipes.cooklangEditor.preparationPlaceholder',
+                                )
+                            "
+                        />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="newIngredientDialogOpen = false"
+                    >
+                        {{ t('common.actions.cancel') }}
+                    </Button>
+                    <Button
+                        type="button"
+                        :disabled="!newIngredientName.trim()"
+                        @click="insertNewIngredient"
+                    >
+                        {{ t('recipes.cooklangEditor.insert') }}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog v-model:open="newCookwareDialogOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{{
+                        t('recipes.cooklangEditor.newCookware')
+                    }}</DialogTitle>
+                    <DialogDescription>{{
+                        t('recipes.cooklangEditor.newIngredientDescription')
+                    }}</DialogDescription>
+                </DialogHeader>
+                <div class="grid gap-4 py-2">
+                    <div class="grid gap-2">
+                        <label
+                            class="font-label text-label-md text-foreground"
+                            for="new-step-cookware-name"
+                            >{{
+                                t('recipes.cooklangEditor.cookwareName')
+                            }}</label
+                        >
+                        <Input
+                            id="new-step-cookware-name"
+                            v-model="newCookwareName"
+                            :placeholder="
+                                t(
+                                    'recipes.cooklangEditor.cookwareNamePlaceholder',
+                                )
+                            "
+                        />
+                    </div>
+                    <div class="grid gap-2">
+                        <label
+                            class="font-label text-label-md text-foreground"
+                            for="new-step-cookware-type"
+                            >{{ t('recipes.cooklangEditor.type') }}</label
+                        >
+                        <select
+                            id="new-step-cookware-type"
+                            v-model="newCookwareType"
+                            class="h-9 rounded-md border border-input bg-card px-2 font-body text-body-sm text-foreground"
+                        >
+                            <option value="tool">
+                                {{ t('recipes.cooklangEditor.tool') }}
+                            </option>
+                            <option value="supply">
+                                {{ t('recipes.cooklangEditor.material') }}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="newCookwareDialogOpen = false"
+                    >
+                        {{ t('common.actions.cancel') }}
+                    </Button>
+                    <Button
+                        type="button"
+                        :disabled="!newCookwareName.trim()"
+                        @click="insertNewCookware"
+                    >
+                        {{ t('recipes.cooklangEditor.insert') }}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog v-model:open="timerDialogOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{{
+                        t('recipes.cooklangEditor.timer')
+                    }}</DialogTitle>
+                    <DialogDescription>{{
+                        t('recipes.cooklangEditor.timerDescription')
+                    }}</DialogDescription>
+                </DialogHeader>
+                <div class="grid gap-4 py-2">
+                    <div class="grid gap-2">
+                        <label
+                            class="font-label text-label-md text-foreground"
+                            for="new-step-timer-name"
+                            >{{ t('recipes.cooklangEditor.timerName') }}</label
+                        >
+                        <Input
+                            id="new-step-timer-name"
+                            v-model="timerDialogName"
+                            :placeholder="
+                                t('recipes.cooklangEditor.timerNamePlaceholder')
+                            "
+                        />
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="grid gap-2">
+                            <label
+                                class="font-label text-label-md text-foreground"
+                                for="new-step-timer-quantity"
+                                >{{
+                                    t('recipes.cooklangEditor.duration')
+                                }}</label
+                            >
+                            <Input
+                                id="new-step-timer-quantity"
+                                v-model="timerDialogQuantity"
+                                type="number"
+                                min="1"
+                                placeholder="5"
+                            />
+                        </div>
+                        <div class="grid gap-2">
+                            <label
+                                class="font-label text-label-md text-foreground"
+                                for="new-step-timer-unit"
+                                >{{ t('recipes.cooklangEditor.unit') }}</label
+                            >
+                            <select
+                                id="new-step-timer-unit"
+                                v-model="timerDialogUnit"
+                                class="h-9 rounded-md border border-input bg-card px-2 font-body text-body-sm text-foreground"
+                            >
+                                <option value="seconds">
+                                    {{ t('recipes.stepsEditor.seconds') }}
+                                </option>
+                                <option value="minutes">
+                                    {{ t('recipes.stepsEditor.minutes') }}
+                                </option>
+                                <option value="hours">
+                                    {{ t('recipes.stepsEditor.hours') }}
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="timerDialogOpen = false"
+                    >
+                        {{ t('common.actions.cancel') }}
+                    </Button>
+                    <Button
+                        type="button"
+                        :disabled="timerDialogQuantity === ''"
+                        @click="insertTimerFromDialog"
+                    >
+                        {{ t('recipes.cooklangEditor.insert') }}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>
