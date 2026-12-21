@@ -7,7 +7,6 @@ use App\Http\Resources\ShoppingLists\StoreResource;
 use App\Models\Category;
 use App\Models\ListItem;
 use App\Models\Product;
-use App\Models\ProductUsage;
 use App\Models\ShoppingList;
 use App\Models\Store;
 use Illuminate\Database\Eloquent\Collection;
@@ -104,15 +103,32 @@ final class GetShoppingList
             ];
         }
 
-        $recentProducts = ProductUsage::with(['product' => fn ($query) => $query->withTranslationData(), 'product.category' => fn ($query) => $query->withTranslationData()])
-            ->where('user_id', $userId)
+        // Recents are the last 10 products bought in this list: distinct
+        // products of checked items, ordered by the moment they were checked
+        // (updated_at as fallback), minus any product currently pending again.
+        /** @var list<string> $recentProductIds */
+        $recentProductIds = ListItem::query()
             ->where('list_id', $list->id)
+            ->where('is_checked', true)
+            ->whereNotNull('product_id')
             ->when($pendingProductIds !== [], fn ($query) => $query->whereNotIn('product_id', $pendingProductIds))
-            ->orderByDesc('last_used_at')
-            ->limit(20)
+            ->selectRaw('product_id, MAX(COALESCE(checked_at, updated_at)) as last_checked_at')
+            ->groupBy('product_id')
+            ->orderByDesc('last_checked_at')
+            ->limit(10)
+            ->pluck('product_id')
+            ->map(fn ($productId): string => (string) $productId)
+            ->values()
+            ->all();
+
+        $recentProductPositions = array_flip($recentProductIds);
+
+        $recentProducts = Product::query()
+            ->whereIn('id', $recentProductIds)
+            ->withTranslationData()
+            ->with(['category' => fn ($query) => $query->withTranslationData()])
             ->get()
-            ->pluck('product')
-            ->filter()
+            ->sortBy(fn (Product $product): int => $recentProductPositions[$product->id] ?? PHP_INT_MAX)
             ->values()
             ->each(function (Product $product) use ($iconOverrides): void {
                 if (isset($iconOverrides[$product->id])) {

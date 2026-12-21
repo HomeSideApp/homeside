@@ -99,6 +99,7 @@ form.transform((data) => ({
 
 const activeTab = ref('general');
 const showDeleteDialog = ref(false);
+const showLightbox = ref(false);
 const isDeleting = ref(false);
 const iconSearch = ref('');
 const isUploading = ref(false);
@@ -293,12 +294,19 @@ function removeImage() {
                 @dragover.prevent
                 @drop="handleImageDrop"
             >
-                <img
+                <button
                     v-if="imageUrl"
-                    :src="imageUrl"
-                    :alt="itemName"
-                    class="size-full object-cover"
-                />
+                    type="button"
+                    class="block size-full cursor-zoom-in"
+                    :aria-label="t('lists.productDetail.photo')"
+                    @click="showLightbox = true"
+                >
+                    <img
+                        :src="imageUrl"
+                        :alt="itemName"
+                        class="size-full object-cover"
+                    />
+                </button>
                 <div
                     v-else
                     class="flex flex-col items-center justify-center gap-2 text-muted-foreground"
@@ -325,13 +333,14 @@ function removeImage() {
                     />
                 </div>
 
-                <div
-                    class="absolute top-1/2 right-4 flex -translate-y-1/2 items-center gap-2"
-                >
+                <div class="absolute right-3 bottom-3 flex items-center gap-2">
                     <label
-                        class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-3 font-caption text-caption text-foreground hover:bg-muted"
+                        class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-3 font-caption text-caption text-foreground shadow-sm hover:bg-muted"
                     >
-                        <Camera class="size-3.5" aria-hidden="true" />
+                        <Camera
+                            class="size-3.5 text-primary"
+                            aria-hidden="true"
+                        />
                         <span>{{ t('lists.productDetail.uploadPhoto') }}</span>
                         <input
                             type="file"
@@ -344,7 +353,7 @@ function removeImage() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        class="h-9 px-2.5 font-caption text-caption text-muted-foreground hover:bg-secondary"
+                        class="h-9 px-3 font-caption text-caption text-muted-foreground shadow-sm hover:bg-muted hover:text-foreground"
                         :disabled="!imageUrl || isUploading"
                         @click="removeImage"
                     >
@@ -629,6 +638,35 @@ function removeImage() {
                     </Button>
                 </div>
             </div>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog :open="showLightbox" @update:open="showLightbox = $event">
+        <DialogContent
+            class="w-auto max-w-[90vw] border-0 bg-transparent p-0 shadow-none sm:max-w-[90vw]"
+            :show-close-button="false"
+        >
+            <DialogTitle class="sr-only">{{ itemName }}</DialogTitle>
+            <DialogDescription class="sr-only">
+                {{ t('lists.productDetail.photo') }}
+            </DialogDescription>
+            <img
+                v-if="imageUrl"
+                :src="imageUrl"
+                :alt="itemName"
+                class="mx-auto max-h-[80vh] w-auto max-w-full rounded-lg object-contain"
+            />
+            <DialogClose as-child>
+                <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon-sm"
+                    class="absolute top-3 right-3"
+                    :aria-label="t('common.actions.close')"
+                >
+                    <X class="size-4" aria-hidden="true" />
+                </Button>
+            </DialogClose>
         </DialogContent>
     </Dialog>
 

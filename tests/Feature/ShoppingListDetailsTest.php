@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\Household;
 use App\Models\HouseholdMember;
 use App\Models\ListItem;
@@ -260,6 +261,158 @@ class ShoppingListDetailsTest extends TestCase
         $response->assertOk();
         $ids = collect($response->json('data'))->pluck('id')->all();
         self::assertContains($product->id, $ids, 'a foreign list must not hide products');
+    }
+
+    public function test_recent_products_are_the_lists_bought_products_with_icon_overrides(): void
+    {
+        $list = $this->createList();
+        $category = Category::factory()->create(['name' => 'Bakery']);
+        $product = Product::factory()->create([
+            'name' => 'Bread',
+            'slug' => 'bread',
+            'icon' => 'bread',
+            'category_id' => $category->id,
+        ]);
+
+        ListItem::factory()->create([
+            'list_id' => $list->id,
+            'product_id' => $product->id,
+            'is_checked' => true,
+            'checked_at' => now()->subDay(),
+            'icon' => null,
+        ]);
+        ListItem::factory()->create([
+            'list_id' => $list->id,
+            'product_id' => $product->id,
+            'is_checked' => true,
+            'checked_at' => now(),
+            'icon' => 'custom-bread',
+        ]);
+
+        $recent = $this->recentProductsFor($list);
+
+        self::assertCount(1, $recent, 'a product bought twice appears once in recents');
+        self::assertSame($product->id, $recent[0]['id']);
+        self::assertSame('Bread', $recent[0]['name']);
+        self::assertSame('bread', $recent[0]['slug']);
+        self::assertSame('custom-bread', $recent[0]['icon']);
+        self::assertSame($category->id, $recent[0]['category']['id']);
+        self::assertArrayHasKey('created_at', $recent[0]);
+        self::assertArrayHasKey('updated_at', $recent[0]);
+    }
+
+    public function test_recent_products_are_capped_at_ten(): void
+    {
+        $list = $this->createList();
+        $products = collect(range(1, 12))->map(fn (int $position): Product => Product::factory()->create(['name' => 'Product '.$position]));
+
+        foreach ($products as $index => $product) {
+            ListItem::factory()->create([
+                'list_id' => $list->id,
+                'product_id' => $product->id,
+                'is_checked' => true,
+                'checked_at' => now()->subMinutes($index),
+            ]);
+        }
+
+        $recent = $this->recentProductsFor($list);
+
+        self::assertCount(10, $recent);
+        self::assertSame($products->take(10)->pluck('id')->all(), collect($recent)->pluck('id')->all());
+    }
+
+    public function test_recent_products_are_ordered_by_checked_at_with_updated_at_fallback(): void
+    {
+        $list = $this->createList();
+        $oldest = Product::factory()->create(['name' => 'Oldest']);
+        $fallback = Product::factory()->create(['name' => 'Fallback']);
+        $newest = Product::factory()->create(['name' => 'Newest']);
+
+        ListItem::factory()->create([
+            'list_id' => $list->id,
+            'product_id' => $oldest->id,
+            'is_checked' => true,
+            'checked_at' => now()->subDays(3),
+        ]);
+        ListItem::factory()->create([
+            'list_id' => $list->id,
+            'product_id' => $fallback->id,
+            'is_checked' => true,
+            'checked_at' => null,
+            'updated_at' => now()->subDay(),
+        ]);
+        ListItem::factory()->create([
+            'list_id' => $list->id,
+            'product_id' => $newest->id,
+            'is_checked' => true,
+            'checked_at' => now(),
+        ]);
+
+        $recent = $this->recentProductsFor($list);
+
+        self::assertSame([$newest->id, $fallback->id, $oldest->id], collect($recent)->pluck('id')->all());
+    }
+
+    public function test_recent_products_drop_when_the_product_is_added_as_pending_again(): void
+    {
+        $list = $this->createList();
+        $product = Product::factory()->create(['name' => 'Bread']);
+        ListItem::factory()->create([
+            'list_id' => $list->id,
+            'product_id' => $product->id,
+            'is_checked' => true,
+            'checked_at' => now(),
+        ]);
+
+        self::assertSame([$product->id], collect($this->recentProductsFor($list))->pluck('id')->all());
+
+        $this->actingAs($this->user)
+            ->post(route('households.lists.items.store', [$this->household, $list]), [
+                'product_id' => $product->id,
+                'quantity' => 1,
+            ])
+            ->assertRedirect();
+
+        self::assertSame([], collect($this->recentProductsFor($list))->pluck('id')->all());
+    }
+
+    public function test_recent_products_ignore_custom_name_rows_and_other_lists(): void
+    {
+        $list = $this->createList();
+        $otherList = $this->createList();
+
+        ListItem::factory()->create([
+            'list_id' => $list->id,
+            'product_id' => null,
+            'custom_name' => 'Pan',
+            'is_checked' => true,
+            'checked_at' => now(),
+        ]);
+        ListItem::factory()->create([
+            'list_id' => $otherList->id,
+            'product_id' => Product::factory()->create(['name' => 'Milk'])->id,
+            'is_checked' => true,
+            'checked_at' => now(),
+        ]);
+
+        self::assertSame([], $this->recentProductsFor($list));
+    }
+
+    private function createList(): ShoppingList
+    {
+        return ShoppingList::factory()->create([
+            'created_by' => $this->user->id,
+            'household_id' => $this->household->id,
+        ]);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function recentProductsFor(ShoppingList $list): array
+    {
+        $response = $this->actingAs($this->user)->get(route('households.lists.show', [$this->household, $list]));
+        $response->assertOk();
+
+        return $response->viewData('page')['props']['recentProducts'];
     }
 
     public function test_update_with_only_name_preserves_description_icon_and_cover(): void
