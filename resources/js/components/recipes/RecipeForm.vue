@@ -73,7 +73,7 @@ export interface RecipeData {
 </script>
 
 <script setup lang="ts">
-import { Link, useForm } from '@inertiajs/vue3';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, BookOpen, Plus, Trash2 } from '@lucide/vue';
 import type { AcceptableValue } from 'reka-ui';
 import { computed, ref } from 'vue';
@@ -110,6 +110,11 @@ interface Product {
     name: string;
 }
 
+interface RecipeCollectionOption {
+    id: string;
+    path: string;
+}
+
 interface Cookware {
     id: string;
     name: string;
@@ -143,6 +148,7 @@ const props = withDefaults(
             name: string;
             collection_path: string | null;
         }>;
+        collections?: RecipeCollectionOption[];
     }>(),
     {
         cookware: () => [],
@@ -150,10 +156,23 @@ const props = withDefaults(
         aiExtraPrompt: null,
         submitPermission: '',
         referenceRecipes: () => [],
+        collections: () => [],
     },
 );
 
 const { t } = useI18n();
+const page = usePage();
+
+const collectionOptions = computed<RecipeCollectionOption[]>(() => {
+    if (props.collections.length > 0) {
+        return props.collections;
+    }
+
+    const pageCollections = page.props.collections as
+        RecipeCollectionOption[] | undefined;
+
+    return Array.isArray(pageCollections) ? pageCollections : [];
+});
 
 const isEdit = computed(() => props.method.toUpperCase() === 'PUT');
 const cancelHref = computed(() =>
@@ -207,7 +226,6 @@ const form = useForm(submitMethod, props.action, {
     cuisine: props.recipe?.cuisine ?? '',
     cooking_method: props.recipe?.cooking_method ?? '',
     recipe_category: props.recipe?.recipe_category ?? '',
-    // Kept hidden so editing a recipe preserves its existing collection.
     collection_path: props.recipe?.collection_path ?? '',
     author: props.recipe?.author ?? '',
     source_url: props.recipe?.source_url ?? '',
@@ -827,6 +845,56 @@ function handleAiGenerated(recipe: any) {
                             <AccordionContent
                                 class="flex flex-col gap-4 border-t border-border px-5 pt-4 pb-5"
                             >
+                                <Field>
+                                    <FieldLabel for="collection_path">{{
+                                        t('recipes.form.collectionLabel')
+                                    }}</FieldLabel>
+                                    <Select
+                                        :model-value="
+                                            form.collection_path || '__none__'
+                                        "
+                                        @update:model-value="
+                                            (val: AcceptableValue) => {
+                                                form.collection_path =
+                                                    val === '__none__'
+                                                        ? ''
+                                                        : String(val);
+                                                form.validate(
+                                                    'collection_path',
+                                                );
+                                            }
+                                        "
+                                    >
+                                        <SelectTrigger
+                                            id="collection_path"
+                                            class="w-full"
+                                        >
+                                            <SelectValue
+                                                :placeholder="
+                                                    t(
+                                                        'recipes.form.noCollection',
+                                                    )
+                                                "
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="__none__">{{
+                                                t('recipes.form.noCollection')
+                                            }}</SelectItem>
+                                            <SelectItem
+                                                v-for="collection in collectionOptions"
+                                                :key="collection.id"
+                                                :value="collection.path"
+                                            >
+                                                {{ collection.path }}
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError
+                                        :message="form.errors.collection_path"
+                                    />
+                                </Field>
+
                                 <div class="flex flex-col gap-2">
                                     <span
                                         class="font-label text-label-md text-foreground"

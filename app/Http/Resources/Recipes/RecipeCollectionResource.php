@@ -20,7 +20,10 @@ final class RecipeCollectionResource extends JsonResource
             'name' => $this->name,
             'slug' => $this->slug,
             'path' => $this->path,
+            'icon' => $this->icon,
+            'cover_image_url' => $this->cover_image_url,
             'recipes_count' => $this->whenCounted('recipes'),
+            'children_count' => $this->whenCounted('children'),
             'recipes' => $this->whenLoaded('recipes', fn () => $this->recipes->map(fn ($recipe): array => [
                 'id' => $recipe->id,
                 'name' => $recipe->name,

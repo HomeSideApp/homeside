@@ -25,6 +25,9 @@ use Illuminate\Support\Carbon;
  * @property string $name The name of the collection.
  * @property string $slug The unique slug of the collection.
  * @property string|null $path The hierarchical path of the collection, if any.
+ * @property string|null $icon The allowlisted icon key of the collection, if any.
+ * @property string|null $cover_image The storage path of the collection cover image, if any.
+ * @property string|null $cover_image_url The public URL of the cover image, if any.
  * @property Carbon|null $created_at The timestamp when the collection was created.
  * @property Carbon|null $updated_at The timestamp when the collection was last updated.
  *
@@ -41,7 +44,23 @@ class RecipeCollection extends Model
     /** @use HasFactory<RecipeCollectionFactory> */
     use HasFactory, HasUuids;
 
-    protected $fillable = ['owner_id', 'parent_id', 'name', 'slug', 'path'];
+    /**
+     * Allowlisted icon keys for a collection.
+     *
+     * @var list<string>
+     */
+    public const array ICON_KEYS = [
+        'folder',
+        'cake-slice',
+        'flame',
+        'calendar',
+        'soup',
+        'utensils',
+    ];
+
+    protected $appends = ['cover_image_url'];
+
+    protected $fillable = ['owner_id', 'parent_id', 'name', 'slug', 'path', 'icon', 'cover_image'];
 
     /** @return BelongsTo<User, $this> */
     public function owner(): BelongsTo
@@ -65,5 +84,17 @@ class RecipeCollection extends Model
     public function recipes(): HasMany
     {
         return $this->hasMany(Recipe::class, 'collection_id');
+    }
+
+    /**
+     * Get the public URL of the collection cover image, if it has one.
+     */
+    public function getCoverImageUrlAttribute(): ?string
+    {
+        if (! is_string($this->cover_image) || $this->cover_image === '') {
+            return null;
+        }
+
+        return route('recipes.collections.cover', ['recipeCollection' => $this->id]);
     }
 }

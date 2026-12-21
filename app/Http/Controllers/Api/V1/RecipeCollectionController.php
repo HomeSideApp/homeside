@@ -47,6 +47,8 @@ final class RecipeCollectionController extends Controller
             $this->authenticatedUser($request),
             $request->validated('name'),
             $request->validated('parent_id'),
+            $request->validated('icon'),
+            $request->file('cover_image'),
         );
 
         return RecipeCollectionResource::make($collection)
@@ -63,8 +65,15 @@ final class RecipeCollectionController extends Controller
         ManageRecipeCollections $collections,
     ): RecipeCollectionResource {
 
+        $attributes = $request->safe()->only(['name', 'parent_id', 'icon', 'remove_cover']);
+        $attributes['name'] = $request->validated('name');
+
+        if ($request->hasFile('cover_image')) {
+            $attributes['cover_image'] = $request->file('cover_image');
+        }
+
         return new RecipeCollectionResource(
-            $collections->rename($recipeCollection, $request->validated('name')),
+            $collections->update($recipeCollection, $attributes),
         );
     }
 

@@ -26,6 +26,8 @@ class StoreRecipeCollectionRequest extends FormRequest
                 Rule::exists((new RecipeCollection)->getTable(), 'id')
                     ->where('owner_id', $userId),
             ],
+            'icon' => ['sometimes', 'nullable', 'string', Rule::in(RecipeCollection::ICON_KEYS)],
+            'cover_image' => ['sometimes', 'nullable', 'file', 'image', 'max:12288', 'dimensions:max_width=10000,max_height=10000'],
         ];
     }
 }

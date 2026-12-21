@@ -290,6 +290,8 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
 
         Route::get('collections', [RecipeCollectionController::class, 'index'])->name('collections.index');
         Route::post('collections', [RecipeCollectionController::class, 'store'])->name('collections.store');
+        Route::get('collections/{recipeCollection}/cover', [RecipeCollectionController::class, 'cover'])->name('collections.cover');
+        Route::get('collections/{recipeCollection}', [RecipeCollectionController::class, 'show'])->name('collections.show');
         Route::put('collections/{recipeCollection}', [RecipeCollectionController::class, 'update'])->name('collections.update');
         Route::delete('collections/{recipeCollection}', [RecipeCollectionController::class, 'destroy'])->name('collections.destroy');
 
