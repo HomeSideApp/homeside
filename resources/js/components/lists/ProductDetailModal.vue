@@ -643,7 +643,7 @@ function removeImage() {
 
     <Dialog :open="showLightbox" @update:open="showLightbox = $event">
         <DialogContent
-            class="w-auto max-w-[90vw] border-0 bg-transparent p-0 shadow-none sm:max-w-[90vw]"
+            class="w-auto max-w-[90vw] border-border bg-card p-3 shadow-xl sm:max-w-3xl"
             :show-close-button="false"
         >
             <DialogTitle class="sr-only">{{ itemName }}</DialogTitle>
@@ -654,14 +654,14 @@ function removeImage() {
                 v-if="imageUrl"
                 :src="imageUrl"
                 :alt="itemName"
-                class="mx-auto max-h-[80vh] w-auto max-w-full rounded-lg object-contain"
+                class="mx-auto max-h-[75vh] w-auto max-w-full rounded-md object-contain"
             />
             <DialogClose as-child>
                 <Button
                     type="button"
                     variant="secondary"
                     size="icon-sm"
-                    class="absolute top-3 right-3"
+                    class="absolute top-5 right-5 shadow-sm"
                     :aria-label="t('common.actions.close')"
                 >
                     <X class="size-4" aria-hidden="true" />
