@@ -37,12 +37,13 @@ S10 — Verification: the recipe test filters, types:check, prettier/eslint on t
 
 ## Tasks
 
-- T1 (S1-S7, S9 backend) list filters/payloads + viewer products + add-to-shopping preview/confirm + editor supporting fields/step photo/subrecipe catalog + AI response + import flow fix + cook payloads + tests — route: worker — commit:
-- T2 (S8 frontend – listing, viewer, add modal) — route: worker — commit:
-- T3 (S8 frontend – editor, AI modal, subrecipe modal) — route: worker — commit:
-- T4 (S8 frontend – cook mode + import page) — route: worker — commit:
+- T1 (S1-S7, S9 backend) list filters/payloads + viewer products + add-to-shopping preview/confirm + editor supporting fields/step photo/subrecipe catalog + AI response + import flow fix + cook payloads + tests — route: worker + parent (raw JSON-LD preview) — commit: 75120ac
+- T2 (S8 frontend – listing, viewer, add modal) — route: worker — commit: 730b6a7
+- T3 (S8 frontend – editor, AI modal, subrecipe modal) — route: worker — commit: 730b6a7
+- T4 (S8 frontend – cook mode + import page) — route: worker — commit: 730b6a7
 
 ## Log
 
 L1 (user, verbatim): "Vamos a implementar las nuevas recetas, la mismas vista para de editar la receta es la misma que para crear, alli esta el boton de la IA con su modal y todo lo necesario, mira tambien el listado de recetas nuevas, el nuevo sistema de modo cocina dado que ahora hay hasta enlace entre recetas que se han enlazado en el recetario. Analiza y preguntame cualquier duda antes de comenzar"
 L2 (user decisions): same new list design for both Recetas del hogar and Mi Cookbook; include the Importar receta screen; "Producto nuevo · Se creará" creates a personal product of the user; cook-mode linked recipes use their own steps with a banner and return to the same main step.
+L3 (result + verification): backend and frontend implemented; backend tests green (Recipe 151, Import 96, Collection 17). Parent fixed two cross-cutting issues found in the browser: (a) vue-i18n message compiler crashed on locale strings with raw `@`/`{}` (the Import page rendered blank and editor placeholders would fail) — messages escaped as literal blocks and verified with a full message-compile scan (0 failures in both locales); (b) the import preview endpoint now accepts a pasted JSON-LD block (`json_ld`) besides the URL; (c) viewer/cook step labels are 1-based. Browser captures (temp specs deleted): recipes-list (redirigió al selector de hogar por el seed), recipe-viewer-light.png, recipe-add-modal-light.png, recipe-editor-light.png, recipe-cook-light.png, recipe-import-preview-light.png (import page now renders; after clicking Analizar the preview card did NOT appear in the capture — response shape mismatch pending to debug, backend preview tests pass). Known gaps reported by workers: Edit page lacks AI provider availability metadata (`hasAiProvider` only from create), design's 'Receta pública' checkbox omitted (no backend field), old CooklangWysiwyg now unused, cook timer chip renders raw+parsed text ('10%minutos: 10min'), household list capture needs an active-admin household.
