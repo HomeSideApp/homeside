@@ -95,10 +95,10 @@ class RecipeViewerRedesignTest extends TestCase
             'order' => 0,
         ]);
 
+        $stepImage = $step->images()->firstOrFail();
         $stepImageUrl = route('images.show', [
-            'type' => 'recipe_step',
-            'uuid' => $recipe->id,
-            'step' => $step->id,
+            'type' => 'recipe_step_image',
+            'uuid' => $stepImage->id,
         ]);
 
         $this->actingAs($this->user)
@@ -116,8 +116,11 @@ class RecipeViewerRedesignTest extends TestCase
                 ->where('recipe.sections.0.name', 'Cocción')
                 ->where('recipe.sections.0.steps.0.description', $step->description)
                 ->where('recipe.sections.0.steps.0.image_url', $stepImageUrl)
+                ->where('recipe.sections.0.steps.0.images.0.id', $stepImage->id)
+                ->where('recipe.sections.0.steps.0.images.0.image_url', $stepImageUrl)
                 ->where('recipe.sections.0.steps.0.timers.0.duration_seconds', 540)
                 ->where('recipe.steps.0.image_url', $stepImageUrl)
+                ->where('recipe.steps.0.images.0.id', $stepImage->id)
                 ->where('recipe.cookware.0.name', 'Olla grande')
                 ->where('products_count', 3)
                 ->where('products_panel.count', 3)
@@ -212,9 +215,8 @@ class RecipeViewerRedesignTest extends TestCase
                 ->where('linked_recipes.0.sections.0.name', 'Mortero')
                 ->where('linked_recipes.0.steps.0.description', 'Majear albahaca en el mortero.')
                 ->where('linked_recipes.0.steps.0.image_url', route('images.show', [
-                    'type' => 'recipe_step',
-                    'uuid' => $subrecipe->id,
-                    'step' => $subStep->id,
+                    'type' => 'recipe_step_image',
+                    'uuid' => $subStep->images()->firstOrFail()->id,
                 ]))
                 ->where('linked_recipes.0.steps.0.timers.0.name', 'majado')
                 ->where('linked_recipes.0.steps.0.timers.0.duration_seconds', 300));

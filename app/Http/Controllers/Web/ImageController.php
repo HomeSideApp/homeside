@@ -10,6 +10,7 @@ use App\Http\Requests\ViewImageRequest;
 use App\Models\Household;
 use App\Models\ListItem;
 use App\Models\Recipe;
+use App\Models\RecipeStepImage;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -27,6 +28,10 @@ final class ImageController extends Controller
         $typeValue = $request->route('type');
         /** @var string $uuid */
         $uuid = $request->route('uuid');
+
+        if ($typeValue === RecipeStepImage::IMAGE_TYPE) {
+            return $this->serveStepImage($uuid);
+        }
 
         $type = ImageType::from($typeValue);
         $stepId = $request->route('step');
@@ -61,18 +66,26 @@ final class ImageController extends Controller
         return Storage::disk('local')->response($path);
     }
 
+    private function serveStepImage(string $uuid): StreamedResponse
+    {
+        $image = RecipeStepImage::query()->findOrFail($uuid);
+        abort_unless(Storage::disk('local')->exists($image->path), 404);
+
+        return Storage::disk('local')->response($image->path);
+    }
+
     private function serveRecipe(string $uuid, ?string $stepId): StreamedResponse
     {
         $recipe = Recipe::find($uuid);
         abort_unless($recipe, 404);
 
         if ($stepId) {
-            $step = $recipe->steps()->where('id', $stepId)->first();
-            abort_unless($step && $step->image_path, 404);
-            $path = $step->image_path;
+            $step = $recipe->steps()->where('id', $stepId)->with('images')->first();
+            $path = $step?->images->first()?->path;
+            abort_unless(is_string($path) && $path !== '' && Storage::disk('local')->exists($path), 404);
         } else {
             $path = $recipe->cover_image_path;
-            abort_unless($path, 404);
+            abort_unless(is_string($path) && $path !== '' && Storage::disk('local')->exists($path), 404);
         }
 
         return Storage::disk('local')->response($path);

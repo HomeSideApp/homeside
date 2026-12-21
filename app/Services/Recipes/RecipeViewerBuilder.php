@@ -6,6 +6,7 @@ use App\Models\Household;
 use App\Models\Recipe;
 use App\Models\RecipeReference;
 use App\Models\RecipeStep;
+use App\Models\RecipeStepImage;
 use App\Models\User;
 
 /**
@@ -28,6 +29,7 @@ final class RecipeViewerBuilder
             'sections',
             'ingredients.product',
             'steps.timers',
+            'steps.images',
             'steps.recipeReferences.referencedRecipe' => fn ($query) => $query->visibleTo($user),
             'steps.cookware',
             'steps.ingredients',
@@ -121,6 +123,7 @@ final class RecipeViewerBuilder
                         'sections',
                         'ingredients.product',
                         'steps.timers',
+                        'steps.images',
                         'steps.recipeReferences.referencedRecipe' => fn ($query) => $query->visibleTo($user),
                         'steps.cookware',
                         'steps.ingredients',
@@ -164,20 +167,20 @@ final class RecipeViewerBuilder
     {
         $data = $step->toArray();
 
-        $data['image_url'] = ! empty($step->image_path)
-            ? route('images.show', [
-                'type' => 'recipe_step',
-                'uuid' => $step->recipe_id,
-                'step' => $step->id,
-            ])
-            : null;
-
         $step->loadMissing([
             'timers',
             'cookware',
             'ingredients',
+            'images',
             'recipeReferences.referencedRecipe',
         ]);
+
+        $images = $step->images->values();
+        $data['images'] = $images
+            ->map(fn (RecipeStepImage $image): array => $image->toPayload())
+            ->all();
+        $data['image_url'] = $images->first()?->imageUrl();
+        $data['image_path'] = $images->first()?->path;
 
         $data['timers'] = $step->timers->toArray();
         $data['cookware'] = $step->cookware->toArray();

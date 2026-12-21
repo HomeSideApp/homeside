@@ -20,6 +20,7 @@ final class GetRecipe
             'sections',
             'ingredients.product',
             'steps.timers',
+            'steps.images',
             'steps.recipeReferences.referencedRecipe' => fn ($query) => $query->visibleTo($user),
             'steps.cookware',
             'steps.ingredients',

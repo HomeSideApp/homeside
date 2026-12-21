@@ -40,12 +40,19 @@ export interface CookRecipeReference {
     can_enter?: boolean;
 }
 
+export interface CookStepImage {
+    id?: string;
+    image_url: string;
+    order?: number;
+}
+
 export interface CookStep {
     id: string;
     section_id: string | null;
     section_name?: string | null;
     description: string;
     image_url: string | null;
+    images?: CookStepImage[];
     order: number;
     ingredients?: CookStepIngredient[];
     cookware?: CookStepCookware[];

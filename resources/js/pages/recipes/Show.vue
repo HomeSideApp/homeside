@@ -38,11 +38,18 @@ interface RecipeReference {
     referenced_recipe: { id: string; name: string } | null;
 }
 
+interface RecipeStepImage {
+    id?: string;
+    image_url: string;
+    order?: number;
+}
+
 interface RecipeStep {
     id: string;
     section_id: string | null;
     description: string;
     image_url: string | null;
+    images?: RecipeStepImage[];
     order: number;
     timers: RecipeTimer[];
     recipe_references: RecipeReference[];
@@ -245,6 +252,23 @@ function openShoppingModal() {
     }
 
     showShoppingModal.value = true;
+}
+
+function stepImageUrls(step: RecipeStep): string[] {
+    const images = (step.images ?? [])
+        .filter(
+            (image) =>
+                typeof image?.image_url === 'string' && image.image_url !== '',
+        )
+        .slice()
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        .map((image) => image.image_url);
+
+    if (images.length > 0) {
+        return images;
+    }
+
+    return step.image_url ? [step.image_url] : [];
 }
 
 const groupedSteps = computed(() => {
@@ -574,25 +598,47 @@ const groupedSteps = computed(() => {
                         :key="step.id"
                         class="overflow-hidden rounded-lg border border-border bg-card"
                         :class="
-                            step.image_url
+                            stepImageUrls(step).length > 0
                                 ? 'grid grid-cols-12'
                                 : 'flex flex-col gap-3 p-5'
                         "
                     >
-                        <img
-                            v-if="step.image_url"
-                            :src="step.image_url"
-                            :alt="
-                                t('recipes.show.stepImageAlt', {
-                                    order: step.order,
-                                })
-                            "
-                            class="col-span-12 h-44 w-full object-cover sm:col-span-5"
-                        />
+                        <div
+                            v-if="stepImageUrls(step).length > 0"
+                            class="col-span-12 flex flex-col sm:col-span-5"
+                        >
+                            <img
+                                :src="stepImageUrls(step)[0]"
+                                :alt="
+                                    t('recipes.show.stepImageAlt', {
+                                        order: step.order,
+                                    })
+                                "
+                                class="h-44 w-full object-cover"
+                            />
+                            <div
+                                v-if="stepImageUrls(step).length > 1"
+                                class="flex flex-wrap gap-2 border-t border-border p-2"
+                            >
+                                <img
+                                    v-for="(
+                                        imageUrl, imageIndex
+                                    ) in stepImageUrls(step).slice(1)"
+                                    :key="`${imageUrl}-${imageIndex}`"
+                                    :src="imageUrl"
+                                    :alt="
+                                        t('recipes.show.stepImageAlt', {
+                                            order: step.order,
+                                        })
+                                    "
+                                    class="h-14 w-20 rounded-xs border border-border object-cover"
+                                />
+                            </div>
+                        </div>
                         <div
                             class="flex flex-col justify-center gap-2"
                             :class="
-                                step.image_url
+                                stepImageUrls(step).length > 0
                                     ? 'col-span-12 p-5 sm:col-span-7'
                                     : ''
                             "

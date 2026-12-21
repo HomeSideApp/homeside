@@ -16,6 +16,7 @@ import type {
     RecipeIngredientRow,
     RecipeSectionRow,
     RecipeStepData,
+    RecipeStepImageRow,
     RecipeStepRow,
     RecipeTimerRow,
     ReferenceRecipeOption,
@@ -152,6 +153,40 @@ function initialReferenceTargets(step: RecipeStepData): ReferenceTargets {
     });
 }
 
+function initialStepImages(step: RecipeStepData): RecipeStepImageRow[] {
+    const images = (step.images ?? [])
+        .filter(
+            (image) =>
+                typeof image?.image_url === 'string' && image.image_url !== '',
+        )
+        .slice()
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        .map((image, index) => ({
+            client_id: image.id || generateClientId(),
+            id: image.id,
+            image_path: null,
+            image_url: image.image_url,
+            order: image.order ?? index,
+        }));
+
+    if (images.length > 0) {
+        return images;
+    }
+
+    if (step.image_url || step.image_path) {
+        return [
+            {
+                client_id: generateClientId(),
+                image_path: step.image_path ?? null,
+                image_url: step.image_url ?? null,
+                order: 0,
+            },
+        ];
+    }
+
+    return [];
+}
+
 const initialIngredients: RecipeIngredientRow[] = (
     props.recipe?.ingredients ?? []
 ).map((ingredient) => ({
@@ -200,8 +235,7 @@ const initialSteps: RecipeStepRow[] = (props.recipe?.steps ?? []).map(
             description: step.description ?? '',
             image_path: step.image_path ?? null,
             image_url: step.image_url ?? null,
-            image: null,
-            preview_url: null,
+            images: initialStepImages(step),
             section_id: remapSectionId(step.section_id),
             order: step.order,
             ingredients: step.ingredients ?? [],
@@ -380,8 +414,7 @@ function handleAiApplied(recipe: AiRecipeResult): void {
             description,
             image_path: null,
             image_url: null,
-            image: null,
-            preview_url: null,
+            images: [],
             section_id:
                 step.section_id && sectionIds.has(step.section_id)
                     ? step.section_id
@@ -471,7 +504,15 @@ function applyPayloadTransform(): void {
             client_id: step.client_id,
             id: step.id,
             description: step.description,
-            image_path: step.image_path,
+            images: step.images
+                .map(
+                    (image) =>
+                        image.id ?? image.image_path ?? image.image_url ?? null,
+                )
+                .filter(
+                    (value): value is string =>
+                        typeof value === 'string' && value !== '',
+                ),
             section_id: step.section_id,
             order: step.order,
             ingredients: step.ingredients,
@@ -512,19 +553,20 @@ function uploadPostSaveQueue(queue: Array<{ url: string; file: File }>): void {
 function handleSubmit(): void {
     normalizeOrder();
 
-    const pendingPhotos = form.steps
-        .map((step) => ({
-            step,
-            file: step.image instanceof File ? step.image : null,
-        }))
-        .filter(
-            (entry): entry is { step: RecipeStepRow; file: File } =>
-                entry.file !== null && !entry.step.id,
-        )
-        .map((entry) => ({
-            order: entry.step.order ?? 0,
-            file: entry.file,
-        }));
+    const pendingPhotos = form.steps.flatMap((step) => {
+        if (step.id) {
+            return [];
+        }
+
+        const order = step.order ?? 0;
+
+        return step.images
+            .filter(
+                (image): image is RecipeStepImageRow & { file: File } =>
+                    image.file instanceof File,
+            )
+            .map((image) => ({ order, file: image.file }));
+    });
 
     postSaveUploads.value = [];
     applyPayloadTransform();

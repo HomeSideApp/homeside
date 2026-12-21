@@ -228,17 +228,23 @@ class RecipeApiTest extends TestCase
             'image_path' => 'recipes/step.jpg',
         ]);
 
-        $imageUrl = route('api.v1.recipes.steps.image', [
+        $image = $step->images()->firstOrFail();
+
+        $imageUrl = route('api.v1.recipes.steps.images.show', [
             'recipe' => $recipe,
             'step' => $step,
-            'v' => $step->updated_at->timestamp,
+            'image' => $image,
         ]);
 
         $this->getJson(route('api.v1.recipes.show', $recipe))
             ->assertOk()
-            ->assertJsonPath('data.steps.0.image_url', $imageUrl);
+            ->assertJsonPath('data.steps.0.image_url', $imageUrl)
+            ->assertJsonPath('data.steps.0.images.0.id', $image->id)
+            ->assertJsonPath('data.steps.0.images.0.image_url', $imageUrl)
+            ->assertJsonPath('data.steps.0.images.0.order', 0);
 
         $this->get($imageUrl)->assertOk();
+        $this->get(route('api.v1.recipes.steps.image', [$recipe, $step]))->assertOk();
     }
 
     public function test_user_can_export_recipe_as_cooklang_through_api(): void

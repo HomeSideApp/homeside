@@ -41,6 +41,7 @@ export interface ImportStep {
     description: string;
     image_path?: string | null;
     image_url?: string | null;
+    images?: string[];
     section_id?: string | null;
     section_name?: string | null;
     timers?: ImportTimer[];

@@ -20,6 +20,9 @@ class StoreRecipeRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->recipeRules();
+        return array_merge($this->recipeRules(), [
+            'steps.*.images' => ['nullable', 'array'],
+            'steps.*.images.*' => ['string', 'max:2048'],
+        ]);
     }
 }

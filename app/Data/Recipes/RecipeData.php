@@ -105,32 +105,7 @@ final readonly class RecipeData
         $steps = [];
         if (! empty($data['steps'])) {
             foreach ($data['steps'] as $s) {
-                $timers = [];
-                if (! empty($s['timers'])) {
-                    foreach ($s['timers'] as $t) {
-                        $timers[] = new RecipeTimerData(
-                            id: $t['id'] ?? null,
-                            client_id: $t['client_id'] ?? null,
-                            name: $t['name'] ?? null,
-                            duration_seconds: $t['duration_seconds'] ?? 0,
-                            order: $t['order'] ?? 0,
-                        );
-                    }
-                }
-
-                $steps[] = new RecipeStepData(
-                    id: $s['id'] ?? null,
-                    client_id: $s['client_id'] ?? null,
-                    description: $s['description'],
-                    image_path: $s['image_path'] ?? null,
-                    section_id: $s['section_id'] ?? null,
-                    ingredients: $s['ingredients'] ?? [],
-                    cookware: $s['cookware'] ?? [],
-                    timers: $timers,
-                    order: $s['order'] ?? 0,
-                    image_url: $s['image_url'] ?? null,
-                    reference_recipe_ids: $s['reference_recipe_ids'] ?? [],
-                );
+                $steps[] = RecipeStepData::fromArray($s);
             }
         }
 
@@ -213,7 +188,8 @@ final readonly class RecipeData
             ])->all(),
             'steps' => $recipe->steps->map(fn ($step): array => [
                 'description' => $step->description,
-                'image_path' => $step->image_path,
+                'image_path' => $step->images->first()?->path,
+                'images' => $step->images->pluck('path')->all(),
                 'order' => $step->order,
                 'ingredients' => $step->ingredients->pluck('id')->all(),
                 'cookware' => $step->cookware->pluck('id')->all(),
@@ -298,6 +274,7 @@ final readonly class RecipeData
                     'description' => $s->description,
                     'image_path' => $s->image_path,
                     'image_url' => $s->image_url,
+                    'images' => $s->images,
                     'section_id' => $s->section_id,
                     'ingredients' => $s->ingredients,
                     'cookware' => $s->cookware,

@@ -102,10 +102,17 @@ final class CreateRecipe
 
                     $step = $recipe->steps()->create([
                         'description' => $stepData->description,
-                        'image_path' => $stepData->image_path,
                         'section_id' => $stepSectionId,
                         'order' => $stepData->order,
                     ]);
+
+                    // Sync step images (stored paths or remote URLs, in payload order)
+                    foreach (array_values($stepData->images) as $imageIndex => $imagePath) {
+                        $step->images()->create([
+                            'path' => $imagePath,
+                            'order' => $imageIndex,
+                        ]);
+                    }
 
                     // Sync step timers
                     if (! empty($stepData->timers)) {
@@ -155,6 +162,7 @@ final class CreateRecipe
                 'sections',
                 'ingredients.product',
                 'steps.timers',
+                'steps.images',
                 'steps.recipeReferences.referencedRecipe',
                 'cookware',
                 'tags',

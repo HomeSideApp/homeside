@@ -31,6 +31,22 @@ const { t } = useI18n();
 const checkedIngredientIds = ref<string[]>([]);
 
 const stepNumber = computed(() => props.stepIndex + 1);
+const stepImageUrls = computed<string[]>(() => {
+    const images = (props.step.images ?? [])
+        .filter(
+            (image) =>
+                typeof image?.image_url === 'string' && image.image_url !== '',
+        )
+        .slice()
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        .map((image) => image.image_url);
+
+    if (images.length > 0) {
+        return images;
+    }
+
+    return props.step.image_url ? [props.step.image_url] : [];
+});
 const currentIngredients = computed<CookStepIngredient[]>(
     () => props.step.ingredients ?? [],
 );
@@ -89,16 +105,35 @@ function enterRecipe(reference: CookRecipeReference): void {
             <div
                 class="overflow-hidden rounded-xl border border-border bg-card"
             >
-                <img
-                    v-if="step.image_url"
-                    :src="step.image_url"
-                    :alt="
-                        t('recipes.show.stepImageAlt', {
-                            order: stepNumber,
-                        })
-                    "
-                    class="h-64 w-full object-cover"
-                />
+                <template v-if="stepImageUrls.length > 0">
+                    <img
+                        :src="stepImageUrls[0]"
+                        :alt="
+                            t('recipes.show.stepImageAlt', {
+                                order: stepNumber,
+                            })
+                        "
+                        class="h-64 w-full object-cover"
+                    />
+                    <div
+                        v-if="stepImageUrls.length > 1"
+                        class="flex flex-wrap gap-2 border-t border-border bg-card p-2"
+                    >
+                        <img
+                            v-for="(
+                                imageUrl, imageIndex
+                            ) in stepImageUrls.slice(1)"
+                            :key="`${imageUrl}-${imageIndex}`"
+                            :src="imageUrl"
+                            :alt="
+                                t('recipes.show.stepImageAlt', {
+                                    order: stepNumber,
+                                })
+                            "
+                            class="h-14 w-20 rounded-xs border border-border object-cover"
+                        />
+                    </div>
+                </template>
                 <div
                     v-else
                     class="flex h-64 w-full items-center justify-center bg-secondary text-muted-foreground"

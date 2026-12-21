@@ -99,32 +99,7 @@ final readonly class CreateRecipeData
         $steps = [];
         if (! empty($data['steps'])) {
             foreach ($data['steps'] as $s) {
-                $timers = [];
-                if (! empty($s['timers'])) {
-                    foreach ($s['timers'] as $t) {
-                        $timers[] = new RecipeTimerData(
-                            id: $t['id'] ?? null,
-                            client_id: $t['client_id'] ?? null,
-                            name: $t['name'] ?? null,
-                            duration_seconds: $t['duration_seconds'] ?? 0,
-                            order: $t['order'] ?? 0,
-                        );
-                    }
-                }
-
-                $steps[] = new RecipeStepData(
-                    id: $s['id'] ?? null,
-                    client_id: $s['client_id'] ?? null,
-                    description: $s['description'],
-                    image_path: $s['image_path'] ?? null,
-                    section_id: $s['section_id'] ?? null,
-                    ingredients: $s['ingredients'] ?? [],
-                    cookware: $s['cookware'] ?? [],
-                    timers: $timers,
-                    order: $s['order'] ?? 0,
-                    image_url: $s['image_url'] ?? null,
-                    reference_recipe_ids: $s['reference_recipe_ids'] ?? [],
-                );
+                $steps[] = RecipeStepData::fromArray($s);
             }
         }
 

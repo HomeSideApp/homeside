@@ -29,9 +29,9 @@ final class RecipeImage implements ImageTypeStrategy
         }
 
         if ($this->stepId) {
-            return $recipe->steps()
-                ->where('id', $this->stepId)
-                ->value('image_path');
+            $step = $recipe->steps()->where('id', $this->stepId)->first();
+
+            return $step?->images()->orderBy('order')->orderBy('id')->value('path');
         }
 
         return $recipe->cover_image_path;

@@ -150,6 +150,20 @@ function timerKey(timer: ImportTimer, index: number): string {
 function timerLabel(timer: ImportTimer): string {
     return formatDuration(timer.duration_seconds) || '';
 }
+
+function stepImageUrls(step: ImportStep): string[] {
+    const images = (step.images ?? []).filter(
+        (url): url is string => typeof url === 'string' && url.trim() !== '',
+    );
+
+    if (images.length > 0) {
+        return images;
+    }
+
+    const legacy = step.image_url || step.image_path;
+
+    return legacy ? [legacy] : [];
+}
 </script>
 
 <template>
@@ -398,25 +412,47 @@ function timerLabel(timer: ImportTimer): string {
                         "
                         class="overflow-hidden rounded-lg border border-border bg-background"
                         :class="
-                            item.step.image_url
+                            stepImageUrls(item.step).length > 0
                                 ? 'grid grid-cols-12'
                                 : 'flex flex-col gap-2.5 p-4'
                         "
                     >
-                        <img
-                            v-if="item.step.image_url"
-                            :src="item.step.image_url"
-                            :alt="
-                                t('recipes.show.stepImageAlt', {
-                                    order: item.number,
-                                })
-                            "
-                            class="col-span-12 h-36 w-full object-cover sm:col-span-4"
-                        />
+                        <div
+                            v-if="stepImageUrls(item.step).length > 0"
+                            class="col-span-12 flex flex-col sm:col-span-4"
+                        >
+                            <img
+                                :src="stepImageUrls(item.step)[0]"
+                                :alt="
+                                    t('recipes.show.stepImageAlt', {
+                                        order: item.number,
+                                    })
+                                "
+                                class="h-36 w-full object-cover"
+                            />
+                            <div
+                                v-if="stepImageUrls(item.step).length > 1"
+                                class="flex flex-wrap gap-2 border-t border-border p-2"
+                            >
+                                <img
+                                    v-for="(
+                                        imageUrl, imageIndex
+                                    ) in stepImageUrls(item.step).slice(1)"
+                                    :key="`${imageUrl}-${imageIndex}`"
+                                    :src="imageUrl"
+                                    :alt="
+                                        t('recipes.show.stepImageAlt', {
+                                            order: item.number,
+                                        })
+                                    "
+                                    class="h-12 w-16 rounded-xs border border-border object-cover"
+                                />
+                            </div>
+                        </div>
                         <div
                             class="flex flex-col gap-2.5"
                             :class="
-                                item.step.image_url
+                                stepImageUrls(item.step).length > 0
                                     ? 'col-span-12 p-4 sm:col-span-8'
                                     : ''
                             "

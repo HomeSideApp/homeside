@@ -7,6 +7,7 @@ import InputError from '@/components/InputError.vue';
 import type {
     RecipeCookwareRow,
     RecipeIngredientRow,
+    RecipeStepImageRow,
     RecipeStepRow,
     RecipeTimerRow,
     StepReferenceInsert,
@@ -44,10 +45,8 @@ import {
     parseIngredients,
     parseTimers,
 } from '@/composables/useCooklangParser';
-import {
-    destroy as destroyStepImage,
-    store as storeStepImage,
-} from '@/routes/recipes/steps/image';
+import { store as storeStepImage } from '@/routes/recipes/steps/image';
+import { destroy as destroyStepImageItem } from '@/routes/recipes/steps/images';
 
 interface PreviewToken {
     kind:
@@ -371,8 +370,7 @@ function addStep(): void {
         description: '',
         image_path: null,
         image_url: null,
-        image: null,
-        preview_url: null,
+        images: [],
         section_id: null,
         order: steps.value.length + 1,
         ingredients: [],
@@ -383,6 +381,14 @@ function addStep(): void {
 }
 
 function removeStep(index: number): void {
+    const step = steps.value[index];
+
+    for (const image of step?.images ?? []) {
+        if (image.preview_url?.startsWith('blob:')) {
+            URL.revokeObjectURL(image.preview_url);
+        }
+    }
+
     steps.value.splice(index, 1);
 }
 
@@ -783,51 +789,112 @@ function onTimerUnitChange(
 /* Step photos                                                               */
 /* ------------------------------------------------------------------------ */
 
-function stepPhotoUrl(step: RecipeStepRow): string | null {
-    return step.preview_url ?? step.image_url ?? null;
+function imagePreviewUrl(image: RecipeStepImageRow): string | null {
+    return image.preview_url ?? image.image_url ?? null;
 }
 
-function stepPhotoName(step: RecipeStepRow): string {
-    if (step.image?.name) {
-        return step.image.name;
+function stepPhotoName(image: RecipeStepImageRow): string {
+    if (image.file?.name) {
+        return image.file.name;
     }
 
-    const fromPath = step.image_path?.split('/').pop();
+    const fromPath = image.image_path?.split('/').pop();
 
     if (fromPath) {
         return fromPath;
     }
 
-    return step.image_url?.split('/').pop() ?? 'foto';
+    return image.image_url?.split('/').pop() ?? 'foto';
 }
 
-function onPhotoSelected(step: RecipeStepRow, event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] ?? null;
+function reorderStepImages(step: RecipeStepRow): void {
+    step.images.forEach((image, index) => {
+        image.order = index;
+    });
+}
 
-    if (!file) {
+function mapSavedStepImages(images: any[] | undefined): RecipeStepImageRow[] {
+    return (images ?? []).map((image, index) => ({
+        client_id: image.id ?? generateClientId(),
+        id: image.id,
+        image_path: null,
+        image_url: image.image_url ?? null,
+        order: image.order ?? index,
+    }));
+}
+
+function syncStepImagesFromPage(
+    step: RecipeStepRow,
+    page: { props?: Record<string, any> },
+): boolean {
+    const savedRecipe = page?.props?.recipe;
+    const savedStep = (savedRecipe?.steps ?? []).find(
+        (candidate: any) => candidate.id === step.id,
+    );
+
+    if (!savedStep) {
+        return false;
+    }
+
+    step.image_path = savedStep.image_path ?? null;
+    step.image_url = savedStep.image_url ?? null;
+    step.images = mapSavedStepImages(savedStep.images);
+
+    return true;
+}
+
+function removeLocalStepImage(
+    step: RecipeStepRow,
+    image: RecipeStepImageRow,
+): void {
+    if (image.preview_url?.startsWith('blob:')) {
+        URL.revokeObjectURL(image.preview_url);
+    }
+
+    step.images = step.images.filter(
+        (candidate) => candidate.client_id !== image.client_id,
+    );
+    reorderStepImages(step);
+    step.image_path = step.images[0]?.image_path ?? null;
+    step.image_url = step.images[0]?.image_url ?? null;
+}
+
+function onPhotosSelected(step: RecipeStepRow, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+
+    input.value = '';
+
+    if (files.length === 0) {
         return;
     }
 
     photoErrors.value[step.client_id] = '';
 
-    if (step.preview_url?.startsWith('blob:')) {
-        URL.revokeObjectURL(step.preview_url);
+    if (step.id && props.recipeId) {
+        uploadStepPhotos(step, files);
+
+        return;
     }
 
-    step.image = file;
-    step.preview_url = URL.createObjectURL(file);
-    input.value = '';
-
-    if (step.id && props.recipeId) {
-        uploadStepPhoto(step, file);
+    for (const file of files) {
+        step.images.push({
+            client_id: generateClientId(),
+            image_path: null,
+            image_url: null,
+            order: step.images.length,
+            file,
+            preview_url: URL.createObjectURL(file),
+        });
     }
 }
 
-function uploadStepPhoto(step: RecipeStepRow, file: File): void {
-    if (!step.id || !props.recipeId) {
+function uploadStepPhotos(step: RecipeStepRow, files: File[]): void {
+    if (!step.id || !props.recipeId || files.length === 0) {
         return;
     }
+
+    const [file, ...rest] = files;
 
     uploadingStepIds.value[step.client_id] = true;
 
@@ -839,21 +906,7 @@ function uploadStepPhoto(step: RecipeStepRow, file: File): void {
             preserveScroll: true,
             preserveState: true,
             onSuccess: (page) => {
-                const savedRecipe = (page.props as Record<string, any>).recipe;
-                const savedStep = (savedRecipe?.steps ?? []).find(
-                    (candidate: any) => candidate.id === step.id,
-                );
-
-                if (savedStep) {
-                    if (step.preview_url?.startsWith('blob:')) {
-                        URL.revokeObjectURL(step.preview_url);
-                    }
-
-                    step.image_path = savedStep.image_path ?? null;
-                    step.image_url = savedStep.image_url ?? null;
-                    step.image = null;
-                    step.preview_url = savedStep.image_url ?? null;
-                }
+                syncStepImagesFromPage(step, page);
             },
             onError: (errors) => {
                 photoErrors.value[step.client_id] =
@@ -861,47 +914,49 @@ function uploadStepPhoto(step: RecipeStepRow, file: File): void {
                     t('recipes.stepsEditor.photoUploadError');
             },
             onFinish: () => {
+                if (rest.length > 0) {
+                    uploadStepPhotos(step, rest);
+
+                    return;
+                }
+
                 uploadingStepIds.value[step.client_id] = false;
             },
         },
     );
 }
 
-function removeStepPhoto(step: RecipeStepRow): void {
+function removeStepPhoto(step: RecipeStepRow, image: RecipeStepImageRow): void {
     photoErrors.value[step.client_id] = '';
 
-    if (step.preview_url?.startsWith('blob:')) {
-        URL.revokeObjectURL(step.preview_url);
-    }
-
-    step.image = null;
-    step.preview_url = null;
-
-    if (step.id && props.recipeId) {
+    if (step.id && props.recipeId && image.id) {
         uploadingStepIds.value[step.client_id] = true;
 
-        router.delete(destroyStepImage.url([props.recipeId, step.id]), {
-            preserveScroll: true,
-            preserveState: true,
-            onSuccess: () => {
-                step.image_path = null;
-                step.image_url = null;
+        router.delete(
+            destroyStepImageItem.url([props.recipeId, step.id, image.id]),
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: (page) => {
+                    if (!syncStepImagesFromPage(step, page)) {
+                        removeLocalStepImage(step, image);
+                    }
+                },
+                onError: (errors) => {
+                    photoErrors.value[step.client_id] =
+                        Object.values(errors)[0] ??
+                        t('recipes.stepsEditor.photoUploadError');
+                },
+                onFinish: () => {
+                    uploadingStepIds.value[step.client_id] = false;
+                },
             },
-            onError: (errors) => {
-                photoErrors.value[step.client_id] =
-                    Object.values(errors)[0] ??
-                    t('recipes.stepsEditor.photoUploadError');
-            },
-            onFinish: () => {
-                uploadingStepIds.value[step.client_id] = false;
-            },
-        });
+        );
 
         return;
     }
 
-    step.image_path = null;
-    step.image_url = null;
+    removeLocalStepImage(step, image);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -1429,22 +1484,31 @@ function referencedCookwareNames(step: RecipeStepRow): string[] {
                         </Button>
                         <label
                             class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border bg-card px-2.5 font-caption text-caption text-foreground hover:bg-secondary"
+                            :class="
+                                uploadingStepIds[step.client_id]
+                                    ? 'pointer-events-none opacity-50'
+                                    : ''
+                            "
                         >
                             <ImageIcon
                                 class="size-3.5 text-primary"
                                 aria-hidden="true"
                             />
-                            <span>{{ t('recipes.stepsEditor.photo') }}</span>
+                            <span>{{ t('recipes.stepsEditor.addPhoto') }}</span>
                             <input
                                 type="file"
                                 accept="image/*"
+                                multiple
                                 class="sr-only"
+                                :disabled="
+                                    Boolean(uploadingStepIds[step.client_id])
+                                "
                                 :aria-label="
-                                    t('recipes.stepsEditor.photoInputAria')
+                                    t('recipes.stepsEditor.addPhotoAria')
                                 "
                                 @change="
                                     (event: Event) =>
-                                        onPhotoSelected(step, event)
+                                        onPhotosSelected(step, event)
                                 "
                             />
                         </label>
@@ -1453,46 +1517,67 @@ function referencedCookwareNames(step: RecipeStepRow): string[] {
 
                 <div
                     v-if="
-                        stepPhotoUrl(step) || uploadingStepIds[step.client_id]
+                        step.images.length > 0 ||
+                        uploadingStepIds[step.client_id]
                     "
-                    class="flex items-center gap-3 rounded-md border border-border bg-secondary p-2"
+                    class="flex flex-col gap-2 rounded-md border border-border bg-secondary p-2"
                 >
-                    <img
-                        v-if="stepPhotoUrl(step)"
-                        :src="stepPhotoUrl(step) ?? undefined"
-                        :alt="t('recipes.stepsEditor.photoStored')"
-                        class="h-12 w-16 shrink-0 rounded-xs object-cover"
-                    />
-                    <div class="min-w-0 flex-1">
-                        <p
-                            class="truncate font-caption text-caption text-foreground"
-                        >
-                            {{ stepPhotoName(step) }}
-                        </p>
-                        <p
-                            class="font-caption text-caption text-muted-foreground"
-                        >
-                            {{
-                                uploadingStepIds[step.client_id]
-                                    ? t('recipes.stepsEditor.uploadingPhoto')
-                                    : step.image
-                                      ? t(
-                                            'recipes.stepsEditor.photoPreviewLocal',
-                                        )
-                                      : t('recipes.stepsEditor.photoStored')
-                            }}
-                        </p>
-                    </div>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        class="text-muted-foreground hover:text-destructive"
-                        :aria-label="t('recipes.stepsEditor.removePhoto')"
-                        @click="removeStepPhoto(step)"
+                    <div
+                        v-if="step.images.length > 0"
+                        class="flex flex-wrap gap-2"
                     >
-                        <Trash2 aria-hidden="true" />
-                    </Button>
+                        <div
+                            v-for="(image, imageIndex) in step.images"
+                            :key="image.client_id"
+                            class="flex w-24 flex-col gap-1"
+                        >
+                            <div
+                                class="relative h-16 w-24 overflow-hidden rounded-xs border border-border bg-card"
+                            >
+                                <img
+                                    v-if="imagePreviewUrl(image)"
+                                    :src="imagePreviewUrl(image) ?? undefined"
+                                    :alt="t('recipes.stepsEditor.photoStored')"
+                                    class="h-full w-full object-cover"
+                                />
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    class="absolute top-0.5 right-0.5 h-6 w-6 rounded-full bg-background/80 text-muted-foreground hover:text-destructive"
+                                    :disabled="
+                                        Boolean(
+                                            uploadingStepIds[step.client_id],
+                                        )
+                                    "
+                                    :aria-label="
+                                        t('recipes.stepsEditor.removePhotoN', {
+                                            index: imageIndex + 1,
+                                        })
+                                    "
+                                    @click="removeStepPhoto(step, image)"
+                                >
+                                    <Trash2 aria-hidden="true" />
+                                </Button>
+                            </div>
+                            <p
+                                class="truncate font-caption text-caption text-muted-foreground"
+                                :title="stepPhotoName(image)"
+                            >
+                                {{
+                                    image.file
+                                        ? t('recipes.stepsEditor.photoPending')
+                                        : stepPhotoName(image)
+                                }}
+                            </p>
+                        </div>
+                    </div>
+                    <p
+                        v-if="uploadingStepIds[step.client_id]"
+                        class="font-caption text-caption text-muted-foreground"
+                    >
+                        {{ t('recipes.stepsEditor.uploadingPhoto') }}
+                    </p>
                 </div>
                 <InputError :message="photoErrors[step.client_id]" />
 

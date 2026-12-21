@@ -5,8 +5,10 @@ namespace App\Actions\Recipes;
 use App\Data\Recipes\RecipeData;
 use App\Jobs\ReconcileRecipeReferences;
 use App\Models\Recipe;
+use App\Models\RecipeStepImage;
 use App\Services\Recipes\RecipeCollectionManager;
 use App\Services\Recipes\RecipeReferenceSynchronizer;
+use App\Services\Recipes\RecipeStepImageManager;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,6 +19,7 @@ final class UpdateRecipe
     public function __construct(
         private RecipeReferenceSynchronizer $referenceSynchronizer,
         private RecipeCollectionManager $collectionManager,
+        private RecipeStepImageManager $stepImages,
     ) {}
 
     /**
@@ -29,6 +32,18 @@ final class UpdateRecipe
         return DB::transaction(function () use ($recipe, $data) {
             $collection = $this->collectionManager->findOrCreate($recipe->owner()->firstOrFail(), $data->collectionPath);
             $referencePathChanged = $recipe->name !== $data->name || $recipe->collection_id !== $collection?->id;
+
+            $oldStepImages = RecipeStepImage::query()
+                ->whereIn('recipe_step_id', $recipe->steps()->select('id'))
+                ->get(['id', 'path']);
+            $pathByImageId = $oldStepImages->pluck('path', 'id')->all();
+            $oldStepImagePaths = $oldStepImages
+                ->pluck('path')
+                ->filter(fn (mixed $path): bool => is_string($path) && $path !== '')
+                ->unique()
+                ->values()
+                ->all();
+            $newStepImagePaths = [];
             $referenceTargetsByStepId = $recipe->steps()
                 ->with('recipeReferences')
                 ->get()
@@ -110,10 +125,13 @@ final class UpdateRecipe
 
                     $step = $recipe->steps()->create([
                         'description' => $stepData->description,
-                        'image_path' => $stepData->image_path,
                         'section_id' => $stepSectionId,
                         'order' => $stepData->order,
                     ]);
+
+                    $resolvedImages = $this->stepImages->resolvePaths($stepData->images, $pathByImageId);
+                    $this->stepImages->replacePaths($step, $resolvedImages);
+                    array_push($newStepImagePaths, ...$resolvedImages);
 
                     if (! empty($stepData->timers)) {
                         foreach ($stepData->timers as $timerData) {
@@ -168,6 +186,9 @@ final class UpdateRecipe
                 }
             }
 
+            $orphanedStepImagePaths = array_values(array_diff($oldStepImagePaths, array_unique($newStepImagePaths)));
+            $this->stepImages->deleteStoredFiles($orphanedStepImagePaths);
+
             if ($referencePathChanged) {
                 ReconcileRecipeReferences::dispatch($recipe->id)->afterCommit();
             }
@@ -178,6 +199,7 @@ final class UpdateRecipe
                 'sections',
                 'ingredients.product',
                 'steps.timers',
+                'steps.images',
                 'steps.recipeReferences.referencedRecipe',
                 'cookware',
                 'tags',

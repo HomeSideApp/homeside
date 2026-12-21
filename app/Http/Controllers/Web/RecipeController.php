@@ -25,13 +25,13 @@ use App\Models\RecipeCollection;
 use App\Models\ShoppingList;
 use App\Models\User;
 use App\Services\Recipes\RecipeReferenceCatalog;
+use App\Services\Recipes\RecipeStepImageManager;
 use App\Services\Recipes\RecipeViewerBuilder;
 use App\Support\HouseholdAccess;
 use HomeSide\AiAgents\Models\AiGlobalSetting;
 use HomeSide\AiAgents\Providers\ProviderResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -221,7 +221,7 @@ final class RecipeController extends Controller
         $user = $this->authenticatedUser($request);
         $activeHousehold = $this->activeHousehold($user);
 
-        $recipe->load(['sections', 'ingredients.product', 'steps.timers', 'steps.recipeReferences.referencedRecipe' => fn ($query) => $query->visibleTo($user), 'cookware', 'tags', 'collection']);
+        $recipe->load(['sections', 'ingredients.product', 'steps.timers', 'steps.images', 'steps.recipeReferences.referencedRecipe' => fn ($query) => $query->visibleTo($user), 'cookware', 'tags', 'collection']);
 
         return Inertia::render('recipes/Edit', [
             'recipe' => $recipe,
@@ -323,36 +323,48 @@ final class RecipeController extends Controller
     public function storeStepImage(
         Recipe $recipe,
         UploadRecipeStepImageRequest $request,
+        RecipeStepImageManager $stepImages,
     ): RedirectResponse {
         $validated = $request->validated();
         $stepId = $request->route('step');
         $step = $recipe->steps()->whereKey($stepId)->firstOrFail();
-        $path = $validated['image']->store("recipes/{$recipe->id}/steps", 'local');
 
-        if (is_string($step->image_path) && $step->image_path !== '' && Storage::disk('local')->exists($step->image_path)) {
-            Storage::disk('local')->delete($step->image_path);
-        }
+        $stepImages->addUploadedImage($step, $validated['image']);
 
-        $step->update(['image_path' => $path]);
-
-        return back()->with('toast', ['type' => 'success', 'message' => 'Foto del paso actualizada.']);
+        return back()->with('toast', ['type' => 'success', 'message' => 'Foto del paso añadida.']);
     }
 
     /**
-     * Delete the photo of one of the recipe's steps.
+     * Delete one photo of one of the recipe's steps.
      */
-    public function destroyStepImage(Recipe $recipe, ManageRecipeRequest $request): RedirectResponse
-    {
+    public function destroyStepImageItem(
+        Recipe $recipe,
+        ManageRecipeRequest $request,
+        RecipeStepImageManager $stepImages,
+    ): RedirectResponse {
+        $stepId = $request->route('step');
+        $step = $recipe->steps()->whereKey($stepId)->firstOrFail();
+        $image = $step->images()->whereKey($request->route('image'))->firstOrFail();
+
+        $stepImages->deleteImage($image);
+
+        return back()->with('toast', ['type' => 'success', 'message' => 'Foto del paso eliminada.']);
+    }
+
+    /**
+     * Delete every photo of one of the recipe's steps (legacy single-photo route).
+     */
+    public function destroyStepImage(
+        Recipe $recipe,
+        ManageRecipeRequest $request,
+        RecipeStepImageManager $stepImages,
+    ): RedirectResponse {
         $stepId = $request->route('step');
         $step = $recipe->steps()->whereKey($stepId)->firstOrFail();
 
-        if (is_string($step->image_path) && $step->image_path !== '' && Storage::disk('local')->exists($step->image_path)) {
-            Storage::disk('local')->delete($step->image_path);
-        }
+        $stepImages->deleteAllForStep($step);
 
-        $step->update(['image_path' => null]);
-
-        return back()->with('toast', ['type' => 'success', 'message' => 'Foto del paso eliminada.']);
+        return back()->with('toast', ['type' => 'success', 'message' => 'Fotos del paso eliminadas.']);
     }
 
     /**

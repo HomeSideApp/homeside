@@ -20,7 +20,7 @@ final class ForkRecipe
     {
         return DB::transaction(function () use ($sourceRecipe, $user) {
             // Reload with all relations
-            $sourceRecipe->load(['sections', 'ingredients', 'steps.timers', 'cookware', 'tags']);
+            $sourceRecipe->load(['sections', 'ingredients', 'steps.timers', 'steps.images', 'cookware', 'tags']);
 
             // Create the forked recipe
             $forkedRecipe = Recipe::create([
@@ -75,10 +75,16 @@ final class ForkRecipe
             foreach ($sourceRecipe->steps as $step) {
                 $forkedStep = $forkedRecipe->steps()->create([
                     'description' => $step->description,
-                    'image_path' => $step->image_path,
                     'section_id' => $step->section_id,
                     'order' => $step->order,
                 ]);
+
+                foreach ($step->images as $image) {
+                    $forkedStep->images()->create([
+                        'path' => $image->path,
+                        'order' => $image->order,
+                    ]);
+                }
 
                 foreach ($step->timers as $timer) {
                     $forkedStep->timers()->create([
@@ -113,6 +119,7 @@ final class ForkRecipe
                 'sections',
                 'ingredients.product',
                 'steps.timers',
+                'steps.images',
                 'cookware',
                 'tags',
             ]);

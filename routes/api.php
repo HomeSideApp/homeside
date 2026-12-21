@@ -277,6 +277,19 @@ Route::prefix('v1/recipes')->as('api.v1.recipes.')->middleware(['auth:sanctum', 
     Route::get('{recipe}/export/cooklang', [RecipeExportController::class, 'cooklang'])->name('export.cooklang');
 });
 
+// Step images per-image endpoints. Kept outside the group above because their
+// route names need an explicit permission name (the generic group middleware
+// resolves permissions from the route name, which has no seeded entry for
+// per-image routes).
+Route::prefix('v1/recipes')->as('api.v1.recipes.')->middleware(['auth:sanctum', 'locale', 'entitlement:recipes'])->group(function () {
+    Route::get('{recipe}/steps/{step}/images/{image}', [RecipeImageController::class, 'showStepImage'])
+        ->middleware('api.permission:recipes.show')
+        ->name('steps.images.show');
+    Route::delete('{recipe}/steps/{step}/images/{image}', [RecipeImageController::class, 'destroyStepImage'])
+        ->middleware('api.permission:recipes.update')
+        ->name('steps.images.destroy');
+});
+
 Route::prefix('v1')->as('api.v1.')->middleware(['auth:sanctum', 'locale', 'api.permission'])->group(function () {
     // === Sincronización offline ===
     // Un solo delta con cursor opaco. El permiso `sync.changes` cubre los tres

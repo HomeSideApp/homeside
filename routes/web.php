@@ -309,6 +309,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::post('{recipe}/add-to-shopping/confirm', [RecipeShoppingListController::class, 'confirm'])->name('add-to-shopping.confirm');
         Route::post('{recipe}/steps/{step}/image', [RecipeController::class, 'storeStepImage'])->name('steps.image.store');
         Route::delete('{recipe}/steps/{step}/image', [RecipeController::class, 'destroyStepImage'])->name('steps.image.destroy');
+        Route::delete('{recipe}/steps/{step}/images/{image}', [RecipeController::class, 'destroyStepImageItem'])->name('steps.images.destroy');
         Route::get('{recipe}', [RecipeController::class, 'show'])->name('show');
         Route::get('{recipe}/edit', [RecipeController::class, 'edit'])->name('edit');
         Route::put('{recipe}', [RecipeController::class, 'update'])->name('update');

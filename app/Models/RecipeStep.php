@@ -24,7 +24,6 @@ use Illuminate\Support\Carbon;
  * @property string $recipe_id The id of the recipe the step belongs to.
  * @property string|null $section_id The id of the recipe section the step belongs to, if any.
  * @property string $description The description of the step.
- * @property string|null $image_path The path of the step image, if any.
  * @property int $order The sort order of the step within the recipe.
  * @property Carbon|null $created_at The timestamp when the step was created.
  * @property Carbon|null $updated_at The timestamp when the step was last updated.
@@ -35,7 +34,9 @@ use Illuminate\Support\Carbon;
  * @property Collection<int, RecipeIngredient> $ingredients The ingredients used by the step.
  * @property Collection<int, RecipeCookware> $cookware The cookware used by the step.
  * @property Collection<int, RecipeStepTimer> $timers The timers of the step.
+ * @property Collection<int, RecipeStepImage> $images The images of the step, ordered by `order`.
  * @property Collection<int, RecipeReference> $recipeReferences The references of the step.
+ * @property-read string|null $image_path The path of the first image (legacy single-image view).
  *
  * @mixin Model
  */
@@ -53,6 +54,19 @@ class RecipeStep extends Model
     ];
 
     /**
+     * Legacy single-image input (`image_path`) waiting to become the first
+     * row of `recipe_step_images` once the step exists.
+     */
+    private ?string $pendingImagePath = null;
+
+    protected static function booted(): void
+    {
+        static::saved(function (RecipeStep $step): void {
+            $step->flushPendingImagePath();
+        });
+    }
+
+    /**
      * Get the attribute casts for the model.
      *
      * @return array<string, string>
@@ -65,17 +79,58 @@ class RecipeStep extends Model
     }
 
     /**
+     * Keep the legacy `steps.*.image_path` input working by storing it as the
+     * first image of the step instead of a dropped column.
+     */
+    public function setImagePathAttribute(?string $value): void
+    {
+        $this->pendingImagePath = is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * Legacy single-image accessor: the path of the first image of the step.
+     */
+    public function getImagePathAttribute(): ?string
+    {
+        $this->loadMissing('images');
+
+        return $this->images->first()?->path;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(): array
     {
         $array = parent::toArray();
 
-        $array['image_url'] = ! empty($array['image_path'])
-            ? route('images.show', ['type' => 'recipe_step', 'uuid' => $this->recipe_id, 'step' => $this->id])
-            : null;
+        $this->loadMissing('images');
+        $images = $this->images->values();
+
+        $array['images'] = $images
+            ->map(fn (RecipeStepImage $image): array => $image->toPayload())
+            ->all();
+        $array['image_url'] = $images->first()?->imageUrl();
+        $array['image_path'] = $images->first()?->path;
 
         return $array;
+    }
+
+    private function flushPendingImagePath(): void
+    {
+        if ($this->pendingImagePath === null) {
+            return;
+        }
+
+        $path = $this->pendingImagePath;
+        $this->pendingImagePath = null;
+
+        $this->images()->create([
+            'path' => $path,
+            'order' => 0,
+        ]);
+
+        $this->unsetRelation('images');
     }
 
     /** @return BelongsTo<Recipe, $this> */
@@ -104,6 +159,12 @@ class RecipeStep extends Model
         return $this->belongsToMany(RecipeCookware::class, 'recipe_step_cookware', 'recipe_step_id', 'recipe_cookware_id')
             ->withPivot('order')
             ->orderBy('order');
+    }
+
+    /** @return HasMany<RecipeStepImage, $this> */
+    public function images(): HasMany
+    {
+        return $this->hasMany(RecipeStepImage::class)->orderBy('order')->orderBy('id');
     }
 
     /** @return HasMany<RecipeStepTimer, $this> */

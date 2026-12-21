@@ -6,6 +6,7 @@ use App\Enums\ImageType;
 use App\Models\Household;
 use App\Models\ListItem;
 use App\Models\Recipe;
+use App\Models\RecipeStepImage;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -18,7 +19,16 @@ class ViewImageRequest extends FormRequest
             return false;
         }
         $uuid = (string) $this->route('uuid');
-        $type = ImageType::from($this->route('type'));
+        $typeValue = (string) $this->route('type');
+
+        if ($typeValue === RecipeStepImage::IMAGE_TYPE) {
+            $image = RecipeStepImage::query()->findOrFail($uuid);
+            $step = $image->step()->firstOrFail();
+
+            return $user->can('view', Recipe::query()->findOrFail($step->recipe_id));
+        }
+
+        $type = ImageType::from($typeValue);
 
         return match ($type) {
             ImageType::ListItem => $this->canViewListItem($user, $uuid),

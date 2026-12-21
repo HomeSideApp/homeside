@@ -42,12 +42,19 @@ export interface RecipeTimerData {
     order: number | null;
 }
 
+export interface RecipeStepImageData {
+    id: string;
+    image_url: string;
+    order: number;
+}
+
 export interface RecipeStepData {
     client_id?: string;
     id?: string;
     description: string;
     image_path?: string | null;
     image_url?: string | null;
+    images?: RecipeStepImageData[];
     section_id: string | null;
     order: number | null;
     ingredients?: string[];
@@ -162,14 +169,23 @@ export interface RecipeTimerRow {
     order: number | null;
 }
 
+export interface RecipeStepImageRow {
+    client_id: string;
+    id?: string;
+    image_path: string | null;
+    image_url: string | null;
+    order: number;
+    file?: File | null;
+    preview_url?: string | null;
+}
+
 export interface RecipeStepRow {
     client_id: string;
     id?: string;
     description: string;
     image_path: string | null;
     image_url: string | null;
-    image?: File | null;
-    preview_url?: string | null;
+    images: RecipeStepImageRow[];
     section_id: string | null;
     order: number | null;
     ingredients: string[];
