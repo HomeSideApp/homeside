@@ -34,11 +34,7 @@ Modal sobre el Visualizador de Receta (escritorio 1280px), en español, para Hom
 
 ## Listas
 
-### 5. Listas — Editar lista
-
-```text
-Pantalla de escritorio 1280px, en español, para HomeSide: «Listas — Editar lista», con el estilo del Paquete de Componentes (Web) y el design system HomeSide. Cabecera contextual con flecha atrás, breadcrumb «Mis listas › Editar» y título con el nombre de la lista (headline-lg). Card centrada (max-w-2xl) con los campos: «Nombre de la lista», «Descripción (opcional)», «Icono» (grilla de los 6 íconos del kit: cesta, casa, carpa, candado, cubiertos, destellos), «Foto de portada (opcional)» con vista previa y botones «Cambiar foto» / «Quitar». Al final, una zona de peligro con borde destructivo: «Eliminar lista», texto «Esta acción no se puede deshacer» y botón destructivo «Eliminar lista». Pie con Cancelar y Guardar cambios.
-```
+No falta ningún diseño para listas: el botón de editar abre **el mismo modal que «Crear nueva lista»** (precargado con los datos de la lista), así que no hace falta una pantalla «Editar lista». Cuando se genere el modal en Stitch, pedile también el estado de edición: título «Editar lista», campos precargados y botón destructivo «Eliminar lista» al pie.
 
 ---
 
