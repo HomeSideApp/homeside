@@ -48,7 +48,7 @@ export class HouseholdSettingsPage {
     async latestInviteLink(): Promise<string> {
         const url = await this.inviteLinkItems()
             .first()
-            .locator('p.font-mono')
+            .locator('p.font-code')
             .innerText();
 
         return url.trim();

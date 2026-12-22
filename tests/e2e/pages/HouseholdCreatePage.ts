@@ -17,8 +17,9 @@ export class HouseholdCreatePage {
     }
 
     submitButton() {
-        // The submit label is a hardcoded product string in the create page.
-        return this.page.getByRole('button', { name: 'Crear hogar y continuar' });
+        return this.page.getByRole('button', {
+            name: 'Create household and continue',
+        });
     }
 
     nameInput() {

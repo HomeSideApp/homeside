@@ -13,6 +13,21 @@ export interface HouseholdTag {
     type: string;
 }
 
+export type HouseholdIconKey =
+    'home' | 'tent-tree' | 'building-2' | 'mountain' | 'trees' | 'sparkles';
+
+export interface HouseholdTagSummary {
+    id: string;
+    name: string;
+    slug: string;
+}
+
+export interface HouseholdStats {
+    shopping_items: number;
+    recipes: number;
+    expenses_total: number;
+}
+
 export interface HouseholdSummary {
     id: string;
     name: string;

@@ -284,13 +284,20 @@ export default {
             title: 'Tus hogares',
             description: 'Gestiona tus hogares y hogares compartidos',
             newHousehold: 'Nuevo hogar',
-            count: '{count} hogar | {count} hogares',
+            count: '{count} hogar vinculado | {count} hogares vinculados',
             membersCount: '{count} miembro | {count} miembros',
             enter: 'Entrar',
             details: 'Detalles',
             settings: 'Ajustes',
+            invite: 'Invitar',
             activate: 'Activar hogar',
             active: 'Activo',
+            stats: {
+                shopping: 'Compra',
+                shoppingItems: '{count} ítem | {count} ítems',
+                recipes: 'Recetas',
+                expenses: 'Gastos',
+            },
             joinTitle: 'Unirse con código',
             joinDescription:
                 'Introduce el código compartido por otro miembro para entrar en su hogar.',
@@ -353,13 +360,14 @@ export default {
             expiresAt: 'Expira el {date}',
         },
         create: {
-            title: 'Crear nuevo hogar',
+            title: 'Crear hogar',
             description: 'Configura los datos básicos de tu hogar',
             stepConfig: 'Configuración',
             stepAI: 'Inteligencia Artificial',
-            newHousehold: 'Nuevo Hogar',
+            newHousehold: 'Nuevo hogar',
             householdName: 'Nombre del hogar',
             householdNamePlaceholder: 'Mi hogar',
+            submit: 'Crear hogar y continuar',
         },
         wizard: {
             title: 'Configurar IA',
@@ -371,12 +379,14 @@ export default {
             title: 'Ajustes del hogar',
             description:
                 'Personaliza la información, módulos, tags y accesos de tu hogar',
+            backLabel: 'Volver a tus hogares',
             moduleWarnings: 'Advertencias de módulos:',
             dependencyWarnings: 'Advertencias de dependencias:',
             save: 'Guardar cambios',
             economy: 'Economía',
             economyDescription:
                 'Valores por defecto aplicados a los gastos compartidos del hogar',
+            membersTitle: 'Miembros del hogar',
             membersDescription:
                 'Gestiona los permisos de cada persona que forma parte de {name}.',
             peopleCount: '{count} persona | {count} personas',
@@ -409,7 +419,8 @@ export default {
             deleteHousehold: 'Eliminar hogar',
             deleteTitle: '¿Eliminar el hogar {name}?',
             deleteDescription:
-                'Esta acción no se puede deshacer y eliminará las listas, recetas y gastos compartidos para todos los miembros.',
+                'Esta acción no se puede deshacer y eliminará las listas, recetas y gastos compartidos para el {count} miembro. | Esta acción no se puede deshacer y eliminará las listas, recetas y gastos compartidos para los {count} miembros.',
+            deleteConfirm: 'Sí, eliminar',
         },
         form: {
             basicInfo: 'Información básica',
@@ -430,7 +441,19 @@ export default {
                 plum: 'Ciruela Suave',
                 ocean: 'Azul Océano',
             },
+            icon: 'Icono del hogar',
+            iconHint:
+                'Se muestra en el listado cuando el hogar no tiene imagen propia.',
+            icons: {
+                home: 'Casa',
+                tentTree: 'Escapada',
+                building2: 'Piso',
+                mountain: 'Montaña',
+                trees: 'Campo',
+                sparkles: 'Evento',
+            },
             image: 'Imagen del hogar',
+            noImageHint: 'Sin imagen · Se usa el color e icono del hogar',
             uploadImage: 'Subir imagen',
             changeImage: 'Cambiar imagen',
             removeImage: 'Quitar imagen',
@@ -449,7 +472,7 @@ export default {
             title: 'Módulos activos',
             description:
                 'Activa solo las herramientas que necesita este hogar.',
-            activeCount: '{count} activos',
+            activeCount: '{count} activo | {count} activos',
             toggle: 'Activar módulo',
             shopping_lists_label: 'Listas de compra',
             shopping_lists_description:
@@ -479,6 +502,7 @@ export default {
             title: 'Invitar miembro',
             description:
                 'Introduce el email de la persona que quieres invitar a tu hogar.',
+            emailLabel: 'Correo electrónico',
             emailPlaceholder: "correo{'@'}ejemplo.com",
             submit: 'Enviar invitación',
         },

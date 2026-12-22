@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { useForm, usePage } from '@inertiajs/vue3';
+import { UserPlus } from '@lucide/vue';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import HouseholdAccessForm from '@/components/households/HouseholdAccessForm.vue';
+import type { ButtonVariants } from '@/components/ui/button';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -22,9 +24,19 @@ import type { HouseholdAccessProfile } from '@/types/household-access';
 const { t } = useI18n();
 const page = usePage();
 
-const props = defineProps<{
-    householdId: string;
-}>();
+const props = withDefaults(
+    defineProps<{
+        householdId: string;
+        triggerLabel?: string;
+        triggerVariant?: ButtonVariants['variant'];
+        triggerSize?: ButtonVariants['size'];
+    }>(),
+    {
+        triggerLabel: undefined,
+        triggerVariant: 'outline',
+        triggerSize: 'sm',
+    },
+);
 
 /**
  * Contact returned by the lookup endpoint used for the email autocomplete.
@@ -119,8 +131,9 @@ function submit() {
 <template>
     <Dialog v-model:open="open">
         <DialogTrigger as-child>
-            <Button variant="outline" size="sm">
-                {{ t('households.invite.trigger') }}
+            <Button :variant="triggerVariant" :size="triggerSize">
+                <UserPlus aria-hidden="true" />
+                {{ triggerLabel ?? t('households.invite.trigger') }}
             </Button>
         </DialogTrigger>
         <DialogContent>
@@ -132,7 +145,9 @@ function submit() {
             </DialogHeader>
             <form @submit.prevent="submit" class="grid gap-4 py-4">
                 <div class="grid gap-2">
-                    <Label for="email">Email</Label>
+                    <Label for="email">{{
+                        t('households.invite.emailLabel')
+                    }}</Label>
                     <Input
                         id="email"
                         v-model="form.email"

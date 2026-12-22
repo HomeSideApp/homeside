@@ -2,18 +2,18 @@
 import { Check, ImagePlus, Trash2 } from '@lucide/vue';
 import { computed, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import {
+    DEFAULT_HOUSEHOLD_ICON,
+    HOUSEHOLD_ICON_OPTIONS,
+    householdIconComponent,
+} from '@/components/households/householdIcons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import type { HouseholdIconKey } from '@/types';
 
 const { t } = useI18n();
 
@@ -26,22 +26,34 @@ const HOUSEHOLD_COLORS = [
     { value: '#1F6E8C', key: 'ocean' },
 ] as const;
 
-const props = defineProps<{
-    form: {
-        name: string;
-        description: string;
-        color: string;
-        image: File | null;
-        errors: Record<string, string>;
-    };
-    imagePreview: string | null;
-    imageRemoved: boolean;
-    showName?: boolean;
-    /** Precognition hook owned by the page that submits the form. */
-    validate: (field?: string) => void;
-    /** Opts the uploaded image into precognition: a plain `validate` cannot send it. */
-    validateFiles: () => void;
-}>();
+const DEFAULT_COLOR = HOUSEHOLD_COLORS[0].value;
+
+const props = withDefaults(
+    defineProps<{
+        form: {
+            name: string;
+            description: string;
+            color: string;
+            icon: string;
+            image: File | null;
+            errors: Record<string, string>;
+        };
+        imagePreview: string | null;
+        imageRemoved: boolean;
+        showName?: boolean;
+        showActiveBadge?: boolean;
+        cardTitle?: string;
+        /** Precognition hook owned by the page that submits the form. */
+        validate: (field?: string) => void;
+        /** Opts the uploaded image into precognition: a plain `validate` cannot send it. */
+        validateFiles: () => void;
+    }>(),
+    {
+        showName: true,
+        showActiveBadge: true,
+        cardTitle: undefined,
+    },
+);
 
 const form = toRef(props, 'form');
 
@@ -50,13 +62,38 @@ const emit = defineEmits<{
     (e: 'update:imageRemoved', value: boolean): void;
 }>();
 
+const selectedColorValue = computed(() =>
+    (form.value.color || DEFAULT_COLOR).toUpperCase(),
+);
+
 const selectedColorName = computed(() => {
     const color = HOUSEHOLD_COLORS.find(
-        (item) => item.value.toUpperCase() === form.value.color.toUpperCase(),
+        (item) => item.value.toUpperCase() === selectedColorValue.value,
     );
 
-    return color ? t(`households.form.colors.${color.key}`) : form.value.color;
+    return color
+        ? t(`households.form.colors.${color.key}`)
+        : form.value.color || t(`households.form.colors.sage`);
 });
+
+const selectedIcon = computed<HouseholdIconKey>(() => {
+    const icon = form.value.icon as HouseholdIconKey;
+
+    return HOUSEHOLD_ICON_OPTIONS.some((option) => option.value === icon)
+        ? icon
+        : DEFAULT_HOUSEHOLD_ICON;
+});
+
+const selectedIconOption = computed(
+    () =>
+        HOUSEHOLD_ICON_OPTIONS.find(
+            (option) => option.value === selectedIcon.value,
+        ) ?? HOUSEHOLD_ICON_OPTIONS[0],
+);
+
+const selectedIconComponent = computed(() =>
+    householdIconComponent(selectedIcon.value),
+);
 
 function onImageChange(event: Event) {
     const input = event.target as HTMLInputElement;
@@ -83,24 +120,28 @@ function setColor(color: string): void {
     form.value.color = color;
     props.validate('color');
 }
+
+function setIcon(icon: HouseholdIconKey): void {
+    form.value.icon = icon;
+    props.validate('icon');
+}
 </script>
 
 <template>
     <Card>
         <CardHeader>
             <div class="flex items-center justify-between gap-2">
-                <CardTitle>{{ t('households.form.basicInfo') }}</CardTitle>
+                <CardTitle>{{
+                    cardTitle ?? t('households.form.basicInfo')
+                }}</CardTitle>
                 <Badge
-                    v-if="showName !== false"
-                    variant="secondary"
-                    class="bg-accent text-accent-foreground"
+                    v-if="showActiveBadge && showName !== false"
+                    variant="accent"
+                    class="shrink-0"
                 >
                     {{ t('households.form.activeHousehold') }}
                 </Badge>
             </div>
-            <CardDescription>
-                {{ t('households.form.basicInfoDescription') }}
-            </CardDescription>
         </CardHeader>
         <CardContent class="grid gap-5">
             <Field
@@ -135,7 +176,6 @@ function setColor(color: string): void {
                         {{ t('households.form.color') }}
                     </span>
                     <span
-                        v-if="form.color"
                         class="font-caption text-caption text-muted-foreground"
                     >
                         {{ selectedColorName }}
@@ -155,10 +195,12 @@ function setColor(color: string): void {
                         type="button"
                         role="radio"
                         :aria-label="t(`households.form.colors.${color.key}`)"
-                        :aria-checked="form.color.toUpperCase() === color.value"
+                        :aria-checked="
+                            selectedColorValue === color.value.toUpperCase()
+                        "
                         class="flex size-8 items-center justify-center rounded-full text-white transition-transform hover:scale-105"
                         :class="
-                            form.color.toUpperCase() === color.value
+                            selectedColorValue === color.value.toUpperCase()
                                 ? 'ring-2 ring-foreground ring-offset-2'
                                 : ''
                         "
@@ -166,7 +208,9 @@ function setColor(color: string): void {
                         @click="setColor(color.value)"
                     >
                         <Check
-                            v-if="form.color.toUpperCase() === color.value"
+                            v-if="
+                                selectedColorValue === color.value.toUpperCase()
+                            "
                             class="size-4"
                             aria-hidden="true"
                         />
@@ -174,6 +218,55 @@ function setColor(color: string): void {
                 </div>
                 <p v-if="form.errors.color" class="text-sm text-destructive">
                     {{ form.errors.color }}
+                </p>
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-label text-label-md text-foreground">
+                        {{ t('households.form.icon') }}
+                    </span>
+                    <span
+                        class="font-caption text-caption text-muted-foreground"
+                    >
+                        {{
+                            t(`households.form.icons.${selectedIconOption.key}`)
+                        }}
+                    </span>
+                </div>
+                <p class="font-caption text-caption text-muted-foreground">
+                    {{ t('households.form.iconHint') }}
+                </p>
+                <div
+                    role="radiogroup"
+                    :aria-label="t('households.form.icon')"
+                    class="grid grid-cols-6 gap-2 pt-1"
+                >
+                    <button
+                        v-for="option in HOUSEHOLD_ICON_OPTIONS"
+                        :key="option.value"
+                        type="button"
+                        role="radio"
+                        :aria-label="t(`households.form.icons.${option.key}`)"
+                        :title="t(`households.form.icons.${option.key}`)"
+                        :aria-checked="selectedIcon === option.value"
+                        class="flex h-11 items-center justify-center rounded-md transition-colors"
+                        :class="
+                            selectedIcon === option.value
+                                ? 'border-2 border-primary bg-accent text-accent-foreground'
+                                : 'border border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground'
+                        "
+                        @click="setIcon(option.value)"
+                    >
+                        <component
+                            :is="option.component"
+                            class="size-5"
+                            aria-hidden="true"
+                        />
+                    </button>
+                </div>
+                <p v-if="form.errors.icon" class="text-sm text-destructive">
+                    {{ form.errors.icon }}
                 </p>
             </div>
 
@@ -192,9 +285,17 @@ function setColor(color: string): void {
                     />
                     <div
                         v-else
-                        class="flex h-full w-full items-center justify-center text-muted-foreground"
+                        class="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground"
                     >
-                        <ImagePlus class="size-6" aria-hidden="true" />
+                        <component
+                            :is="selectedIconComponent"
+                            class="size-7"
+                            :style="{ color: selectedColorValue }"
+                            aria-hidden="true"
+                        />
+                        <span class="font-caption text-caption">
+                            {{ t('households.form.noImageHint') }}
+                        </span>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">

@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 /**
- * The household index, where an owner sees the "New Household" control.
+ * The household index, where an owner sees the "New household" control.
  *
  * The control is permission-gated client-side and the route/authorization
  * behind it is policy-gated server-side, so a user whose account is explicitly
@@ -15,12 +15,12 @@ export class HouseholdIndexPage {
     async goto(): Promise<void> {
         await this.page.goto('/households');
         await expect(
-            this.page.getByRole('heading', { name: 'My Households' }),
+            this.page.getByRole('heading', { name: 'My households' }),
         ).toBeVisible();
     }
 
     newHouseholdControl() {
-        return this.page.getByRole('link', { name: 'New Household' });
+        return this.page.getByRole('link', { name: 'New household' });
     }
 
     /**

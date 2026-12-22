@@ -57,50 +57,55 @@ function changeLevel(area: HouseholdArea, value: unknown): void {
 </script>
 
 <template>
-    <div class="grid gap-3">
-        <Label :for="id">{{ t('households.access.profile') }}</Label>
-        <Select :model-value="profile" @update:model-value="changeProfile">
-            <SelectTrigger :id="id"><SelectValue /></SelectTrigger>
-            <SelectContent
-                ><SelectItem
-                    v-for="item in profiles"
-                    :key="item"
-                    :value="item"
-                    >{{ t('households.access.profiles.' + item) }}</SelectItem
-                ></SelectContent
-            >
-        </Select>
-        <p v-if="customized" class="text-sm text-muted-foreground">
-            {{ t('households.access.customized') }}
-        </p>
-        <div
-            v-for="area in areas"
-            :key="area"
-            class="grid grid-cols-2 items-center gap-3"
-        >
-            <Label :for="id + '-' + area">{{
-                t('households.access.areas.' + area)
-            }}</Label>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="grid gap-1.5">
+            <Label :for="id" class="font-label text-caption">
+                {{ t('households.access.profile') }}
+            </Label>
+            <Select :model-value="profile" @update:model-value="changeProfile">
+                <SelectTrigger :id="id"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                    <SelectItem
+                        v-for="item in profiles"
+                        :key="item"
+                        :value="item"
+                    >
+                        {{ t('households.access.profiles.' + item) }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
+        </div>
+        <div v-for="area in areas" :key="area" class="grid gap-1.5">
+            <Label :for="id + '-' + area" class="font-label text-caption">
+                {{ t('households.access.areas.' + area) }}
+            </Label>
             <Select
                 :model-value="access[area]"
                 @update:model-value="changeLevel(area, $event)"
             >
-                <SelectTrigger :id="id + '-' + area"
-                    ><SelectValue
-                /></SelectTrigger>
-                <SelectContent
-                    ><SelectItem
+                <SelectTrigger :id="id + '-' + area">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem
                         v-for="level in levels"
                         :key="level"
                         :value="level"
-                        >{{
-                            t('households.access.levels.' + level)
-                        }}</SelectItem
-                    ></SelectContent
-                >
+                    >
+                        {{ t('households.access.levels.' + level) }}
+                    </SelectItem>
+                </SelectContent>
             </Select>
         </div>
-        <p class="text-sm text-muted-foreground">
+        <p
+            v-if="customized"
+            class="font-caption text-caption text-muted-foreground sm:col-span-2"
+        >
+            {{ t('households.access.customized') }}
+        </p>
+        <p
+            class="font-caption text-caption text-muted-foreground sm:col-span-2"
+        >
             {{
                 t(
                     profile === 'admin'

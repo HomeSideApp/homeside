@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Tag, X } from '@lucide/vue';
+import { Check, X } from '@lucide/vue';
 import { ref, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Badge } from '@/components/ui/badge';
@@ -68,14 +68,13 @@ function handleTagKeydown(event: KeyboardEvent) {
                     v-for="(tag, index) in form.tags"
                     :key="tag"
                     variant="secondary"
-                    class="gap-1.5 px-3 py-1"
+                    class="h-8 gap-1.5 px-3 font-caption text-caption"
                 >
-                    <Tag class="size-3.5" aria-hidden="true" />
-                    {{ tag }}
+                    <span>{{ tag }}</span>
                     <button
                         type="button"
                         :aria-label="`${t('households.tags.remove')}: ${tag}`"
-                        class="ml-1 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                        class="rounded-full p-0.5 text-muted-foreground hover:text-foreground"
                         @click="removeTag(index)"
                     >
                         <X class="size-3.5" aria-hidden="true" />
