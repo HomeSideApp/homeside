@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e4af51a675152d44d375ccf7be38c9e8",
+    "content-hash": "7cec7945444084d99fbc16d9f856c031",
     "packages": [
         {
             "name": "amphp/amp",
@@ -2518,11 +2518,11 @@
         },
         {
             "name": "homeside/recipe-formats",
-            "version": "dev-develop",
+            "version": "1.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/HomeSideApp/recipe-formats.git",
-                "reference": "1bc7d69c01aa64c91358c98dc490435b60449c9b"
+                "reference": "7ce3b303581d7d05f2f19ff8a62a6b6603ab50ba"
             },
             "require": {
                 "ext-dom": "*",
@@ -2533,7 +2533,6 @@
                 "phpstan/phpstan": "^2.0",
                 "phpunit/phpunit": "^11.5|^12.0"
             },
-            "default-branch": true,
             "type": "library",
             "autoload": {
                 "psr-4": {
@@ -2572,7 +2571,11 @@
                 "parser",
                 "recipes"
             ],
-            "time": "2026-11-29T15:26:16+00:00"
+            "support": {
+                "issues": "https://github.com/HomeSideApp/recipe-formats/issues",
+                "source": "https://github.com/HomeSideApp/recipe-formats"
+            },
+            "time": "2026-12-22T05:32:43+00:00"
         },
         {
             "name": "inertiajs/inertia-laravel",
@@ -12976,7 +12979,6 @@
     "stability-flags": {
         "homeside/laravel-ai-agents": 20,
         "homeside/laravel-sync-server": 20,
-        "homeside/recipe-formats": 20,
         "mstilkerich/carddavclient": 20
     },
     "prefer-stable": true,

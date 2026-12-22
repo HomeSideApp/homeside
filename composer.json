@@ -28,7 +28,7 @@
         "google/auth": "^1.55",
         "homeside/laravel-ai-agents": "dev-develop",
         "homeside/laravel-sync-server": "@dev",
-        "homeside/recipe-formats": "dev-develop",
+        "homeside/recipe-formats": "^1.1",
         "inertiajs/inertia-laravel": "^3.0",
         "intervention/image": "^4.2",
         "laravel/ai": "^1.0.0",
