@@ -108,6 +108,8 @@ class AdminAiProviderTest extends TestCase
             'model' => 'gpt-4o',
             'api_key' => 'sk-test-key',
             'modules' => ['recipes', 'economy'],
+            'attachment' => true,
+            'structured_output' => true,
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $provider = AiProvider::query()->where('name', 'Shared provider')->sole();
@@ -141,7 +143,7 @@ class AdminAiProviderTest extends TestCase
             'enabled' => false,
             'attachment' => false,
             'tool_call' => false,
-            'structured_output' => false,
+            'structured_output' => true,
             'context_window' => 32000,
             'configuration' => ['temperature' => 0.3],
         ]);
@@ -154,7 +156,7 @@ class AdminAiProviderTest extends TestCase
         $this->assertEquals('recipes', $provider->module);
         $this->assertFalse($provider->attachment);
         $this->assertFalse($provider->tool_call);
-        $this->assertFalse($provider->structured_output);
+        $this->assertTrue($provider->structured_output);
         $this->assertSame(32000, $provider->context_window);
         $this->assertSame(0.3, $provider->configuration['temperature']);
     }
@@ -400,6 +402,7 @@ class AdminAiProviderTest extends TestCase
             'model' => 'gpt-4o',
             'api_key' => 'sk-test',
             'module' => 'recipes',
+            'structured_output' => true,
             'enabled' => true,
         ]);
 

@@ -42,7 +42,6 @@ use App\Http\Requests\DeleteHouseholdRequest;
 use App\Http\Requests\InviteMemberRequest;
 use App\Http\Requests\LeaveHouseholdRequest;
 use App\Http\Requests\LinkHouseholdMemberContactRequest;
-use App\Http\Requests\ManageHouseholdRequest;
 use App\Http\Requests\RemoveHouseholdMemberRequest;
 use App\Http\Requests\RevokeHouseholdInviteLinkRequest;
 use App\Http\Requests\StoreHouseholdRequest;
@@ -57,6 +56,7 @@ use App\Http\Resources\Households\HouseholdResource;
 use App\Models\EconomicAccount;
 use App\Models\EconomicTransaction;
 use App\Models\Household;
+use App\Models\HouseholdAiSetting;
 use App\Models\HouseholdInvitation;
 use App\Models\HouseholdInviteLink;
 use App\Models\HouseholdMember;
@@ -604,10 +604,9 @@ final class HouseholdController extends Controller
      * @param  StoreHouseholdRequest  $request  The incoming HTTP request.
      * @param  CreateHousehold  $action  The action responsible for the operation.
      * @param  UpdateHouseholdSettings  $settingsAction  The settingsAction value.
-     * @param  GetHouseholdSettings  $getSettings  The getSettings value.
-     * @return Response The HTTP response.
+     * @return RedirectResponse The HTTP response.
      */
-    public function store(StoreHouseholdRequest $request, CreateHousehold $action, UpdateHouseholdSettings $settingsAction, GetHouseholdSettings $getSettings, InviteHouseholdMembers $inviteAction): Response
+    public function store(StoreHouseholdRequest $request, CreateHousehold $action, UpdateHouseholdSettings $settingsAction, InviteHouseholdMembers $inviteAction): RedirectResponse
     {
         $validated = $request->validated();
         $user = $this->authenticatedUser($request);
@@ -645,46 +644,15 @@ final class HouseholdController extends Controller
         $inviteWarnings = $inviteAction->execute($validated['invites'] ?? [], $household, $user);
         if ($inviteWarnings !== []) {
             $warnings = [...$warnings, ...$inviteWarnings];
+        }
+
+        if ($warnings !== []) {
             Inertia::flash('warnings', $warnings);
         }
 
-        // 4. Render Wizard step 2 (AI configuration) with full household data
-        $settings = $getSettings->execute($household);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('app.toast.household_created')]);
 
-        return $this->renderWizard($household, $settings, $warnings);
-    }
-
-    /**
-     * Render the Wizard step 2 page with providers data.
-     *
-     * @param  array<string, mixed>  $settings
-     * @param  array<int, array<string, mixed>>  $warnings
-     */
-    private function renderWizard(Household $household, array $settings, array $warnings = []): Response
-    {
-        $providers = $household->aiProviders()->get()->map(fn ($p) => [
-            'id' => $p->id,
-            'name' => $p->name,
-            'type' => $p->type,
-            'base_url' => $p->base_url,
-            'model' => $p->model,
-            'module' => $p->module,
-            'modules' => $p->assignedModules(),
-            'default_modules' => $p->defaultModules(),
-            'module_label' => $p->module,
-            'enabled' => $p->enabled,
-            'is_default' => $p->is_default,
-            'configuration' => $p->configuration,
-        ]);
-
-        return Inertia::render('households/Wizard', [
-            'household' => $settings['household'],
-            'modules' => $settings['modules'],
-            'tags' => $settings['tags'],
-            'available_tags' => $settings['available_tags'],
-            'providers' => $providers,
-            'warnings' => $warnings,
-        ]);
+        return to_route('dashboard');
     }
 
     /**
@@ -961,6 +929,9 @@ final class HouseholdController extends Controller
             'invite_links' => HouseholdInviteLinkResource::collection(
                 $household->inviteLinks()->orderByDesc('created_at')->get()
             )->resolve(),
+            'ai_settings' => [
+                'use_own_ai' => (bool) (HouseholdAiSetting::query()->where('household_id', $household->id)->value('use_own_ai') ?? false),
+            ],
         ]));
     }
 
@@ -1008,38 +979,6 @@ final class HouseholdController extends Controller
         Inertia::flash('warnings', $result['warnings']);
 
         return to_route('households.settings.edit', $household);
-    }
-
-    /**
-     * Show the household wizard page.
-     *
-     * @param  Household  $household  The household model instance.
-     * @param  GetHouseholdSettings  $settingsAction  The settingsAction value.
-     * @return Response The HTTP response.
-     */
-    public function wizard(Household $household, GetHouseholdSettings $settingsAction, ManageHouseholdRequest $request): Response
-    {
-
-        $settings = $settingsAction->execute($household);
-
-        return Inertia::render('households/Wizard', [
-            'household' => $settings['household'],
-            'modules' => $settings['modules'],
-            'tags' => $settings['tags'],
-            'available_tags' => $settings['available_tags'],
-        ]);
-    }
-
-    /**
-     * Complete the wizard and redirect to the dashboard.
-     *
-     * @param  Household  $household  The household model instance.
-     * @return RedirectResponse The HTTP response.
-     */
-    public function wizardComplete(Household $household, ManageHouseholdRequest $request): RedirectResponse
-    {
-
-        return to_route('dashboard');
     }
 
     /**

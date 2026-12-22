@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Ai;
 
 use App\Exceptions\Ai\CloudAiConsentRequiredException;
+use App\Exceptions\Ai\CloudAiDisabledException;
 use App\Models\User;
 use HomeSide\AiAgents\Enums\PrivacyLevel;
 use HomeSide\AiAgents\Execution\AiExecutionContextData;
@@ -12,37 +13,44 @@ use HomeSide\AiAgents\Providers\ProviderResolver;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * The single "may this user's data leave this server?" gate for AI a user did
- * not explicitly ask for.
+ * The single gate for "may this receipt's data leave this server?".
  *
- * `users.ai_receipt_consent_at` (exposed to clients as `allow_cloud_ai`) is the
- * one global permission, so a module that sends data on the user's behalf
- * without them pressing an AI button reuses this guard instead of keeping its
- * own copy of the rule. A self-hosted or local provider needs no permission
- * because nothing leaves the installation; cloud and unknown do, because an
- * unclassified provider may be hosted anywhere.
+ * Effective permission is layered:
+ *   1. a local/self-hosted provider is always allowed (nothing leaves);
+ *   2. installation allow_cloud_tickets (default true);
+ *   3. household allow_cloud_tickets (default true);
+ *   4. the user's own ai_receipt_consent_at consent.
  *
- * Explicit AI actions are out of scope on purpose: generating a recipe starts
- * from a button that says so, and asking again spends a decision the user has
- * already made.
+ * Installation and household blocks surface a dedicated policy exception so
+ * the user sees that the limit is a policy decision, not a missing profile
+ * permission; only the last layer raises the profile consent question.
  */
 final class CloudAiConsent
 {
-    public function __construct(private readonly ProviderResolver $providers) {}
+    public function __construct(
+        private readonly ProviderResolver $providers,
+        private readonly ?InstallationAiSettings $installation = null,
+        private readonly ?HouseholdAiSettings $households = null,
+    ) {}
 
     /**
-     * Refuse the AI call unless the resolved provider keeps the data in-house
-     * or the user has already allowed cloud AI.
+     * Refuse the AI call unless every applicable policy layer allows it.
      *
      * @param  string  $module  The AI module about to call a provider.
      * @param  AiExecutionContextData  $context  The user and tenant whose data would be sent.
      * @return void This method does not return a value.
      *
-     * @throws CloudAiConsentRequiredException When the provider is not local and consent is missing.
+     * @throws CloudAiDisabledException When installation or household policy forbids cloud tickets.
+     * @throws CloudAiConsentRequiredException When the provider is not local and user consent is missing.
      */
     public function assertGranted(string $module, AiExecutionContextData $context): void
     {
-        $provider = $this->providers->resolve($module, $context->userId, $context->tenantId);
+        $provider = $this->providers->resolve(
+            $module,
+            $context->userId,
+            $context->tenantId,
+            $context->useTenantConfiguration,
+        );
 
         // No provider means nothing will be sent anywhere: the caller's own
         // "no provider configured" failure already owns that case.
@@ -54,6 +62,14 @@ final class CloudAiConsent
 
         if ($level->isAtLeast(PrivacyLevel::SelfHosted)) {
             return;
+        }
+
+        if (! ($this->installation ?? app(InstallationAiSettings::class))->allowCloudTickets()) {
+            throw CloudAiDisabledException::installation();
+        }
+
+        if ($context->tenantId !== null && ! ($this->households ?? app(HouseholdAiSettings::class))->allowCloudTickets($context->tenantId)) {
+            throw CloudAiDisabledException::household();
         }
 
         if ($this->hasConsent($context->userId)) {

@@ -15,13 +15,17 @@ use App\Http\Requests\ManageHouseholdAiProviderRequest;
 use App\Http\Requests\StoreAiProviderRequest;
 use App\Http\Requests\TestHouseholdAiProviderConfigurationRequest;
 use App\Http\Requests\UpdateAiProviderRequest;
+use App\Http\Requests\UpdateHouseholdAiSettingsRequest;
 use App\Http\Requests\UpdateModuleAiConfigRequest;
 use App\Http\Requests\ViewHouseholdRequest;
 use App\Models\Household;
+use App\Services\Ai\AiPromptService;
+use App\Services\Ai\HouseholdAiSettings;
 use HomeSide\AiAgents\AgentRegistry;
 use HomeSide\AiAgents\Models\AiProvider;
 use HomeSide\AiAgents\Models\ModuleAiConfiguration;
 use HomeSide\AiAgents\Providers\AiProviderTester;
+use HomeSide\AiAgents\Providers\ProviderResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -29,8 +33,13 @@ use Inertia\Response;
 
 final class AiProviderController extends Controller
 {
-    public function index(ViewHouseholdRequest $request, Household $household): Response
-    {
+    public function index(
+        ViewHouseholdRequest $request,
+        Household $household,
+        AiPromptService $prompts,
+        HouseholdAiSettings $householdSettings,
+        ProviderResolver $providerResolver,
+    ): Response {
 
         $providers = $household->aiProviders()->get()->map(fn (AiProvider $p) => [
             'id' => $p->id,
@@ -83,12 +92,45 @@ final class AiProviderController extends Controller
             ])->values()->all(),
         ])->values()->all();
 
-        return Inertia::render('households/settings/AiProviders', [
-            'household' => $household,
+        $setting = $householdSettings->settingFor($household->id);
+        $householdPrompts = $prompts->householdPrompts($household->id);
+        $installationProvider = $providerResolver->resolve('general', null, null, false);
+
+        return Inertia::render('households/settings/AiConfig', [
+            'household' => [
+                'id' => $household->id,
+                'name' => $household->name,
+            ],
+            'use_own_ai' => $setting !== null ? (bool) $setting->use_own_ai : false,
+            'allow_cloud_tickets' => $setting !== null ? (bool) $setting->allow_cloud_tickets : true,
+            'extra_prompt' => $householdPrompts['extra_prompt'],
+            'module_prompts' => $householdPrompts['module_prompts'],
+            'installation' => $installationProvider !== null ? [
+                'provider_name' => $installationProvider->name,
+                'model' => $installationProvider->model,
+            ] : null,
             'providers' => $providers,
             'module_configs' => $moduleConfigs,
             'available_modules' => $availableModules,
         ]);
+    }
+
+    public function updateSettings(
+        UpdateHouseholdAiSettingsRequest $request,
+        Household $household,
+        HouseholdAiSettings $settings,
+        AiPromptService $prompts,
+    ): RedirectResponse {
+        $settings->updateSettings(
+            $household,
+            $request->validated(),
+            $prompts,
+            $request->user()?->getAuthIdentifier(),
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('app.toast.household_ai_settings_updated')]);
+
+        return back();
     }
 
     public function store(StoreAiProviderRequest $request, Household $household, CreateAiProvider $action): RedirectResponse

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Enums\AiProviderModule;
+use App\Http\Requests\Concerns\ValidatesProviderCapabilities;
 use App\Http\Requests\ProviderSpecificationRules;
 use HomeSide\AiAgents\Enums\AiDriver;
 use HomeSide\AiAgents\Enums\FallbackPolicy;
@@ -14,6 +15,8 @@ use Illuminate\Validation\Rule;
 
 class UpdateGlobalAiProviderRequest extends FormRequest
 {
+    use ValidatesProviderCapabilities;
+
     public function authorize(): bool
     {
         /** @var AiProvider $provider */
@@ -40,7 +43,6 @@ class UpdateGlobalAiProviderRequest extends FormRequest
             'modules.*' => ['required', 'string', 'distinct', Rule::in(AiProviderModule::cases())],
             'enabled' => ['sometimes', 'boolean'],
             'configuration' => ['sometimes', 'array'],
-            'configuration.temperature' => ['nullable', 'numeric', 'min:0', 'max:2'],
             'privacy_level' => ['sometimes', 'string', Rule::in(PrivacyLevel::cases())],
             'fallback_policy' => ['sometimes', 'string', Rule::in(FallbackPolicy::cases())],
             ...ProviderSpecificationRules::rules(),

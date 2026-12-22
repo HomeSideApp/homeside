@@ -70,6 +70,8 @@ final class UserAiProviderApiTest extends TestCase
         $payload = $this->validPayload();
         unset($payload['module']);
         $payload['modules'] = ['recipes', 'economy'];
+        $payload['attachment'] = true;
+        $payload['structured_output'] = true;
 
         $response = $this->postJson(route('api.v1.me.ai-providers.store'), $payload)
             ->assertCreated()

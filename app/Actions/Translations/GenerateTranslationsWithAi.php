@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\Ai\HouseholdAiSettings;
 use HomeSide\AiAgents\AiAgentManager;
 use HomeSide\AiAgents\Execution\AiExecutionContextData;
 use Illuminate\Database\Eloquent\Builder;
@@ -35,7 +36,10 @@ final class GenerateTranslationsWithAi
 
     private const int CHUNK_SIZE = 25;
 
-    public function __construct(private readonly AiAgentManager $agentManager) {}
+    public function __construct(
+        private readonly AiAgentManager $agentManager,
+        private readonly HouseholdAiSettings $householdSettings,
+    ) {}
 
     /**
      * Generate translations for a translatable type and target locale.
@@ -73,6 +77,7 @@ final class GenerateTranslationsWithAi
             userId: (string) $user->id,
             tenantId: null,
             locale: $data->locale,
+            useTenantConfiguration: $this->householdSettings->useOwnAi($user->active_household_id),
         );
 
         $translated = 0;

@@ -3,14 +3,29 @@
 namespace App\Http\Requests;
 
 use App\Enums\AiProviderModule;
+use App\Services\Ai\AiProviderCapabilityValidator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateModuleAiConfigRequest extends FormRequest
 {
     public function authorize(): bool
     {
         return $this->user()?->can('manage', $this->route('household')) ?? false;
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $errors = app(AiProviderCapabilityValidator::class)->moduleConfigErrors($this->all());
+
+            foreach ($errors as $field => $messages) {
+                foreach ($messages as $message) {
+                    $validator->errors()->add($field, $message);
+                }
+            }
+        });
     }
 
     /** @return array<string, mixed> */

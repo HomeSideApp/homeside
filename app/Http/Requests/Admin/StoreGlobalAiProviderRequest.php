@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Enums\AiProviderModule;
+use App\Http\Requests\Concerns\ValidatesProviderCapabilities;
 use App\Http\Requests\ProviderSpecificationRules;
 use HomeSide\AiAgents\Enums\AiDriver;
 use HomeSide\AiAgents\Enums\FallbackPolicy;
@@ -13,6 +14,8 @@ use Illuminate\Validation\Rule;
 
 class StoreGlobalAiProviderRequest extends FormRequest
 {
+    use ValidatesProviderCapabilities;
+
     public function authorize(): bool
     {
         return $this->user()?->getPermissionRouteNames()->contains('admin.ai-providers') ?? false;
@@ -35,7 +38,6 @@ class StoreGlobalAiProviderRequest extends FormRequest
             'modules.*' => ['required', 'string', 'distinct', Rule::in(AiProviderModule::cases())],
             'enabled' => ['sometimes', 'boolean'],
             'configuration' => ['nullable', 'array'],
-            'configuration.temperature' => ['nullable', 'numeric', 'min:0', 'max:2'],
             'privacy_level' => ['nullable', 'string', Rule::in(PrivacyLevel::cases())],
             'fallback_policy' => ['nullable', 'string', Rule::in(FallbackPolicy::cases())],
             ...ProviderSpecificationRules::rules(),

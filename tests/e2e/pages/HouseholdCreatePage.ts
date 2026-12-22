@@ -34,13 +34,14 @@ export class HouseholdCreatePage {
     }
 
     /**
-     * Create a household through the real form and wait for the wizard step the
-     * store action renders on success.
+     * Create a household through the real form and wait for the household
+     * dashboard the store action redirects to on success.
      */
     async create(name: string): Promise<void> {
         await this.fillName(name);
         await this.submitButton().click();
-        await expect(this.page.getByRole('heading', { name: 'Configure AI' })).toBeVisible();
+        await expect(this.page).toHaveURL(/\/dashboard/);
+        await expect(this.page.getByText(name).first()).toBeVisible();
     }
 
     /**

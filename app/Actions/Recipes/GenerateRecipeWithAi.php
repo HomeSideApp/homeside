@@ -8,6 +8,7 @@ use App\Ai\Execution\RecipeNormalizer;
 use App\Enums\AiProviderModule;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Ai\HouseholdAiSettings;
 use App\Services\Recipes\RecipeReferenceCatalog;
 use App\Services\Recipes\RecipeReferenceTargetResolver;
 use HomeSide\AiAgents\AiAgentManager;
@@ -32,6 +33,7 @@ final class GenerateRecipeWithAi
         private readonly RecipeReferenceTargetResolver $referenceResolver,
         private readonly RecipeReferenceCatalog $referenceCatalog,
         private readonly ProviderResolver $providerResolver,
+        private readonly HouseholdAiSettings $householdSettings,
     ) {}
 
     /**
@@ -43,9 +45,11 @@ final class GenerateRecipeWithAi
             ->where('is_active', true)
             ->select('id', 'name')
             ->get();
+        $useTenantConfiguration = $this->householdSettings->useOwnAi($user->active_household_id);
         $context = AiExecutionContextData::fromRequest(
             userId: (string) $user->id,
             tenantId: $user->active_household_id,
+            useTenantConfiguration: $useTenantConfiguration,
         );
         $userMessage = $prompt;
 
@@ -73,7 +77,7 @@ final class GenerateRecipeWithAi
         }
 
         $normalized['ingredients'] = $this->withMatchedProducts($normalized['ingredients'] ?? [], $availableProducts);
-        $normalized['provider'] = $this->activeProvider($user);
+        $normalized['provider'] = $this->activeProvider($user, $useTenantConfiguration);
 
         return $this->referenceResolver->applyToSteps($normalized, $user);
     }
@@ -107,12 +111,13 @@ final class GenerateRecipeWithAi
      *
      * @return array{id: string, name: string, model: string, driver: string, scope: string}|null
      */
-    private function activeProvider(User $user): ?array
+    private function activeProvider(User $user, bool $useTenantConfiguration): ?array
     {
         $provider = $this->providerResolver->resolve(
             AiProviderModule::Recipes->value,
             $user->id,
             $user->active_household_id,
+            $useTenantConfiguration,
         );
 
         if (! $provider instanceof AiProvider) {

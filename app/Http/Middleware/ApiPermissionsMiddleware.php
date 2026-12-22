@@ -65,6 +65,7 @@ class ApiPermissionsMiddleware
         'admin.ai-modules.index' => 'admin.ai-providers',
         'admin.ai-prompts.index' => 'admin.ai-providers',
         'admin.ai-prompts.update' => 'admin.ai-settings.module-prompt',
+        'admin.ai-settings.update' => 'admin.ai-settings.global-prompt',
         'admin.ai-usage.index' => 'admin.ai-providers',
         'admin.products.pending.index' => 'admin.products.pending',
         'admin.products.images.generate' => 'admin.products.generate-images',

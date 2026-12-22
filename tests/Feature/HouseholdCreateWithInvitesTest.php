@@ -15,7 +15,6 @@ use App\Notifications\HouseholdInvitationNotification;
 use App\Notifications\HouseholdInviteNewUserNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
-use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -58,7 +57,7 @@ class HouseholdCreateWithInvitesTest extends TestCase
             'invites' => ['existente@example.com', 'nuevo@example.com'],
         ]);
 
-        $response->assertSuccessful();
+        $response->assertRedirect(route('dashboard'));
 
         $household = Household::where('name', 'Hogar con invitados')->firstOrFail();
         $invitations = HouseholdInvitation::where('household_id', $household->id)->get();
@@ -115,7 +114,7 @@ class HouseholdCreateWithInvitesTest extends TestCase
             'default_split_type' => 'percentage',
         ]);
 
-        $response->assertSuccessful();
+        $response->assertRedirect(route('dashboard'));
 
         $household = Household::where('name', 'Hogar porcentual')->firstOrFail();
 
@@ -182,18 +181,31 @@ class HouseholdCreateWithInvitesTest extends TestCase
             'invites' => [$this->user->email],
         ]);
 
-        $response->assertSuccessful()
-            ->assertInertia(fn (Assert $page): Assert => $page
-                ->component('households/Wizard')
-                ->where('warnings.0.type', 'invitation')
-                ->where('warnings.0.email', $this->user->email)
-                ->where('warnings.0.severity', 'warning'));
+        $response->assertRedirect(route('dashboard'));
+        $response->assertInertiaFlash('warnings');
+        $response->assertInertiaFlash('warnings', [
+            [
+                'type' => 'invitation',
+                'email' => $this->user->email,
+                'message' => 'Este usuario ya es miembro del hogar.',
+                'severity' => 'warning',
+            ],
+        ]);
 
         $household = Household::where('name', 'Hogar web con advertencia')->firstOrFail();
         $this->assertDatabaseMissing('household_invitations', [
             'household_id' => $household->id,
             'email' => $this->user->email,
         ]);
+    }
+
+    public function test_wizard_routes_are_removed(): void
+    {
+        $household = Household::factory()->create(['created_by' => $this->user->id]);
+
+        $this->actingAs($this->user)->get("/households/{$household->id}/wizard")->assertNotFound();
+        $this->actingAs($this->user)->post("/households/{$household->id}/wizard/complete")->assertNotFound();
+        $this->actingAs($this->user)->get("/households/{$household->id}/wizard/catalog/search")->assertNotFound();
     }
 
     public function test_create_validates_invites_and_default_split_type_without_creating_the_household(): void

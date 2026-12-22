@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -51,6 +52,7 @@ use Illuminate\Support\Str;
  * @property Collection<int, HouseholdModule> $modules The module configurations of the household.
  * @property Collection<int, Tag> $tags The tags of the household.
  * @property Collection<int, AiProvider> $aiProviders The AI providers of the household.
+ * @property HouseholdAiSetting|null $aiSetting The AI configuration policy of the household.
  * @property Collection<int, ModuleAiConfiguration> $moduleConfigurations The module AI configurations of the household.
  * @property Collection<int, HouseholdInvitation> $pendingInvitations The pending invitations of the household.
  *
@@ -167,6 +169,12 @@ class Household extends Model
     public function aiProviders(): HasMany
     {
         return $this->hasMany(AiProvider::class);
+    }
+
+    /** @return HasOne<HouseholdAiSetting, $this> */
+    public function aiSetting(): HasOne
+    {
+        return $this->hasOne(HouseholdAiSetting::class);
     }
 
     /** @return HasMany<ModuleAiConfiguration, $this> */

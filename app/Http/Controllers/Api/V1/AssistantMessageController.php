@@ -7,6 +7,7 @@ use App\Http\Requests\IndexAiMessagesRequest;
 use App\Http\Requests\SendAiMessageRequest;
 use App\Http\Resources\Assistant\AiRunResource;
 use App\Jobs\RunAssistantMessageJob;
+use App\Services\Ai\HouseholdAiSettings;
 use HomeSide\AiAgents\Execution\AiExecutionContextData;
 use HomeSide\AiAgents\Execution\ExecutionRecorder;
 use HomeSide\AiAgents\Models\AiConversation;
@@ -26,7 +27,7 @@ final class AssistantMessageController extends Controller
             ->withQueryString());
     }
 
-    public function store(SendAiMessageRequest $request, AiConversation $conversation, ExecutionRecorder $recorder): JsonResponse
+    public function store(SendAiMessageRequest $request, AiConversation $conversation, ExecutionRecorder $recorder, HouseholdAiSettings $householdSettings): JsonResponse
     {
         $validated = $request->validated();
         $user = $this->authenticatedUser($request);
@@ -34,6 +35,7 @@ final class AssistantMessageController extends Controller
             userId: $user->id,
             tenantId: $conversation->household_id,
             conversationId: $conversation->id,
+            useTenantConfiguration: $householdSettings->useOwnAi($conversation->household_id),
         ), $conversation->agent, $validated['message']);
         $conversation->touch();
         RunAssistantMessageJob::dispatch($run->id);

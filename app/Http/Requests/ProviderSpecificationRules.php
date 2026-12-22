@@ -41,6 +41,14 @@ final class ProviderSpecificationRules
             'cost_output' => ['nullable', 'numeric', 'min:0'],
             'cost_cache_read' => ['nullable', 'numeric', 'min:0'],
             'cost_cache_write' => ['nullable', 'numeric', 'min:0'],
+            'configuration.timeout' => ['nullable', 'integer', 'min:10', 'max:300'],
+            'configuration.max_tokens' => ['nullable', 'integer', 'min:256', 'max:128000'],
+            'configuration.temperature' => ['nullable', 'numeric', 'min:0', 'max:2'],
+            'configuration.model_capabilities' => ['nullable', 'array'],
+            'configuration.model_capabilities.reasoning' => ['nullable', 'boolean'],
+            'configuration.model_capabilities.reasoning_effort' => ['nullable', 'string', 'max:20'],
+            'configuration.model_capabilities.tool_call_format' => ['nullable', 'string', 'in:native,xml'],
+            'configuration.model_capabilities.context_tokens' => ['nullable', 'integer', 'min:1024', 'max:10000000'],
         ];
     }
 }

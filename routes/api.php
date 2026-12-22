@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\V1\EconomicTransactionController;
 use App\Http\Controllers\Api\V1\EconomyOverviewController;
 use App\Http\Controllers\Api\V1\ForkRecipeController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\HouseholdAiSettingsController;
 use App\Http\Controllers\Api\V1\HouseholdConfigurationController;
 use App\Http\Controllers\Api\V1\HouseholdController;
 use App\Http\Controllers\Api\V1\HouseholdDashboardController;
@@ -209,6 +210,7 @@ Route::prefix('v1/admin')->as('api.v1.admin.')->middleware(['auth:sanctum', 'loc
     Route::get('ai-modules', [AdminAiProviderController::class, 'modules'])->name('ai-modules.index');
     Route::get('ai-prompts', [AdminAiProviderController::class, 'prompts'])->name('ai-prompts.index');
     Route::put('ai-prompts/{module}', [AdminAiProviderController::class, 'updatePrompt'])->name('ai-prompts.update');
+    Route::put('ai-settings', [AdminAiProviderController::class, 'updateSettings'])->name('ai-settings.update');
     Route::get('ai-usage', [AdminAiUsageController::class, 'index'])->name('ai-usage.index');
 
     // Catálogo models.dev
@@ -380,6 +382,10 @@ Route::prefix('v1')->as('api.v1.')->middleware(['auth:sanctum', 'locale', 'api.p
             Route::delete('recipes/{recipe}/share', [HouseholdRecipeController::class, 'unshare'])->name('recipes.unshare');
             Route::post('recipes/{recipe}/add-to-list/{list}', [RecipeShoppingListController::class, 'store'])->name('recipes.add-to-list');
         });
+
+        // Household AI settings policy + prompts
+        Route::get('ai-settings', [HouseholdAiSettingsController::class, 'show'])->name('ai-settings.show');
+        Route::put('ai-settings', [HouseholdAiSettingsController::class, 'update'])->name('ai-settings.update');
 
         // AI Providers
         Route::prefix('ai-providers')->as('ai-providers.')->group(function () {

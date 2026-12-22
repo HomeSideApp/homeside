@@ -6,6 +6,7 @@ namespace App\Ai;
 
 use App\Ai\Prompting\ImagePromptBuilder;
 use App\Models\Product;
+use App\Services\Ai\HouseholdAiSettings;
 use HomeSide\AiAgents\Execution\AiExecutionContextData;
 use HomeSide\AiAgents\Execution\ImageExecutor;
 use HomeSide\AiAgents\Models\AiProvider;
@@ -31,6 +32,7 @@ class ImageGenerationService
 {
     public function __construct(
         private readonly ImageExecutor $executor,
+        private readonly HouseholdAiSettings $householdSettings,
     ) {}
 
     /**
@@ -107,8 +109,14 @@ class ImageGenerationService
             throw new \RuntimeException('An authenticated user is required for image generation.');
         }
 
+        $tenantId = $run?->household_id;
+
         return $this->executor->execute(
-            new AiExecutionContextData(userId: $userId, tenantId: $run?->household_id),
+            new AiExecutionContextData(
+                userId: $userId,
+                tenantId: $tenantId,
+                useTenantConfiguration: $tenantId === null || $this->householdSettings->useOwnAi($tenantId),
+            ),
             $prompt,
             $count,
             function (AiProvider $provider) use ($prompt, $count, $namePrefix): array {

@@ -5,10 +5,12 @@ namespace App\Jobs;
 use App\Contracts\EntitlementGate;
 use App\Enums\EconomicImportStatus;
 use App\Exceptions\Ai\CloudAiConsentRequiredException;
+use App\Exceptions\Ai\CloudAiDisabledException;
 use App\Exceptions\EntitlementQuotaExceededException;
 use App\Exceptions\IncompleteAnalysisException;
 use App\Models\EconomicImport;
 use App\Models\User;
+use App\Services\Ai\HouseholdAiSettings;
 use App\Services\Economy\OfflineTicketAnalysis;
 use App\Services\Economy\TicketAnalyzer;
 use HomeSide\AiAgents\Exceptions\NoAiProviderException;
@@ -117,6 +119,7 @@ class AnalyzeEconomicDocumentJob implements ShouldQueue
         $context = new AiExecutionContextData(
             userId: $import->created_by,
             tenantId: $import->household_id,
+            useTenantConfiguration: app(HouseholdAiSettings::class)->useOwnAi($import->household_id),
         );
 
         try {
@@ -157,6 +160,17 @@ class AnalyzeEconomicDocumentJob implements ShouldQueue
                 'status' => EconomicImportStatus::ConsentRequired,
                 'error_code' => 'ai_consent_required',
                 'error_message' => $e->getMessage(),
+                'finished_at' => now(),
+            ]);
+        } catch (CloudAiDisabledException $e) {
+            // La política de instalación u hogar bloqueó la IA en la nube: no
+            // es un fallo del ticket ni algo que el usuario pueda permitir aquí.
+            $this->releaseUsageReservation($gate);
+
+            $import->update([
+                'status' => $readText ? EconomicImportStatus::AiUnavailable : EconomicImportStatus::OcrEmpty,
+                'error_code' => $e->errorCode,
+                'error_message' => $readText ? $e->getMessage() : $this->ocrEmptyMessage($e->getMessage()),
                 'finished_at' => now(),
             ]);
         } catch (RuntimeException $e) {

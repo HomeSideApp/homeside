@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
-use HomeSide\AiAgents\Models\AiGlobalSetting;
+use App\Services\Ai\AiPromptService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,7 +42,7 @@ class ProfileController extends Controller
             'twoFactorEnabled' => $user->hasEnabledTwoFactorAuthentication(),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'providers' => app(UserAiProviderController::class)->personalProviders($user),
-            'globalSettings' => AiGlobalSetting::all(),
+            'globalSettings' => app(AiPromptService::class)->installationRows(),
             'canManageGlobalPrompts' => $permissionRouteNames->contains('admin.ai-settings.global-prompt')
                 && $permissionRouteNames->contains('admin.ai-settings.module-prompt'),
             'catalogProviders' => null,

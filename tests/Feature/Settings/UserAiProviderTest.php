@@ -193,6 +193,8 @@ final class UserAiProviderTest extends TestCase
         ]);
         $payload = $this->validPayload();
         $payload['module'] = AiProviderModule::Economy->value;
+        $payload['attachment'] = true;
+        $payload['structured_output'] = true;
 
         $this->actingAs($user)
             ->put(route('settings.ai-providers.update', $provider), $payload)

@@ -9,7 +9,14 @@ class UpdateGlobalPromptRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->getPermissionRouteNames()->contains('admin.ai-providers') ?? false;
+        $permissions = $this->user()?->getPermissionRouteNames() ?? collect();
+
+        return collect([
+            'admin.ai-settings.global-prompt',
+            'admin.ai-settings.module-prompt',
+            'admin.ai-settings.update',
+            'admin.ai-providers',
+        ])->contains(fn (string $permission): bool => $permissions->contains($permission));
     }
 
     /**
@@ -18,7 +25,7 @@ class UpdateGlobalPromptRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'extra_prompt' => ['required', 'string', 'max:10000'],
+            'extra_prompt' => ['required', 'string'],
         ];
     }
 }

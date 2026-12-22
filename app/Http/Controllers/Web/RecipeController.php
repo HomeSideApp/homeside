@@ -24,6 +24,7 @@ use App\Models\Recipe;
 use App\Models\RecipeCollection;
 use App\Models\ShoppingList;
 use App\Models\User;
+use App\Services\Ai\HouseholdAiSettings;
 use App\Services\Recipes\RecipeReferenceCatalog;
 use App\Services\Recipes\RecipeStepImageManager;
 use App\Services\Recipes\RecipeViewerBuilder;
@@ -73,7 +74,8 @@ final class RecipeController extends Controller
         $user = $this->authenticatedUser($request);
         $householdId = $user->active_household_id;
         $resolver = app(ProviderResolver::class);
-        $hasAiProvider = $resolver->resolve('recipes', $user->id, $householdId) !== null;
+        $useTenantConfiguration = app(HouseholdAiSettings::class)->useOwnAi($householdId);
+        $hasAiProvider = $resolver->resolve('recipes', $user->id, $householdId, $useTenantConfiguration) !== null;
 
         $aiExtraPrompt = $this->getCombinedExtraPrompt(AiProviderModule::Recipes);
         $activeHousehold = $this->activeHousehold($user);

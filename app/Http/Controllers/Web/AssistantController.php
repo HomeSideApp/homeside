@@ -20,6 +20,7 @@ use App\Http\Requests\ViewAiConversationRequest;
 use App\Http\Requests\ViewAiProposalRequest;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Ai\HouseholdAiSettings;
 use App\Services\Recipes\RecipeReferenceCatalog;
 use App\Services\Recipes\RecipeReferenceTargetResolver;
 use HomeSide\AiAgents\AiAgentManager;
@@ -305,6 +306,7 @@ final class AssistantController extends Controller
             conversationId: $conversation->id,
             locale: $user->preferredLocale(),
             timezone: 'Europe/Madrid',
+            useTenantConfiguration: app(HouseholdAiSettings::class)->useOwnAi($conversation->household_id),
         );
 
         [$result, $recipeJson] = $this->generateValidRecipe($manager, $context, $userMessage);

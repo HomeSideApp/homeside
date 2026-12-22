@@ -11,6 +11,7 @@ use App\Data\Admin\UpdateModulePromptData;
 use App\Enums\AiProviderModule;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreGlobalAiProviderRequest;
+use App\Http\Requests\Admin\UpdateAdminAiSettingsRequest;
 use App\Http\Requests\Admin\UpdateGlobalAiProviderRequest;
 use App\Http\Requests\Admin\UpdateGlobalPromptRequest;
 use App\Http\Requests\Admin\UpdateModulePromptRequest;
@@ -19,8 +20,9 @@ use App\Http\Requests\ManageGlobalAiProviderRequest;
 use App\Http\Requests\ProviderSpecificationRules;
 use App\Http\Requests\TestGlobalAiProviderConfigurationRequest;
 use App\Models\User;
+use App\Services\Ai\AiPromptService;
+use App\Services\Ai\InstallationAiSettings;
 use HomeSide\AiAgents\AgentRegistry;
-use HomeSide\AiAgents\Models\AiGlobalSetting;
 use HomeSide\AiAgents\Models\AiProvider;
 use HomeSide\AiAgents\Models\AiProviderModel;
 use HomeSide\AiAgents\Providers\AiProviderTester;
@@ -32,7 +34,7 @@ use Inertia\Response;
 
 final class AdminAiProviderController extends Controller
 {
-    public function index(): Response
+    public function index(AiPromptService $prompts, InstallationAiSettings $installation): Response
     {
         $providers = AiProvider::global()->get()->map(fn (AiProvider $p) => [
             'id' => $p->id,
@@ -71,7 +73,8 @@ final class AdminAiProviderController extends Controller
             'cost_cache_write' => $p->cost_cache_write,
         ]);
 
-        $globalSettings = AiGlobalSetting::all();
+        $globalSettings = $prompts->installationRows();
+        $installationPrompts = $prompts->installationPrompts();
 
         $registry = app(AgentRegistry::class);
         $availableModules = collect($registry->getModules())->map(fn ($module, $key) => [
@@ -88,6 +91,10 @@ final class AdminAiProviderController extends Controller
             'providers' => $providers,
             'global_settings' => $globalSettings,
             'available_modules' => $availableModules,
+            'allow_cloud_tickets' => $installation->allowCloudTickets(),
+            'global_prompt' => $installationPrompts['global_prompt'],
+            'module_prompts' => $installationPrompts['module_prompts'],
+            'prompt_categories' => $installationPrompts['module_prompts'],
         ]);
     }
 
@@ -201,28 +208,54 @@ final class AdminAiProviderController extends Controller
         return response()->json($tester->testConfig($config));
     }
 
-    public function updateGlobalPrompt(UpdateGlobalPromptRequest $request): RedirectResponse
+    public function updateGlobalPrompt(UpdateGlobalPromptRequest $request, AiPromptService $prompts): RedirectResponse
     {
         $data = UpdateGlobalPromptData::fromArray($request->validated());
-        AiGlobalSetting::updateOrCreate(
-            ['module' => null],
-            ['extra_prompt' => $data->extra_prompt]
+        $prompt = $prompts->normaliseAndValidate(
+            $data->extra_prompt,
+            'extra_prompt',
+            'global_policy',
+            $request->user()?->getAuthIdentifier(),
         );
+
+        $prompts->save(null, null, $prompt);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Prompt global actualizado.']);
 
         return back();
     }
 
-    public function updateModulePrompt(UpdateModulePromptRequest $request): RedirectResponse
+    public function updateModulePrompt(UpdateModulePromptRequest $request, AiPromptService $prompts): RedirectResponse
     {
         $data = UpdateModulePromptData::fromArray($request->validated());
-        AiGlobalSetting::updateOrCreate(
-            ['module' => $data->module->value],
-            ['extra_prompt' => $data->extra_prompt]
+        $prompts->assertKnownCategory($data->module->value, 'module');
+
+        $prompt = $prompts->normaliseAndValidate(
+            $data->extra_prompt,
+            'extra_prompt',
+            'global_policy',
+            $request->user()?->getAuthIdentifier(),
         );
 
+        $prompts->save(null, $data->module->value, $prompt);
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('app.toast.module_prompt_updated')]);
+
+        return back();
+    }
+
+    public function updateSettings(
+        UpdateAdminAiSettingsRequest $request,
+        AiPromptService $prompts,
+        InstallationAiSettings $installation,
+    ): RedirectResponse {
+        $installation->updateSettings(
+            $request->validated(),
+            $prompts,
+            $request->user()?->getAuthIdentifier(),
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('app.toast.ai_settings_updated')]);
 
         return back();
     }

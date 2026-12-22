@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Data\Admin\CreateGlobalAiProviderData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreGlobalAiProviderRequest;
+use App\Http\Requests\Admin\UpdateAdminAiSettingsRequest;
 use App\Http\Requests\Admin\UpdateGlobalAiProviderRequest;
 use App\Http\Requests\DefaultGlobalAiProviderRequest;
 use App\Http\Requests\IndexGlobalAiProvidersRequest;
@@ -12,6 +13,8 @@ use App\Http\Requests\ManageGlobalAiProviderRequest;
 use App\Http\Requests\TestGlobalAiProviderConfigurationRequest;
 use App\Http\Requests\UpdateGlobalModulePromptApiRequest;
 use App\Http\Resources\Households\AiProviderResource;
+use App\Services\Ai\AiPromptService;
+use App\Services\Ai\InstallationAiSettings;
 use HomeSide\AiAgents\AgentRegistry;
 use HomeSide\AiAgents\Enums\AiDriver;
 use HomeSide\AiAgents\Models\AiGlobalSetting;
@@ -124,20 +127,58 @@ final class AdminAiProviderController extends Controller
         return response()->json(['data' => $modules]);
     }
 
-    public function prompts(): JsonResponse
+    public function prompts(AiPromptService $prompts, InstallationAiSettings $installation): JsonResponse
     {
-        return response()->json(['data' => AiGlobalSetting::query()->orderBy('module')->get()->map(fn (AiGlobalSetting $setting): array => [
-            'module' => $setting->module?->value,
-            'extra_prompt' => $setting->extra_prompt,
-            'updated_at' => $setting->updated_at?->toISOString(),
-        ])]);
+        $installationPrompts = $prompts->installationPrompts();
+
+        return response()->json([
+            'data' => $prompts->installationRows()->map(fn (AiGlobalSetting $setting): array => [
+                'module' => is_string($setting->module) ? $setting->module : null,
+                'extra_prompt' => $setting->extra_prompt,
+                'updated_at' => $setting->updated_at?->toISOString(),
+            ])->values(),
+            'allow_cloud_tickets' => $installation->allowCloudTickets(),
+            'global_prompt' => $installationPrompts['global_prompt'],
+            'module_prompts' => $installationPrompts['module_prompts'],
+            'prompt_categories' => $installationPrompts['module_prompts'],
+        ]);
     }
 
-    public function updatePrompt(UpdateGlobalModulePromptApiRequest $request, string $module): JsonResponse
+    public function updatePrompt(UpdateGlobalModulePromptApiRequest $request, string $module, AiPromptService $prompts): JsonResponse
     {
         $validated = $request->validated();
-        $setting = AiGlobalSetting::updateOrCreate(['module' => $module], ['extra_prompt' => $validated['extra_prompt'] ?? null]);
+        $prompts->assertKnownCategory($module, 'module');
+
+        $prompt = $prompts->normaliseAndValidate(
+            isset($validated['extra_prompt']) && is_string($validated['extra_prompt']) ? $validated['extra_prompt'] : null,
+            'extra_prompt',
+            'global_policy',
+            $request->user()?->getAuthIdentifier(),
+        );
+
+        $setting = $prompts->save(null, $module, $prompt);
 
         return response()->json(['data' => ['module' => $module, 'extra_prompt' => $setting->extra_prompt]]);
+    }
+
+    public function updateSettings(
+        UpdateAdminAiSettingsRequest $request,
+        AiPromptService $prompts,
+        InstallationAiSettings $installation,
+    ): JsonResponse {
+        $installation->updateSettings(
+            $request->validated(),
+            $prompts,
+            $request->user()?->getAuthIdentifier(),
+        );
+
+        $installationPrompts = $prompts->installationPrompts();
+
+        return response()->json(['data' => [
+            'allow_cloud_tickets' => $installation->allowCloudTickets(),
+            'global_prompt' => $installationPrompts['global_prompt'],
+            'module_prompts' => $installationPrompts['module_prompts'],
+            'prompt_categories' => $installationPrompts['module_prompts'],
+        ]]);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Settings;
 
 use App\Enums\AiProviderModule;
+use App\Http\Requests\Concerns\ValidatesProviderCapabilities;
 use App\Http\Requests\ProviderSpecificationRules;
 use App\Models\User;
 use HomeSide\AiAgents\Enums\AiDriver;
@@ -18,6 +19,8 @@ use Illuminate\Validation\Rule;
  */
 final class StoreUserAiProviderRequest extends FormRequest
 {
+    use ValidatesProviderCapabilities;
+
     /**
      * Determine whether an authenticated user may create their own provider.
      *
@@ -47,14 +50,6 @@ final class StoreUserAiProviderRequest extends FormRequest
             'modules.*' => ['required', 'string', 'distinct', Rule::in(AiProviderModule::cases())],
             'enabled' => ['sometimes', 'boolean'],
             'configuration' => ['nullable', 'array'],
-            'configuration.timeout' => ['nullable', 'integer', 'min:10', 'max:300'],
-            'configuration.max_tokens' => ['nullable', 'integer', 'min:256', 'max:128000'],
-            'configuration.temperature' => ['nullable', 'numeric', 'min:0', 'max:2'],
-            'configuration.model_capabilities' => ['nullable', 'array'],
-            'configuration.model_capabilities.reasoning' => ['nullable', 'boolean'],
-            'configuration.model_capabilities.reasoning_effort' => ['nullable', 'string', 'max:20'],
-            'configuration.model_capabilities.tool_call_format' => ['nullable', 'string', 'in:native,xml'],
-            'configuration.model_capabilities.context_tokens' => ['nullable', 'integer', 'min:1024', 'max:10000000'],
             'privacy_level' => ['nullable', 'string', Rule::in(PrivacyLevel::cases())],
             'fallback_policy' => ['nullable', 'string', Rule::in(FallbackPolicy::cases())],
             ...ProviderSpecificationRules::rules(),

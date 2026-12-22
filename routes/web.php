@@ -267,6 +267,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::delete('ai-providers/{provider}', [AdminAiProviderController::class, 'destroy'])->middleware('permission:admin.ai-providers.destroy')->name('ai-providers.destroy');
         Route::post('ai-providers/{provider}/test', [AdminAiProviderController::class, 'test'])->middleware('permission:admin.ai-providers.test')->name('ai-providers.test');
         Route::post('ai-providers/{provider}/default', [AdminAiProviderController::class, 'markDefault'])->middleware('permission:admin.ai-providers.update')->name('ai-providers.default');
+        Route::put('ai-settings', [AdminAiProviderController::class, 'updateSettings'])->middleware('permission:admin.ai-settings.global-prompt')->name('ai-settings.update');
         Route::put('ai-settings/global-prompt', [AdminAiProviderController::class, 'updateGlobalPrompt'])->middleware('permission:admin.ai-settings.update')->name('ai-settings.global-prompt');
         Route::put('ai-settings/module-prompt', [AdminAiProviderController::class, 'updateModulePrompt'])->middleware('permission:admin.ai-settings.update')->name('ai-settings.module-prompt');
         Route::get('ai-usage', [AiUsageController::class, 'index'])->middleware('permission:admin.ai-providers')->name('ai-usage');
@@ -404,11 +405,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::post('households/{household}/settings', [HouseholdController::class, 'updateSettings'])->middleware('permission:households.update')->name('households.settings.update');
         Route::get('households/{household}/image', [HouseholdController::class, 'image'])->middleware('auth')->name('households.image');
 
-        // Wizard de creación (sin permisos restricted — es flujo de setup)
-        Route::get('households/{household}/wizard', [HouseholdController::class, 'wizard'])->name('households.wizard');
-        Route::post('households/{household}/wizard/complete', [HouseholdController::class, 'wizardComplete'])->name('households.wizard.complete');
-        Route::get('households/{household}/wizard/catalog/search', [CatalogController::class, 'searchProvidersWizard'])->name('households.wizard.ai-catalog.search');
-
         // Configuración IA del hogar
         Route::prefix('households/{household}/settings')->name('households.ai-providers.')->group(function () {
             Route::get('ai-providers', [AiProviderController::class, 'index'])->middleware('permission:households.ai-providers.index')->name('index');
@@ -424,6 +420,9 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
             Route::get('ai-providers/catalog/search', [CatalogController::class, 'searchProviders'])->middleware('permission:households.ai-providers.index')->name('catalog.search');
             Route::get('ai-providers/catalog/search-models', [CatalogController::class, 'searchModels'])->middleware('permission:households.ai-providers.index')->name('catalog.search-models');
         });
+
+        Route::get('households/{household}/settings/ai', [AiProviderController::class, 'index'])->middleware('permission:households.ai-providers.index')->name('households.ai-settings.edit');
+        Route::put('households/{household}/ai-settings', [AiProviderController::class, 'updateSettings'])->middleware('permission:households.ai-providers.update')->name('households.ai-settings.update');
 
         // === Recursos anidadas bajo household ===
         Route::prefix('households/{household}')->name('households.')->group(function () {

@@ -2,16 +2,17 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Actions\Households\GetHouseholdSettings;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\ManageHouseholdRequest;
 use App\Http\Requests\ViewHouseholdRequest;
 use App\Models\Household;
+use App\Services\Ai\AiPromptService;
+use App\Services\Ai\HouseholdAiSettings;
+use App\Services\Ai\InstallationAiSettings;
 use HomeSide\AiAgents\AgentRegistry;
-use HomeSide\AiAgents\Models\AiGlobalSetting;
 use HomeSide\AiAgents\Models\AiProvider;
 use HomeSide\AiAgents\ModelsDev\CatalogPrefill;
 use HomeSide\AiAgents\ModelsDev\CatalogQuery;
+use HomeSide\AiAgents\Providers\ProviderResolver;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,6 +29,10 @@ final class CatalogController extends Controller
 {
     public function __construct(
         private readonly CatalogQuery $catalog,
+        private readonly AiPromptService $prompts,
+        private readonly InstallationAiSettings $installationSettings,
+        private readonly HouseholdAiSettings $householdAiSettings,
+        private readonly ProviderResolver $providerResolver,
     ) {}
 
     /**
@@ -62,11 +67,27 @@ final class CatalogController extends Controller
                 ->prefill($providerSlug, $modelId);
         }
 
-        return Inertia::render('households/settings/AiProviders', [
+        return Inertia::render('households/settings/AiConfig', [
             'catalogProviders' => $catalogProviders,
             'catalogModels' => $catalogModels,
             'catalogPrefill' => $catalogPrefill,
-            'household' => fn () => $household,
+            'household' => fn () => ['id' => $household->id, 'name' => $household->name],
+            'use_own_ai' => function () use ($household): bool {
+                $setting = $this->householdAiSettings->settingFor($household->id);
+
+                return $setting !== null && (bool) $setting->use_own_ai;
+            },
+            'allow_cloud_tickets' => function () use ($household): bool {
+                $setting = $this->householdAiSettings->settingFor($household->id);
+
+                return $setting === null || (bool) $setting->allow_cloud_tickets;
+            },
+            'extra_prompt' => fn () => $this->prompts->householdPrompts($household->id)['extra_prompt'],
+            'module_prompts' => fn () => $this->prompts->householdPrompts($household->id)['module_prompts'],
+            'installation' => fn () => ($provider = $this->providerResolver->resolve('general', null, null, false)) !== null ? [
+                'provider_name' => $provider->name,
+                'model' => $provider->model,
+            ] : null,
             'providers' => fn () => $household->aiProviders()->get()->map(fn (AiProvider $p) => [
                 'id' => $p->id,
                 'name' => $p->name,
@@ -176,8 +197,12 @@ final class CatalogController extends Controller
                 'cost_cache_read' => $p->cost_cache_read,
                 'cost_cache_write' => $p->cost_cache_write,
             ]),
-            'global_settings' => fn () => AiGlobalSetting::all(),
+            'global_settings' => fn () => $this->prompts->installationRows(),
             'available_modules' => fn () => $this->buildAvailableModules(),
+            'allow_cloud_tickets' => fn () => $this->installationSettings->allowCloudTickets(),
+            'global_prompt' => fn () => $this->prompts->installationPrompts()['global_prompt'],
+            'module_prompts' => fn () => $this->prompts->installationPrompts()['module_prompts'],
+            'prompt_categories' => fn () => $this->prompts->installationPrompts()['module_prompts'],
         ]);
     }
 
@@ -257,49 +282,6 @@ final class CatalogController extends Controller
                     'cost_cache_read' => $p->cost_cache_read,
                     'cost_cache_write' => $p->cost_cache_write,
                 ]),
-        ]);
-    }
-
-    /**
-     * Search the models.dev catalog from the household wizard page.
-     */
-    public function searchProvidersWizard(Household $household, ManageHouseholdRequest $request): Response
-    {
-
-        $term = $request->string('q')->toString();
-        $providerSlug = $request->string('provider_slug')->toString();
-        $modelId = $request->string('model_id')->toString();
-
-        $catalogPath = route('households.wizard.ai-catalog.search', $household);
-
-        $catalogProviders = $term !== ''
-            ? $this->catalog->providers($term, perPage: 6)->withPath($catalogPath)->appends(['q' => $term])
-            : null;
-
-        $catalogModels = null;
-        if ($term !== '') {
-            $catalogModels = $this->catalog->models(search: $term, perPage: 15)
-                ->withPath($catalogPath)
-                ->appends(['q' => $term]);
-        } elseif ($providerSlug !== '') {
-            $catalogModels = $this->catalog->models(providerSlug: $providerSlug, search: null, perPage: 20);
-        }
-        $catalogPrefill = null;
-        if ($providerSlug !== '' && $modelId !== '') {
-            $catalogPrefill = app(CatalogPrefill::class)
-                ->prefill($providerSlug, $modelId);
-        }
-
-        $settings = app(GetHouseholdSettings::class)->execute($household);
-
-        return Inertia::render('households/Wizard', [
-            'catalogProviders' => $catalogProviders,
-            'catalogModels' => $catalogModels,
-            'catalogPrefill' => $catalogPrefill,
-            'household' => fn () => $settings['household'],
-            'modules' => fn () => $settings['modules'],
-            'tags' => fn () => $settings['tags'],
-            'available_tags' => fn () => $settings['available_tags'],
         ]);
     }
 

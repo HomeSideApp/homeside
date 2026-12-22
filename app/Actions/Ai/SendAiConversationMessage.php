@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Ai;
 
 use App\Models\User;
+use App\Services\Ai\HouseholdAiSettings;
 use HomeSide\AiAgents\AiAgentManager;
 use HomeSide\AiAgents\Execution\AiExecutionContextData;
 use HomeSide\AiAgents\Execution\AiExecutionResultData;
@@ -19,6 +20,7 @@ class SendAiConversationMessage
 {
     public function __construct(
         private readonly AiAgentManager $manager,
+        private readonly HouseholdAiSettings $householdSettings,
     ) {}
 
     /**
@@ -45,6 +47,7 @@ class SendAiConversationMessage
             conversationId: $conversation->id,
             locale: $user->preferredLocale(),
             timezone: 'Europe/Madrid',
+            useTenantConfiguration: $this->householdSettings->useOwnAi($conversation->household_id),
         );
 
         return $this->manager->run(

@@ -70,4 +70,43 @@ class PlatformSetting extends Model
     {
         static::query()->updateOrCreate(['key' => $key], ['value' => $value]);
     }
+
+    /**
+     * Read a boolean setting, or the default when the key is absent.
+     *
+     * @param  string  $key  The settings key.
+     * @param  bool  $default  The value returned when the key is missing.
+     * @return bool The stored boolean value.
+     */
+    public static function getBool(string $key, bool $default): bool
+    {
+        $setting = static::query()->where('key', $key)->first();
+
+        if ($setting === null || $setting->value === null) {
+            return $default;
+        }
+
+        $value = $setting->value;
+
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        if (is_string($value)) {
+            return in_array(strtolower($value), ['1', 'true', 'yes', 'on'], true);
+        }
+
+        return (bool) $value;
+    }
+
+    /**
+     * Persist a boolean setting.
+     *
+     * @param  string  $key  The settings key.
+     * @param  bool  $value  The value to store.
+     */
+    public static function setBool(string $key, bool $value): void
+    {
+        static::query()->updateOrCreate(['key' => $key], ['value' => $value]);
+    }
 }

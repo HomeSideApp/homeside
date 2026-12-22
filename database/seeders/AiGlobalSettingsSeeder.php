@@ -11,26 +11,26 @@ class AiGlobalSettingsSeeder extends Seeder
     {
         // Prompt global — se aplica a TODAS las llamadas IA
         AiGlobalSetting::updateOrCreate(
-            ['module' => null],
+            ['household_id' => null, 'module' => null],
             ['extra_prompt' => $this->getGlobalPrompt()],
         );
 
         // Prompt de recetas — vacío por defecto, el prompt base está en RecipesAiModule
         // El usuario puede añadir instrucciones extra desde el panel de administración
         AiGlobalSetting::updateOrCreate(
-            ['module' => 'recipes'],
+            ['household_id' => null, 'module' => 'recipes'],
             ['extra_prompt' => ''],
         );
 
         // Prompt de economía — comportamiento para análisis de tickets
         AiGlobalSetting::updateOrCreate(
-            ['module' => 'economy'],
+            ['household_id' => null, 'module' => 'economy'],
             ['extra_prompt' => $this->getEconomyPrompt()],
         );
 
         // Prompt general — comportamiento para uso general
         AiGlobalSetting::updateOrCreate(
-            ['module' => 'general'],
+            ['household_id' => null, 'module' => 'general'],
             ['extra_prompt' => $this->getGeneralPrompt()],
         );
     }
