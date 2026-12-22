@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\HouseholdModule;
+use App\Enums\SplitType;
 use App\Models\Household;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -42,6 +43,9 @@ class StoreHouseholdRequest extends FormRequest
             'modules' => ['nullable', 'array:'.implode(',', $moduleKeys)],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:50'],
+            'default_split_type' => ['nullable', Rule::enum(SplitType::class)],
+            'invites' => ['nullable', 'array', 'max:10'],
+            'invites.*' => ['distinct', 'email', 'max:255'],
         ];
 
         foreach ($moduleKeys as $key) {

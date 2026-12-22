@@ -48,6 +48,7 @@ class MobileContractApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.household.id', $household->id)
+            ->assertJsonPath('data.0.accepted_at', null)
             ->assertJsonMissing(['token' => str_repeat('a', 64)])
             ->assertJsonStructure(['data', 'links', 'meta']);
     }

@@ -16,12 +16,15 @@ use App\Actions\Households\CreateHouseholdInviteLink;
 use App\Actions\Households\DeleteHousehold;
 use App\Actions\Households\GetHousehold;
 use App\Actions\Households\GetHouseholdDashboard;
-use App\Actions\Households\GetHouseholdIndexStats;
+use App\Actions\Households\GetHouseholdIndex;
 use App\Actions\Households\GetHouseholdSettings;
+use App\Actions\Households\InviteHouseholdMembers;
 use App\Actions\Households\InviteMember;
+use App\Actions\Households\LeaveHousehold;
 use App\Actions\Households\ListHouseholds;
 use App\Actions\Households\ListPendingInvitations;
 use App\Actions\Households\RemoveMember;
+use App\Actions\Households\ResendHouseholdInvitation;
 use App\Actions\Households\RevokeHouseholdInviteLink;
 use App\Actions\Households\SwitchActiveHousehold;
 use App\Actions\Households\UpdateHouseholdSettings;
@@ -32,10 +35,12 @@ use App\Data\Households\InviteMemberData;
 use App\Data\Households\UpdateHouseholdSettingsData;
 use App\Enums\EconomicImportStatus;
 use App\Enums\HouseholdModule;
+use App\Enums\InvitationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateHouseholdInviteLinkRequest;
 use App\Http\Requests\DeleteHouseholdRequest;
 use App\Http\Requests\InviteMemberRequest;
+use App\Http\Requests\LeaveHouseholdRequest;
 use App\Http\Requests\LinkHouseholdMemberContactRequest;
 use App\Http\Requests\ManageHouseholdRequest;
 use App\Http\Requests\RemoveHouseholdMemberRequest;
@@ -64,8 +69,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * Handles household management, invitations and settings.
@@ -99,28 +106,15 @@ final class HouseholdController extends Controller
     /**
      * List the user's households.
      *
-     * @param  ListHouseholds  $action  The action responsible for the operation.
+     * @param  GetHouseholdIndex  $action  The action responsible for the operation.
      * @return Response The HTTP response.
      */
-    public function index(ListHouseholds $action, GetHouseholdIndexStats $statsAction, Request $request): Response
+    public function index(GetHouseholdIndex $action, Request $request): Response
     {
         $households = $action->execute($this->authenticatedUser($request));
-        $stats = $statsAction->execute($households->pluck('id')->all());
-
-        $households->load(['tags' => fn ($query) => $query->withTranslationData()]);
 
         return Inertia::render('households/Index', [
-            'households' => $households
-                ->map(fn (Household $household): array => array_merge(
-                    (new HouseholdResource($household))->resolve($request),
-                    ['stats' => $stats[$household->id] ?? [
-                        'shopping_items' => 0,
-                        'recipes' => 0,
-                        'expenses_total' => 0.0,
-                    ]],
-                ))
-                ->values()
-                ->all(),
+            'households' => HouseholdResource::collection($households)->resolve($request),
         ]);
     }
 
@@ -613,18 +607,22 @@ final class HouseholdController extends Controller
      * @param  GetHouseholdSettings  $getSettings  The getSettings value.
      * @return Response The HTTP response.
      */
-    public function store(StoreHouseholdRequest $request, CreateHousehold $action, UpdateHouseholdSettings $settingsAction, GetHouseholdSettings $getSettings): Response
+    public function store(StoreHouseholdRequest $request, CreateHousehold $action, UpdateHouseholdSettings $settingsAction, GetHouseholdSettings $getSettings, InviteHouseholdMembers $inviteAction): Response
     {
         $validated = $request->validated();
+        $user = $this->authenticatedUser($request);
 
         // 1. Create the household with basic fields
         $householdData = CreateHouseholdData::fromArray($validated);
-        $household = $action->execute($householdData, $this->authenticatedUser($request));
+        $household = $action->execute($householdData, $user);
 
-        // 2. Apply settings (image, modules, tags) if provided
+        // 2. Apply settings (image, modules, tags, icon, default split) if provided
         $hasSettings = $request->hasFile('image')
             || $request->has('modules')
-            || $request->has('tags');
+            || $request->has('tags')
+            || $request->has('default_split_type')
+            || $request->has('icon');
+        $warnings = [];
 
         if ($hasSettings) {
             $settingsData = new UpdateHouseholdSettingsData(
@@ -636,23 +634,33 @@ final class HouseholdController extends Controller
                 removeImage: (bool) ($validated['remove_image'] ?? false),
                 modules: $validated['modules'] ?? null,
                 tags: $validated['tags'] ?? null,
+                defaultSplitType: $validated['default_split_type'] ?? null,
             );
 
-            $settingsAction->execute($household, $settingsData);
+            $result = $settingsAction->execute($household, $settingsData);
+            $warnings = $result['warnings'];
         }
 
-        // 3. Render Wizard step 2 (AI configuration) with full household data
+        // 3. Send the optional invitations, warning on the emails that cannot be invited
+        $inviteWarnings = $inviteAction->execute($validated['invites'] ?? [], $household, $user);
+        if ($inviteWarnings !== []) {
+            $warnings = [...$warnings, ...$inviteWarnings];
+            Inertia::flash('warnings', $warnings);
+        }
+
+        // 4. Render Wizard step 2 (AI configuration) with full household data
         $settings = $getSettings->execute($household);
 
-        return $this->renderWizard($household, $settings);
+        return $this->renderWizard($household, $settings, $warnings);
     }
 
     /**
      * Render the Wizard step 2 page with providers data.
      *
      * @param  array<string, mixed>  $settings
+     * @param  array<int, array<string, mixed>>  $warnings
      */
-    private function renderWizard(Household $household, array $settings): Response
+    private function renderWizard(Household $household, array $settings, array $warnings = []): Response
     {
         $providers = $household->aiProviders()->get()->map(fn ($p) => [
             'id' => $p->id,
@@ -675,6 +683,7 @@ final class HouseholdController extends Controller
             'tags' => $settings['tags'],
             'available_tags' => $settings['available_tags'],
             'providers' => $providers,
+            'warnings' => $warnings,
         ]);
     }
 
@@ -785,6 +794,55 @@ final class HouseholdController extends Controller
     }
 
     /**
+     * Leave the given household.
+     *
+     * @param  LeaveHouseholdRequest  $request  The incoming HTTP request.
+     * @param  Household  $household  The household to leave.
+     * @param  LeaveHousehold  $action  The action responsible for the operation.
+     * @return RedirectResponse The HTTP response.
+     */
+    public function leave(LeaveHouseholdRequest $request, Household $household, LeaveHousehold $action): RedirectResponse
+    {
+        try {
+            $action->execute($household, $this->authenticatedUser($request));
+        } catch (ValidationException $exception) {
+            return back()->withErrors($exception->errors());
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Has abandonado el hogar correctamente.']);
+
+        return to_route('households.index');
+    }
+
+    /**
+     * Resend a pending or expired household invitation.
+     *
+     * @param  Request  $request  The incoming HTTP request.
+     * @param  Household  $household  The household the invitation belongs to.
+     * @param  HouseholdInvitation  $invitation  The invitation to resend.
+     * @param  ResendHouseholdInvitation  $action  The action responsible for the operation.
+     * @return RedirectResponse The HTTP response.
+     */
+    public function resendInvitation(Request $request, Household $household, HouseholdInvitation $invitation, ResendHouseholdInvitation $action): RedirectResponse
+    {
+        abort_unless($invitation->household_id === $household->id, 404);
+
+        try {
+            $action->execute($invitation, $this->authenticatedUser($request));
+        } catch (HttpExceptionInterface $exception) {
+            if ($exception->getStatusCode() === 409) {
+                return back()->withErrors(['invitation' => $exception->getMessage()]);
+            }
+
+            throw $exception;
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('app.toast.invitation_sent')]);
+
+        return back();
+    }
+
+    /**
      * Switch the user's active household.
      *
      * @param  Household  $household  The household model instance.
@@ -875,10 +933,20 @@ final class HouseholdController extends Controller
      * @param  GetHouseholdSettings  $action  The action responsible for the operation.
      * @return Response The HTTP response.
      */
-    public function editSettings(Household $household, GetHouseholdSettings $action, GetHousehold $householdAction, ManageHouseholdRequest $request): Response
+    public function editSettings(Household $household, GetHouseholdSettings $action, GetHousehold $householdAction, ViewHouseholdRequest $request): Response
     {
         $settings = $action->execute($household);
         $details = $householdAction->execute($household);
+        $user = $this->authenticatedUser($request);
+        $access = app(HouseholdAccess::class);
+        $membership = $access->membership($user, $household);
+
+        $invitations = $household->invitations()
+            ->where('status', '!=', InvitationStatus::Cancelled->value)
+            ->with(['household', 'inviter'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
 
         return Inertia::render('households/settings/Edit', array_merge($settings, [
             'household' => array_merge($settings['household'], [
@@ -887,6 +955,9 @@ final class HouseholdController extends Controller
                 'members' => HouseholdMemberResource::collection($details->members)->resolve(),
                 'pending_invitations' => HouseholdInvitationResource::collection($details->pendingInvitations)->resolve(),
             ]),
+            'can_manage' => $access->manages($user, $household),
+            'role' => $membership?->role->value ?? 'member',
+            'invitations' => HouseholdInvitationResource::collection($invitations)->resolve(),
             'invite_links' => HouseholdInviteLinkResource::collection(
                 $household->inviteLinks()->orderByDesc('created_at')->get()
             )->resolve(),

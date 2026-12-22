@@ -22,7 +22,9 @@ final class CancelInvitation
             abort(403, __('app.errors.invitation_no_permission_cancel'));
         }
 
-        if ($invitation->status !== InvitationStatus::Pending) {
+        $isPendingOrExpired = in_array($invitation->status, [InvitationStatus::Pending, InvitationStatus::Expired], true);
+
+        if (! $isPendingOrExpired || $invitation->isAccepted()) {
             abort(409, __('app.errors.invitation_not_pending'));
         }
 

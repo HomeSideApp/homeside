@@ -97,6 +97,21 @@ final class HouseholdPolicy
     }
 
     /**
+     * Determine whether the user can leave the given household.
+     *
+     * Every member may attempt to leave; ownership and last-admin rules are
+     * enforced by the LeaveHousehold action.
+     *
+     * @param  User  $user  The authenticated user.
+     * @param  Household  $household  The household model instance.
+     * @return bool True on success, false otherwise.
+     */
+    public function leave(User $user, Household $household): bool
+    {
+        return $household->isMember($user);
+    }
+
+    /**
      * Determine whether the user can remove the given member from the household.
      *
      * @param  User  $user  The authenticated user.

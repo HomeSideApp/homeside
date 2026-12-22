@@ -28,6 +28,10 @@ final class HouseholdResource extends JsonResource
             $isMemberAdmin = $membership?->role === HouseholdRole::Admin;
         }
 
+        $indexStats = $this->resource instanceof Household
+            ? $this->resource->getAttribute('index_stats')
+            : null;
+
         return [
             'id' => $this->id,
             'name' => $this->name,
@@ -61,6 +65,7 @@ final class HouseholdResource extends JsonResource
                 ])
                 ->values()
                 ->all()),
+            'stats' => $this->when(is_array($indexStats), $indexStats),
             'members_count' => $this->whenCounted('members'),
             'members' => HouseholdMemberResource::collection($this->whenLoaded('members')),
             'pending_invitations' => HouseholdInvitationResource::collection($this->whenLoaded('pendingInvitations')),

@@ -337,7 +337,9 @@ Route::prefix('v1')->as('api.v1.')->middleware(['auth:sanctum', 'locale', 'api.p
     Route::put('households/{household}', [HouseholdController::class, 'update'])->name('households.update');
     Route::put('households/{household}/settings', [HouseholdController::class, 'update'])->name('households.settings.update');
     Route::delete('households/{household}', [HouseholdController::class, 'destroy'])->name('households.destroy');
+    Route::post('households/{household}/leave', [HouseholdController::class, 'leave'])->name('households.leave');
     Route::post('households/{household}/invite', [HouseholdController::class, 'invite'])->name('households.invite');
+    Route::post('households/{household}/invitations/{invitation}/resend', [HouseholdController::class, 'resendInvitation'])->name('households.invitations.resend');
     Route::patch('households/{household}/members/{member}/permissions', HouseholdMemberPermissionController::class)->name('households.members.permissions');
     Route::post('households/{household}/ownership/transfer', HouseholdOwnershipController::class)->name('households.ownership.transfer');
     Route::delete('households/{household}/members/{member}', [HouseholdController::class, 'removeMember'])->name('households.remove');

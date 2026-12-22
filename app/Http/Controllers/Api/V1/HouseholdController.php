@@ -9,9 +9,12 @@ use App\Actions\Households\CreateHousehold;
 use App\Actions\Households\CreateHouseholdInviteLink;
 use App\Actions\Households\DeleteHousehold;
 use App\Actions\Households\GetHousehold;
+use App\Actions\Households\GetHouseholdIndex;
+use App\Actions\Households\InviteHouseholdMembers;
 use App\Actions\Households\InviteMember;
-use App\Actions\Households\ListHouseholds;
+use App\Actions\Households\LeaveHousehold;
 use App\Actions\Households\RemoveMember;
+use App\Actions\Households\ResendHouseholdInvitation;
 use App\Actions\Households\RevokeHouseholdInviteLink;
 use App\Actions\Households\SwitchActiveHousehold;
 use App\Actions\Households\UpdateHouseholdSettings;
@@ -24,6 +27,7 @@ use App\Http\Requests\AcceptHouseholdInvitationByTokenRequest;
 use App\Http\Requests\CreateHouseholdInviteLinkRequest;
 use App\Http\Requests\DeleteHouseholdRequest;
 use App\Http\Requests\InviteMemberRequest;
+use App\Http\Requests\LeaveHouseholdRequest;
 use App\Http\Requests\LinkHouseholdMemberContactRequest;
 use App\Http\Requests\RemoveHouseholdMemberRequest;
 use App\Http\Requests\RevokeHouseholdInviteLinkRequest;
@@ -43,6 +47,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
@@ -56,7 +61,7 @@ final class HouseholdController extends Controller
     /**
      * List the households of the authenticated user.
      */
-    public function index(ListHouseholds $action, Request $request): AnonymousResourceCollection
+    public function index(GetHouseholdIndex $action, Request $request): AnonymousResourceCollection
     {
         $households = $action->execute($this->authenticatedUser($request));
 
@@ -70,26 +75,39 @@ final class HouseholdController extends Controller
         StoreHouseholdRequest $request,
         CreateHousehold $action,
         UpdateHouseholdSettings $settingsAction,
+        InviteHouseholdMembers $inviteAction,
     ): JsonResponse {
         $validated = $request->validated();
+        $user = $this->authenticatedUser($request);
         $household = $action->execute(
             CreateHouseholdData::fromArray($validated),
-            $this->authenticatedUser($request),
+            $user,
         );
         $warnings = [];
 
-        if ($request->hasFile('image') || $request->has('modules') || $request->has('tags')) {
+        if ($request->hasFile('image')
+            || $request->has('modules')
+            || $request->has('tags')
+            || $request->has('default_split_type')
+            || $request->has('icon')) {
             $result = $settingsAction->execute($household, new UpdateHouseholdSettingsData(
                 name: $validated['name'],
                 description: $validated['description'] ?? null,
                 color: $validated['color'] ?? null,
+                icon: $validated['icon'] ?? null,
                 image: $request->file('image'),
                 removeImage: (bool) ($validated['remove_image'] ?? false),
                 modules: $validated['modules'] ?? null,
                 tags: $validated['tags'] ?? null,
+                defaultSplitType: $validated['default_split_type'] ?? null,
             ));
             $household = $result['household'];
             $warnings = $result['warnings'];
+        }
+
+        $inviteWarnings = $inviteAction->execute($validated['invites'] ?? [], $household, $user);
+        if ($inviteWarnings !== []) {
+            $warnings = [...$warnings, ...$inviteWarnings];
         }
 
         $household->loadMissing('members');
@@ -122,6 +140,7 @@ final class HouseholdController extends Controller
             name: $validated['name'],
             description: $validated['description'] ?? null,
             color: $validated['color'] ?? null,
+            icon: $validated['icon'] ?? null,
             image: $request->file('image'),
             removeImage: (bool) ($validated['remove_image'] ?? false),
             modules: $validated['modules'] ?? null,
@@ -187,6 +206,35 @@ final class HouseholdController extends Controller
         $action->execute($invitation, $this->authenticatedUser($request));
 
         return new HouseholdInvitationResource($invitation->fresh()->load(['household', 'inviter']));
+    }
+
+    /**
+     * Leave the given household.
+     */
+    public function leave(LeaveHouseholdRequest $request, Household $household, LeaveHousehold $action): Response
+    {
+        try {
+            $action->execute($household, $this->authenticatedUser($request));
+        } catch (ValidationException $exception) {
+            abort(409, $exception->getMessage());
+        }
+
+        return response()->noContent();
+    }
+
+    /**
+     * Resend a pending or expired household invitation.
+     */
+    public function resendInvitation(Household $household, HouseholdInvitation $invitation, ResendHouseholdInvitation $action, Request $request): JsonResponse
+    {
+        abort_unless($invitation->household_id === $household->id, 404);
+
+        $updated = $action->execute($invitation, $this->authenticatedUser($request));
+
+        return response()->json([
+            'data' => (new HouseholdInvitationResource($updated))->resolve($request),
+            'message' => __('app.toast.invitation_sent'),
+        ]);
     }
 
     /**

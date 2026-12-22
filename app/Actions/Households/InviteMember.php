@@ -8,10 +8,7 @@ use App\Enums\InvitationStatus;
 use App\Models\Household;
 use App\Models\HouseholdInvitation;
 use App\Models\User;
-use App\Notifications\HouseholdInvitationNotification;
-use App\Notifications\HouseholdInviteNewUserNotification;
 use App\Services\Contacts\ContactResolutionService;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -21,7 +18,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class InviteMember
 {
-    public function __construct(private ContactResolutionService $contacts) {}
+    public function __construct(
+        private ContactResolutionService $contacts,
+        private SendHouseholdInvitationNotification $notifications,
+    ) {}
 
     /**
      * @param  InviteMemberData  $data  The invitation data
@@ -58,21 +58,7 @@ final class InviteMember
             'expires_at' => now()->addDays(7),
         ]);
 
-        // Send appropriate email notification
-        if ($existingUser) {
-            $existingUser->notify(new HouseholdInvitationNotification($invitation));
-        } else {
-            // Create a temporary user with the user-invitation role
-            $newUser = User::create([
-                'name' => $data->email,
-                'email' => $data->email,
-                'password' => Hash::make(Str::random(16)),
-                'can_create_households_override' => false,
-            ]);
-            $newUser->assignRole('user');
-
-            $newUser->notify(new HouseholdInviteNewUserNotification($invitation));
-        }
+        $this->notifications->execute($invitation);
 
         return $invitation;
     }

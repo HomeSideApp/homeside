@@ -387,7 +387,9 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::get('households', [HouseholdController::class, 'index'])->middleware('permission:households.index')->name('households.index');
         Route::get('households/{household}', [HouseholdController::class, 'show'])->middleware('permission:households.show')->name('households.show');
         Route::delete('households/{household}', [HouseholdController::class, 'destroy'])->middleware('permission:households.destroy')->name('households.destroy');
+        Route::post('households/{household}/leave', [HouseholdController::class, 'leave'])->name('households.leave');
         Route::post('households/{household}/invite', [HouseholdController::class, 'invite'])->middleware('permission:households.invite')->name('households.invite');
+        Route::post('households/{household}/invitations/{invitation}/resend', [HouseholdController::class, 'resendInvitation'])->middleware('permission:households.edit')->name('households.invitations.resend');
         Route::patch('households/{household}/members/{member}/permissions', HouseholdMemberPermissionController::class)->name('households.members.permissions');
         Route::post('households/{household}/ownership/transfer', HouseholdOwnershipController::class)->name('households.ownership.transfer');
         Route::delete('households/{household}/members/{member}', [HouseholdController::class, 'removeMember'])->middleware('permission:households.remove')->name('households.remove');

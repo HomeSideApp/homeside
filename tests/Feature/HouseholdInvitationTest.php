@@ -340,4 +340,80 @@ class HouseholdInvitationTest extends TestCase
             ->count();
         $this->assertEquals(1, $pendingCount);
     }
+
+    public function test_admin_can_cancel_expired_invitation(): void
+    {
+        $household = Household::factory()->create(['created_by' => $this->user->id]);
+        HouseholdMember::create([
+            'household_id' => $household->id,
+            'user_id' => $this->user->id,
+            'role' => HouseholdRole::Admin,
+            'joined_at' => now(),
+        ]);
+
+        $expired = HouseholdInvitation::create([
+            'household_id' => $household->id,
+            'invited_by' => $this->user->id,
+            'email' => 'expired@example.com',
+            'status' => InvitationStatus::Expired,
+            'token' => Str::random(64),
+            'expires_at' => now()->subDays(2),
+        ]);
+
+        $expiredDerived = HouseholdInvitation::create([
+            'household_id' => $household->id,
+            'invited_by' => $this->user->id,
+            'email' => 'derived@example.com',
+            'status' => InvitationStatus::Pending,
+            'token' => Str::random(64),
+            'expires_at' => now()->subDay(),
+        ]);
+
+        $this->actingAs($this->user)
+            ->delete(route('households.invitations.cancel', $expired))
+            ->assertRedirect();
+
+        $this->actingAs($this->user)
+            ->delete(route('households.invitations.cancel', $expiredDerived))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('household_invitations', [
+            'id' => $expired->id,
+            'status' => InvitationStatus::Cancelled->value,
+        ]);
+        $this->assertDatabaseHas('household_invitations', [
+            'id' => $expiredDerived->id,
+            'status' => InvitationStatus::Cancelled->value,
+        ]);
+    }
+
+    public function test_accepted_invitation_cannot_be_cancelled(): void
+    {
+        $household = Household::factory()->create(['created_by' => $this->user->id]);
+        HouseholdMember::create([
+            'household_id' => $household->id,
+            'user_id' => $this->user->id,
+            'role' => HouseholdRole::Admin,
+            'joined_at' => now(),
+        ]);
+
+        $invitation = HouseholdInvitation::create([
+            'household_id' => $household->id,
+            'invited_by' => $this->user->id,
+            'email' => 'accepted@example.com',
+            'status' => InvitationStatus::Accepted,
+            'token' => Str::random(64),
+            'expires_at' => now()->addDays(2),
+            'accepted_at' => now(),
+        ]);
+
+        $this->actingAs($this->user)
+            ->delete(route('households.invitations.cancel', $invitation))
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('household_invitations', [
+            'id' => $invitation->id,
+            'status' => InvitationStatus::Accepted->value,
+        ]);
+    }
 }

@@ -3,12 +3,19 @@
 namespace Tests\Feature\Api\V1;
 
 use App\Enums\HouseholdRole;
+use App\Enums\TransactionType;
+use App\Models\EconomicTransaction;
 use App\Models\Household;
 use App\Models\HouseholdInvitation;
 use App\Models\HouseholdMember;
+use App\Models\HouseholdRecipe;
+use App\Models\ListItem;
 use App\Models\Permission;
 use App\Models\PermissionGroup;
+use App\Models\Recipe;
 use App\Models\Role;
+use App\Models\ShoppingList;
+use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -124,6 +131,92 @@ class HouseholdApiTest extends TestCase
 
         $household = Household::where('name', 'Test House')->first();
         $this->assertTrue($household->isAdmin($this->user));
+    }
+
+    public function test_api_index_exposes_icon_tags_and_stats_with_exact_counts(): void
+    {
+        $household = Household::factory()->create([
+            'name' => 'Alfa',
+            'created_by' => $this->user->id,
+            'icon' => 'sparkles',
+        ]);
+        HouseholdMember::create([
+            'household_id' => $household->id,
+            'user_id' => $this->user->id,
+            'role' => HouseholdRole::Admin,
+            'joined_at' => now(),
+        ]);
+        $tag = Tag::create(['name' => 'Familia', 'slug' => 'familia', 'type' => 'predefined']);
+        $household->tags()->attach($tag->id);
+
+        $list = ShoppingList::factory()->create([
+            'household_id' => $household->id,
+            'created_by' => $this->user->id,
+        ]);
+        ListItem::factory()->count(2)->unchecked()->create(['list_id' => $list->id]);
+        ListItem::factory()->checked()->create(['list_id' => $list->id]);
+
+        $recipe = Recipe::factory()->create([
+            'created_by' => $this->user->id,
+            'owner_id' => $this->user->id,
+        ]);
+        HouseholdRecipe::create([
+            'household_id' => $household->id,
+            'recipe_id' => $recipe->id,
+            'shared_by' => $this->user->id,
+        ]);
+
+        EconomicTransaction::factory()->forHousehold($household)->create([
+            'created_by' => $this->user->id,
+            'type' => TransactionType::Expense,
+            'amount_minor' => 1234,
+        ]);
+        EconomicTransaction::factory()->forHousehold($household)->income()->create([
+            'created_by' => $this->user->id,
+            'amount_minor' => 99999,
+        ]);
+
+        $this->getJson(route('api.v1.households.index'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $household->id)
+            ->assertJsonPath('data.0.icon', 'sparkles')
+            ->assertJsonPath('data.0.tags', [
+                ['id' => $tag->id, 'name' => 'Familia', 'slug' => 'familia'],
+            ])
+            ->assertJsonPath('data.0.stats', [
+                'shopping_items' => 2,
+                'recipes' => 1,
+                'expenses_total' => 12.34,
+            ]);
+    }
+
+    public function test_api_update_persists_icon_on_both_update_routes(): void
+    {
+        $household = Household::factory()->create([
+            'created_by' => $this->user->id,
+            'icon' => null,
+        ]);
+        HouseholdMember::create([
+            'household_id' => $household->id,
+            'user_id' => $this->user->id,
+            'role' => HouseholdRole::Admin,
+            'joined_at' => now(),
+        ]);
+
+        $this->putJson(route('api.v1.households.update', $household), [
+            'name' => 'Hogar actualizado',
+            'icon' => 'mountain',
+        ])->assertOk()
+            ->assertJsonPath('data.icon', 'mountain');
+        $this->assertSame('mountain', $household->fresh()->icon);
+
+        $this->putJson(route('api.v1.households.settings.update', $household), [
+            'name' => 'Hogar actualizado',
+            'icon' => 'trees',
+        ])->assertOk()
+            ->assertJsonPath('data.icon', 'trees');
+        $this->assertSame('trees', $household->fresh()->icon);
     }
 
     public function test_user_can_list_own_households(): void

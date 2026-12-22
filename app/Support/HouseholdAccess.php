@@ -133,7 +133,14 @@ final class HouseholdAccess
             }
         }
 
-        if (in_array($actual, ['households.show', 'households.image', 'households.dashboard', 'households.switch'], true)) {
+        if (in_array($actual, ['households.show', 'households.image', 'households.dashboard', 'households.switch', 'households.leave'], true)) {
+            return $this->membership($user, $household) !== null;
+        }
+
+        if ($actual === 'households.settings.edit') {
+            // Any member can open the settings screen in read-only mode; every
+            // settings write, invite, link, permission and delete route stays
+            // admin-only through the default branch below.
             return $this->membership($user, $household) !== null;
         }
 

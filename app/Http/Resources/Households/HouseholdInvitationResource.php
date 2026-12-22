@@ -28,6 +28,7 @@ final class HouseholdInvitationResource extends JsonResource
             'status' => $status->value,
             'status_label' => $status->label(),
             'expires_at' => $this->expires_at->toISOString(),
+            'accepted_at' => $this->accepted_at?->toISOString(),
             'household' => [
                 'id' => $this->household?->id,
                 'name' => $this->household?->name,
