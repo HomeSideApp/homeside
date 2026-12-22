@@ -16,6 +16,7 @@ import {
     ShieldCheck,
     Wrench,
 } from '@lucide/vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import PasswordInput from '@/components/PasswordInput.vue';
 import { Badge } from '@/components/ui/badge';
@@ -39,14 +40,16 @@ import type { AiProviderFormFields } from '@/types';
 
 const provider = defineModel<AiProviderFormFields>({ required: true });
 
-withDefaults(
+const props = withDefaults(
     defineProps<{
         editing?: boolean;
         canBrowse?: boolean;
+        errors?: Record<string, string | undefined>;
     }>(),
     {
         editing: false,
         canBrowse: false,
+        errors: () => ({}),
     },
 );
 
@@ -55,6 +58,29 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+
+const capabilityErrors = computed(() =>
+    Object.entries(props.errors ?? {})
+        .filter(
+            ([key]) =>
+                key === 'configuration' ||
+                key.startsWith('configuration.model_capabilities'),
+        )
+        .map(([, message]) => message)
+        .filter((message): message is string => Boolean(message)),
+);
+const moduleErrors = computed(() =>
+    Object.entries(props.errors ?? {})
+        .filter(
+            ([key]) =>
+                key === 'module' ||
+                key === 'modules' ||
+                key.startsWith('modules.'),
+        )
+        .map(([, message]) => message)
+        .filter((message): message is string => Boolean(message)),
+);
+
 const availableModules = [
     'general',
     'economy',
@@ -117,13 +143,19 @@ function toggleModule(module: string) {
 <template>
     <div class="flex flex-col gap-5">
         <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Field :label="t('households.aiProviders.name')">
+            <Field
+                :label="t('households.aiProviders.name')"
+                :error="props.errors?.name"
+            >
                 <Input
                     v-model="provider.name"
                     :placeholder="t('households.aiProviders.namePlaceholder')"
                 />
             </Field>
-            <Field :label="t('households.aiProviders.driver')">
+            <Field
+                :label="t('households.aiProviders.driver')"
+                :error="props.errors?.driver ?? props.errors?.type"
+            >
                 <Select v-model="provider.driver">
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -148,7 +180,7 @@ function toggleModule(module: string) {
                     </SelectContent>
                 </Select>
             </Field>
-            <Field>
+            <Field :error="props.errors?.model">
                 <div class="flex items-center justify-between gap-2">
                     <span class="font-label text-label-md text-foreground">
                         {{ t('households.aiProviders.model') }}
@@ -243,7 +275,10 @@ function toggleModule(module: string) {
                     placeholder="gpt-4o"
                 />
             </Field>
-            <Field :label="t('households.aiProviders.baseUrl')">
+            <Field
+                :label="t('households.aiProviders.baseUrl')"
+                :error="props.errors?.base_url"
+            >
                 <Input
                     v-model="provider.base_url"
                     class="font-code text-code"
@@ -257,6 +292,7 @@ function toggleModule(module: string) {
                         ? t('households.aiProviders.apiKey')
                         : t('households.aiProviders.apiKeyShort')
                 "
+                :error="props.errors?.api_key"
             >
                 <PasswordInput
                     :model-value="provider.api_key"
@@ -278,7 +314,10 @@ function toggleModule(module: string) {
             </span>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Field :label="t('catalog.temperature')">
+                <Field
+                    :label="t('catalog.temperature')"
+                    :error="props.errors?.['configuration.temperature']"
+                >
                     <Input
                         :model-value="provider.configuration.temperature ?? ''"
                         type="number"
@@ -290,7 +329,15 @@ function toggleModule(module: string) {
                         @update:model-value="setTemperature"
                     />
                 </Field>
-                <Field :label="t('catalog.context')">
+                <Field
+                    :label="t('catalog.context')"
+                    :error="
+                        props.errors?.context_window ??
+                        props.errors?.[
+                            'configuration.model_capabilities.context_tokens'
+                        ]
+                    "
+                >
                     <Input
                         :model-value="provider.context_window ?? ''"
                         type="number"
@@ -300,7 +347,10 @@ function toggleModule(module: string) {
                         @update:model-value="setContext"
                     />
                 </Field>
-                <Field :label="t('catalog.outputLimit')">
+                <Field
+                    :label="t('catalog.outputLimit')"
+                    :error="props.errors?.max_output_tokens"
+                >
                     <Input
                         :model-value="provider.max_output_tokens ?? ''"
                         type="number"
@@ -412,6 +462,15 @@ function toggleModule(module: string) {
                         />
                     </div>
                 </div>
+                <div
+                    v-if="capabilityErrors.length > 0"
+                    class="space-y-1 font-caption text-caption text-destructive"
+                    role="alert"
+                >
+                    <p v-for="message in capabilityErrors" :key="message">
+                        {{ message }}
+                    </p>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -461,6 +520,13 @@ function toggleModule(module: string) {
             <span class="font-label text-label-md text-foreground">
                 {{ t('households.aiProviders.privacySection') }}
             </span>
+            <p
+                v-if="props.errors?.privacy_level"
+                class="font-caption text-caption text-destructive"
+                role="alert"
+            >
+                {{ props.errors?.privacy_level }}
+            </p>
             <div
                 class="grid grid-cols-2 gap-2"
                 role="radiogroup"
@@ -499,6 +565,13 @@ function toggleModule(module: string) {
             <span class="font-label text-label-md text-foreground">
                 {{ t('households.aiProviders.fallbackPolicy') }}
             </span>
+            <p
+                v-if="props.errors?.fallback_policy"
+                class="font-caption text-caption text-destructive"
+                role="alert"
+            >
+                {{ props.errors?.fallback_policy }}
+            </p>
             <div
                 class="grid grid-cols-1 gap-2 sm:grid-cols-3"
                 role="radiogroup"
@@ -537,6 +610,16 @@ function toggleModule(module: string) {
             <span class="font-label text-label-md text-foreground">
                 {{ t('households.aiProviders.modulesSection') }}
             </span>
+            <p class="font-caption text-caption text-muted-foreground">
+                {{ t('households.aiProviders.modulesCapabilitiesHint') }}
+            </p>
+            <p
+                v-if="moduleErrors.length > 0"
+                class="font-caption text-caption text-destructive"
+                role="alert"
+            >
+                {{ moduleErrors.join(' ') }}
+            </p>
             <div class="flex flex-wrap gap-2">
                 <button
                     v-for="module in availableModules"

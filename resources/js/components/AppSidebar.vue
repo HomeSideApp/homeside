@@ -315,7 +315,7 @@ const mainNavItems = computed<NavItem[]>(() => [
               },
               {
                   title: t('sidebar.aiConfig'),
-                  href: householdUrl('/settings/ai-providers'),
+                  href: householdUrl('/settings/ai'),
                   icon: Bot,
                   permission: 'households.ai-providers.index',
               },

@@ -19,6 +19,8 @@ import {
     LogOut,
     Mail,
     RefreshCw,
+    SlidersHorizontal,
+    Sparkles,
     Trash2,
     X,
 } from '@lucide/vue';
@@ -130,6 +132,10 @@ const props = defineProps<{
             } | null;
         }>;
         pending_invitations?: PendingInvitation[];
+        use_own_ai?: boolean;
+        ai_settings?: {
+            use_own_ai?: boolean;
+        } | null;
     };
     modules: HouseholdModule[];
     tags: HouseholdTag[];
@@ -144,6 +150,11 @@ const props = defineProps<{
     invitations?: HouseholdInvitation[];
     can_manage?: boolean;
     role?: 'admin' | 'member';
+    ai_settings?: {
+        use_own_ai?: boolean;
+        allow_cloud_tickets?: boolean;
+    } | null;
+    use_own_ai?: boolean;
 }>();
 
 watchEffect(() => {
@@ -161,6 +172,15 @@ watchEffect(() => {
 const economyEnabled = computed(
     () =>
         props.modules.find((module) => module.module === 'economy')?.enabled ??
+        false,
+);
+
+const householdUsesOwnAi = computed(
+    () =>
+        props.ai_settings?.use_own_ai ??
+        props.household.ai_settings?.use_own_ai ??
+        props.household.use_own_ai ??
+        props.use_own_ai ??
         false,
 );
 
@@ -707,6 +727,65 @@ const leaveDescription = computed(() =>
                                     />
                                 </div>
                             </template>
+                        </CardContent>
+                    </Card>
+
+                    <!-- Household AI -->
+                    <Card>
+                        <CardContent class="flex flex-col gap-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <div
+                                        class="flex size-10 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground"
+                                    >
+                                        <Sparkles
+                                            class="size-5"
+                                            aria-hidden="true"
+                                        />
+                                    </div>
+                                    <div class="min-w-0">
+                                        <CardTitle>
+                                            {{ t('ai.householdCard.title') }}
+                                        </CardTitle>
+                                        <CardDescription>
+                                            {{
+                                                t('ai.householdCard.subtitle', {
+                                                    name: household.name,
+                                                })
+                                            }}
+                                        </CardDescription>
+                                    </div>
+                                </div>
+                                <Badge
+                                    :variant="
+                                        householdUsesOwnAi
+                                            ? 'accent'
+                                            : 'secondary'
+                                    "
+                                    class="shrink-0"
+                                >
+                                    {{
+                                        householdUsesOwnAi
+                                            ? t('ai.household.badgeCustom')
+                                            : t('ai.household.badgeInherited')
+                                    }}
+                                </Badge>
+                            </div>
+                            <p
+                                class="font-body text-body-sm text-pretty text-muted-foreground"
+                            >
+                                {{ t('ai.householdCard.description') }}
+                            </p>
+                            <div v-if="canManage">
+                                <Button variant="outline" as-child>
+                                    <Link
+                                        :href="`/households/${household.id}/settings/ai`"
+                                    >
+                                        <SlidersHorizontal aria-hidden="true" />
+                                        {{ t('ai.householdCard.configure') }}
+                                    </Link>
+                                </Button>
+                            </div>
                         </CardContent>
                     </Card>
                 </form>

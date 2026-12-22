@@ -363,8 +363,6 @@ export default {
             title: 'Crear hogar',
             breadcrumb: 'Nuevo hogar',
             description: 'Configura los datos básicos de tu hogar',
-            stepConfig: 'Configuración',
-            stepAI: 'Inteligencia Artificial',
             newHousehold: 'Nuevo hogar',
             householdName: 'Nombre del hogar',
             householdNamePlaceholder: 'Mi hogar',
@@ -400,12 +398,6 @@ export default {
             economyDescription:
                 'Reparto inicial aplicado a los gastos compartidos.',
             submit: 'Crear hogar',
-        },
-        wizard: {
-            title: 'Configurar IA',
-            description: 'Añade proveedores de IA para tu hogar (opcional)',
-            skip: 'Omitir y ir a listas',
-            finish: 'Finalizar',
         },
         settings: {
             title: 'Ajustes del hogar',
@@ -608,9 +600,12 @@ export default {
             privacySection: 'Privacidad',
             modulesSection: 'Módulos',
             modulesLabel: 'Módulos',
+            modulesCapabilitiesHint:
+                'Cada módulo necesita capacidades compatibles: Economía requiere visión y JSON, Recetas y Traducciones necesitan JSON, Asistente necesita herramientas.',
             capabilities: 'Capacidades',
             configure: 'Configurar',
             inactive: 'Inactivo',
+            backup: 'Respaldo',
             modelDetails: 'Detalles del modelo',
             contextTokens: 'Tokens de contexto',
             contextTokensHint: 'p. ej. 262144',
@@ -3432,6 +3427,91 @@ export default {
             emptyCollectionDescription:
                 'Aún no hay subcolecciones ni recetas dentro de esta colección.',
             ingredientCount: '{count} ingrediente | {count} ingredientes',
+        },
+    },
+    ai: {
+        saved: 'Cambios guardados',
+        prompts: {
+            limitHint: 'Máximo {max} caracteres.',
+            globalLabel: 'Prompt extra global',
+            economyLabel: 'Economía (análisis de tickets)',
+            recipesLabel: 'Recetas',
+            generalLabel: 'Uso general',
+        },
+        tickets: {
+            title: 'Analizar tickets con IA fuera de este servidor',
+            installationDescription:
+                'Permite que la instalación envíe tickets al proveedor configurado cuando el lector sin conexión no pueda procesarlos. Cada hogar y usuario puede restringirlo según sus preferencias.',
+            householdDescription:
+                'Cuando el lector sin conexión no puede leer un ticket compartido en «{name}», se puede enviar al proveedor de IA del hogar configurado abajo.',
+        },
+        installation: {
+            title: 'Configuración de IA del sistema',
+            badge: 'Nivel instalación',
+            description:
+                'Proveedores globales, privacidad y prompts por defecto para toda la plataforma HomeSide.',
+            save: 'Guardar cambios',
+            priorityTitle: 'Orden de prioridad de la IA',
+            priorityBadge: 'Respaldo base',
+            priorityDescription:
+                'Cuando un usuario ejecuta una acción con IA, la aplicación busca primero su configuración personal, después la del hogar activo y, por último, esta configuración de la instalación.',
+            priorityUser: '1. Usuario',
+            priorityHousehold: '2. Hogar',
+            priorityInstallation: '3. Instalación (Esta vista)',
+            providersTitle: 'Proveedores de IA de la instalación',
+            providersDescription:
+                'Modelos compartidos disponibles para cualquier hogar o usuario sin proveedor propio.',
+            promptsTitle: 'Prompts Extra Globales de la instalación',
+            promptsDescription:
+                'Este prompt se aplica por defecto a todas las llamadas IA que usen la configuración del sistema.',
+            promptsModulesDescription:
+                'Prompts extra específicos por módulo. Se añaden después del prompt global del sistema.',
+            globalPlaceholder:
+                'Ej. Responde siempre en español de España, de forma concisa y práctica.',
+            economyPlaceholder:
+                'Ej. Agrupa los descuentos en la línea del producto y normaliza los nombres.',
+            recipesPlaceholder:
+                'Ej. Calcula las cantidades para 4 personas y usa medidas métricas.',
+            generalPlaceholder:
+                'Ej. Mantén un tono cercano y directo para tareas del hogar.',
+        },
+        household: {
+            title: 'IA del hogar',
+            breadcrumb: 'Configuración de IA',
+            backLabel: 'Volver a ajustes del hogar',
+            save: 'Guardar cambios',
+            cancel: 'Cancelar',
+            ownTitle: 'Usar IA propia para este hogar',
+            badgeCustom: 'Personalizada',
+            badgeInherited: 'Heredada',
+            ownDescription:
+                'Si está desactivado, «{name}» usará automáticamente la IA de la instalación. Los miembros que tengan su propia IA personal en su perfil seguirán usando la suya primero.',
+            inheritedNotice:
+                'Este hogar está heredando la configuración de IA de la instalación ({summary}). Activa el interruptor superior si quieres definir proveedores o prompts exclusivos para «{name}».',
+            defaultInstallation: 'configuración por defecto de la instalación',
+            providersTitle: 'Proveedores de IA del hogar',
+            providersDescription:
+                'Conecta modelos compartidos para todos los miembros de «{name}».',
+            promptsTitle: 'Prompts Extra del hogar',
+            promptsDescription:
+                'Este prompt se añade a todas las llamadas IA realizadas dentro de «{name}», independientemente del módulo.',
+            promptsModulesDescription:
+                'Prompts extra específicos por módulo para este hogar. Se añaden después del prompt global.',
+            globalPlaceholder:
+                'Ej. Ten en cuenta que somos 4 personas en casa, dos de ellas vegetarianas.',
+            economyPlaceholder:
+                'Ej. Clasifica los productos de limpieza en la categoría Hogar.',
+            recipesPlaceholder:
+                'Ej. Calcula raciones para 4 personas y evita frutos secos.',
+            generalPlaceholder:
+                'Ej. Prioriza ingredientes de temporada y supermercados locales.',
+        },
+        householdCard: {
+            title: 'IA del hogar',
+            subtitle: 'Proveedores, privacidad y prompts para {name}',
+            description:
+                'Si no defines una IA propia, este hogar hereda la configuración de la instalación (salvo que un miembro tenga la suya personal).',
+            configure: 'Configurar IA del hogar',
         },
     },
     catalog: {

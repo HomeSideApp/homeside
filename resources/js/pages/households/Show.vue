@@ -163,7 +163,7 @@ function deleteHousehold() {
                         <TooltipTrigger as-child>
                             <Button variant="outline" size="icon-sm" as-child>
                                 <Link
-                                    :href="`/households/${household.id}/settings/ai-providers`"
+                                    :href="`/households/${household.id}/settings/ai`"
                                     :aria-label="
                                         t('households.show.aiSettings')
                                     "

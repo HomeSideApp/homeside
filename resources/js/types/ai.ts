@@ -159,3 +159,9 @@ export interface PaginatedData<T> {
     total: number;
     links: Array<{ url: string | null; label: string; active: boolean }>;
 }
+
+/** Prompt categories exposed by the installation/household AI settings pages. */
+export type AiPromptCategory = 'economy' | 'recipes' | 'general';
+
+/** Extra prompts per module, indexed by prompt category. */
+export type AiModulePrompts = Record<AiPromptCategory, string | null>;

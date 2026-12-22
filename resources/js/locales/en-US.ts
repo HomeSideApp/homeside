@@ -354,8 +354,6 @@ export default {
             title: 'Create household',
             breadcrumb: 'New household',
             description: 'Configure the basic details of your household',
-            stepConfig: 'Configuration',
-            stepAI: 'Artificial Intelligence',
             newHousehold: 'New household',
             householdName: 'Household name',
             householdNamePlaceholder: 'My household',
@@ -390,12 +388,6 @@ export default {
             economyTitle: 'Default economy',
             economyDescription: 'Initial split applied to shared expenses.',
             submit: 'Create household',
-        },
-        wizard: {
-            title: 'Configure AI',
-            description: 'Add AI providers for your household (optional)',
-            skip: 'Skip and go to lists',
-            finish: 'Finish',
         },
         settings: {
             title: 'Household settings',
@@ -594,9 +586,12 @@ export default {
             privacySection: 'Privacy',
             modulesSection: 'Modules',
             modulesLabel: 'Modules',
+            modulesCapabilitiesHint:
+                'Each module needs compatible capabilities: Economy requires vision and JSON, Recipes and Translations need JSON, Assistant needs tools.',
             capabilities: 'Capabilities',
             configure: 'Configure',
             inactive: 'Inactive',
+            backup: 'Backup',
             modelDetails: 'Model details',
             contextTokens: 'Context tokens',
             contextTokensHint: 'e.g. 262144',
@@ -3401,6 +3396,91 @@ export default {
             emptyCollectionDescription:
                 'There are no subcollections or recipes in this collection yet.',
             ingredientCount: '{count} ingredient | {count} ingredients',
+        },
+    },
+    ai: {
+        saved: 'Changes saved',
+        prompts: {
+            limitHint: 'Maximum {max} characters.',
+            globalLabel: 'Global extra prompt',
+            economyLabel: 'Economy (receipt analysis)',
+            recipesLabel: 'Recipes',
+            generalLabel: 'General use',
+        },
+        tickets: {
+            title: 'Analyse receipts with AI outside this server',
+            installationDescription:
+                'Allows the installation to send receipts to the configured provider when the offline reader cannot process them. Each household and user can restrict this according to their preferences.',
+            householdDescription:
+                'When the offline reader cannot read a receipt shared in “{name}”, it can be sent to the household AI provider configured below.',
+        },
+        installation: {
+            title: 'AI system configuration',
+            badge: 'Installation level',
+            description:
+                'Global providers, privacy and default prompts for the entire HomeSide platform.',
+            save: 'Save changes',
+            priorityTitle: 'AI priority order',
+            priorityBadge: 'Base fallback',
+            priorityDescription:
+                'When a user runs an AI action, the app looks first at their personal configuration, then the active household, and finally this installation configuration.',
+            priorityUser: '1. User',
+            priorityHousehold: '2. Household',
+            priorityInstallation: '3. Installation (this view)',
+            providersTitle: 'Installation AI providers',
+            providersDescription:
+                'Shared models available to any household or user without their own provider.',
+            promptsTitle: 'Installation extra global prompts',
+            promptsDescription:
+                'This prompt applies by default to all AI calls that use the system configuration.',
+            promptsModulesDescription:
+                'Additional module-specific prompts. They are added after the system global prompt.',
+            globalPlaceholder:
+                'E.g. Always answer in Spanish from Spain, concisely and practically.',
+            economyPlaceholder:
+                'E.g. Group discounts on the product line and normalise names.',
+            recipesPlaceholder:
+                'E.g. Calculate quantities for 4 people and use metric measures.',
+            generalPlaceholder:
+                'E.g. Keep a close, direct tone for household tasks.',
+        },
+        household: {
+            title: 'Household AI',
+            breadcrumb: 'AI configuration',
+            backLabel: 'Back to household settings',
+            save: 'Save changes',
+            cancel: 'Cancel',
+            ownTitle: 'Use own AI for this household',
+            badgeCustom: 'Custom',
+            badgeInherited: 'Inherited',
+            ownDescription:
+                'If disabled, “{name}” will automatically use the installation AI. Members with their own personal AI in their profile will still use theirs first.',
+            inheritedNotice:
+                'This household is inheriting the installation AI configuration ({summary}). Enable the switch above if you want to define providers or prompts exclusively for “{name}”.',
+            defaultInstallation: 'default installation configuration',
+            providersTitle: 'Household AI providers',
+            providersDescription:
+                'Connect shared models for all members of “{name}”.',
+            promptsTitle: 'Household extra prompts',
+            promptsDescription:
+                'This prompt is added to all AI calls made inside “{name}”, regardless of module.',
+            promptsModulesDescription:
+                'Additional module-specific prompts for this household. They are added after the global prompt.',
+            globalPlaceholder:
+                'E.g. Keep in mind there are 4 people at home, two of them vegetarian.',
+            economyPlaceholder:
+                'E.g. Classify cleaning products under the Home category.',
+            recipesPlaceholder:
+                'E.g. Calculate portions for 4 people and avoid nuts.',
+            generalPlaceholder:
+                'E.g. Prioritise seasonal ingredients and local supermarkets.',
+        },
+        householdCard: {
+            title: 'Household AI',
+            subtitle: 'Providers, privacy and prompts for {name}',
+            description:
+                'If you do not define your own AI, this household inherits the installation configuration (unless a member has their own personal AI).',
+            configure: 'Configure household AI',
         },
     },
     catalog: {

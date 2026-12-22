@@ -515,6 +515,7 @@ function privacyLabel(level: string | null | undefined): string {
                             <AiProviderFields
                                 v-model="newProviderFields"
                                 :can-browse="Boolean(catalogSearchUrl)"
+                                :errors="newProvider.errors"
                                 @browse="showCatalogPicker = true"
                             />
                             <div
@@ -644,6 +645,7 @@ function privacyLabel(level: string | null | undefined): string {
                             <AiProviderFields
                                 v-model="editProviderFields"
                                 editing
+                                :errors="editProvider.errors"
                             />
                             <div
                                 v-if="editProvider.hasErrors"
@@ -786,7 +788,7 @@ function privacyLabel(level: string | null | undefined): string {
                                             }}</Badge
                                         >
                                         <Badge v-else variant="secondary">{{
-                                            t('households.aiProviders.inactive')
+                                            t('households.aiProviders.backup')
                                         }}</Badge>
                                         <Badge
                                             v-if="showGlobalBadge"

@@ -6,11 +6,10 @@ import {
     updateGlobalPrompt,
     updateModulePrompt,
 } from '@/actions/App/Http/Controllers/Admin/AdminAiProviderController';
+import PromptField from '@/components/admin/PromptField.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Field } from '@/components/ui/field';
 import { Separator } from '@/components/ui/separator';
-import { Textarea } from '@/components/ui/textarea';
 
 type GlobalSetting = {
     id?: string;
@@ -85,15 +84,15 @@ function submitModulePrompt(form: ReturnType<typeof useForm>) {
         <CardContent :class="embedded ? 'space-y-6 px-0' : 'space-y-6'">
             <!-- Prompt global -->
             <div class="flex flex-col gap-3">
-                <Field :label="t('admin.globalPrompt.globalLabel')">
-                    <Textarea
-                        v-model="globalPromptForm.extra_prompt"
-                        rows="3"
-                        :disabled="disabled"
-                        :placeholder="t('admin.globalPrompt.globalPlaceholder')"
-                        @blur="globalPromptForm.validate('extra_prompt')"
-                    />
-                </Field>
+                <PromptField
+                    v-model="globalPromptForm.extra_prompt"
+                    :label="t('admin.globalPrompt.globalLabel')"
+                    :placeholder="t('admin.globalPrompt.globalPlaceholder')"
+                    :error="globalPromptForm.errors.extra_prompt"
+                    :disabled="disabled"
+                    :rows="3"
+                    @blur="globalPromptForm.validate('extra_prompt')"
+                />
                 <div class="flex justify-end">
                     <Button
                         type="button"
@@ -124,27 +123,26 @@ function submitModulePrompt(form: ReturnType<typeof useForm>) {
 
                 <!-- Economy -->
                 <div class="flex flex-col gap-2">
-                    <Field>
-                        <span
-                            class="flex items-center gap-2 font-label text-label-md text-foreground"
-                        >
+                    <PromptField
+                        v-model="economyPromptForm.extra_prompt"
+                        :label="t('admin.globalPrompt.economyTitle')"
+                        :aria-label="t('admin.globalPrompt.economyLabel')"
+                        :placeholder="
+                            t('admin.globalPrompt.economyPlaceholder')
+                        "
+                        :error="economyPromptForm.errors.extra_prompt"
+                        :disabled="disabled"
+                        :rows="2"
+                        @blur="economyPromptForm.validate('extra_prompt')"
+                    >
+                        <template #label>
                             <Receipt
                                 class="size-4 text-muted-foreground"
                                 aria-hidden="true"
                             />
                             {{ t('admin.globalPrompt.economyTitle') }}
-                        </span>
-                        <Textarea
-                            v-model="economyPromptForm.extra_prompt"
-                            rows="2"
-                            :disabled="disabled"
-                            :aria-label="t('admin.globalPrompt.economyLabel')"
-                            :placeholder="
-                                t('admin.globalPrompt.economyPlaceholder')
-                            "
-                            @blur="economyPromptForm.validate('extra_prompt')"
-                        />
-                    </Field>
+                        </template>
+                    </PromptField>
                     <div class="flex justify-end">
                         <Button
                             type="button"
@@ -167,27 +165,26 @@ function submitModulePrompt(form: ReturnType<typeof useForm>) {
 
                 <!-- Recipes -->
                 <div class="flex flex-col gap-2">
-                    <Field>
-                        <span
-                            class="flex items-center gap-2 font-label text-label-md text-foreground"
-                        >
+                    <PromptField
+                        v-model="recipesPromptForm.extra_prompt"
+                        :label="t('admin.globalPrompt.recipesTitle')"
+                        :aria-label="t('admin.globalPrompt.recipesLabel')"
+                        :placeholder="
+                            t('admin.globalPrompt.recipesPlaceholder')
+                        "
+                        :error="recipesPromptForm.errors.extra_prompt"
+                        :disabled="disabled"
+                        :rows="2"
+                        @blur="recipesPromptForm.validate('extra_prompt')"
+                    >
+                        <template #label>
                             <Utensils
                                 class="size-4 text-muted-foreground"
                                 aria-hidden="true"
                             />
                             {{ t('admin.globalPrompt.recipesTitle') }}
-                        </span>
-                        <Textarea
-                            v-model="recipesPromptForm.extra_prompt"
-                            rows="2"
-                            :disabled="disabled"
-                            :aria-label="t('admin.globalPrompt.recipesLabel')"
-                            :placeholder="
-                                t('admin.globalPrompt.recipesPlaceholder')
-                            "
-                            @blur="recipesPromptForm.validate('extra_prompt')"
-                        />
-                    </Field>
+                        </template>
+                    </PromptField>
                     <div class="flex justify-end">
                         <Button
                             type="button"
@@ -210,27 +207,26 @@ function submitModulePrompt(form: ReturnType<typeof useForm>) {
 
                 <!-- General -->
                 <div class="flex flex-col gap-2">
-                    <Field>
-                        <span
-                            class="flex items-center gap-2 font-label text-label-md text-foreground"
-                        >
+                    <PromptField
+                        v-model="generalPromptForm.extra_prompt"
+                        :label="t('admin.globalPrompt.generalTitle')"
+                        :aria-label="t('admin.globalPrompt.generalLabel')"
+                        :placeholder="
+                            t('admin.globalPrompt.generalPlaceholder')
+                        "
+                        :error="generalPromptForm.errors.extra_prompt"
+                        :disabled="disabled"
+                        :rows="2"
+                        @blur="generalPromptForm.validate('extra_prompt')"
+                    >
+                        <template #label>
                             <Sparkles
                                 class="size-4 text-muted-foreground"
                                 aria-hidden="true"
                             />
                             {{ t('admin.globalPrompt.generalTitle') }}
-                        </span>
-                        <Textarea
-                            v-model="generalPromptForm.extra_prompt"
-                            rows="2"
-                            :disabled="disabled"
-                            :aria-label="t('admin.globalPrompt.generalLabel')"
-                            :placeholder="
-                                t('admin.globalPrompt.generalPlaceholder')
-                            "
-                            @blur="generalPromptForm.validate('extra_prompt')"
-                        />
-                    </Field>
+                        </template>
+                    </PromptField>
                     <div class="flex justify-end">
                         <Button
                             type="button"
