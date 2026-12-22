@@ -20,10 +20,11 @@ S7 — Verification: recipe test filters, types:check, prettier/eslint, Pint, PH
 
 ## Tasks
 
-- T1 (S1-S4, S6 backend) migration + model + endpoints + payloads + import/fork + tests — route: worker — commit:
-- T2 (S5 frontend) editor multiple photos + import preview photos + viewer/cook gallery — route: worker — commit:
+- T1 (S1-S4, S6 backend) migration + model + endpoints + payloads + import/fork + tests — route: worker + parent (remote URL serving + RecipeImage strategy) — commit: ba4069e
+- T2 (S5 frontend) editor multiple photos + import preview photos + viewer/cook gallery — route: worker — commit: ba4069e
 
 ## Log
 
 L1 (user, verbatim): "Si el recipe-formats tiene que tener en cada paso posibilidad de una o varias imagenes."
 L2 (done, parent): `recipe-formats` repo `/home/developer/recipe-formats` branch `feat/step-images` commit cd3db48 — `Step.images` list, JSON-LD extractor collects `image`/`imageObject` (string, ImageObject, lists), `RecipeDraft` round-trip, tests 53/53 + pint + phpstan clean. The three changed src files were copied into homeside's `vendor/homeside/recipe-formats/src` so the app sees the new API until the package branch is merged/pushed.
+L3 (verification so far): backend tests per worker (Recipe 158, Import 97, Collection 17), Pint, PHPStan, migration up/rollback; parent fixed two issues found in the first browser capture: remote step/cover URLs imported as paths 404'd through the local serving route (now the payload returns http(s) paths directly) and step labels showed order+1 (reverted). Re-capture running.
