@@ -37,6 +37,10 @@ final class UpdateHouseholdSettings
                 $updateData['color'] = $data->color;
             }
 
+            if ($data->icon !== null) {
+                $updateData['icon'] = $data->icon;
+            }
+
             // 2. Manejar imagen (stored in local/private disk)
             if ($data->removeImage) {
                 // Eliminar imagen existente y limpiar referencia

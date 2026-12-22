@@ -60,6 +60,7 @@ final class CreateHousehold
                 'name' => $data->name,
                 'description' => $data->description,
                 'color' => $data->color,
+                'icon' => $data->icon,
                 'invite_code' => strtoupper(Str::random(8)),
                 'created_by' => $user->id,
             ]);

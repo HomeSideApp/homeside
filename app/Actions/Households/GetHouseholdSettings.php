@@ -16,7 +16,7 @@ final class GetHouseholdSettings
     /**
      * @param  Household  $household  The household model instance.
      * @return array{
-     *     household: array{id: string, name: string, description: string|null, color: string|null, image_url: string|null},
+     *     household: array{id: string, name: string, description: string|null, color: string|null, icon: string|null, image_url: string|null},
      *     modules: array<int, array{module: string, label: string, description: string, icon: string, enabled: bool}>,
      *     tags: array<int, array{id: string, name: string, slug: string, type: string}>,
      *     available_tags: array<int, array{id: string, name: string, slug: string, type: string}>,
@@ -71,6 +71,7 @@ final class GetHouseholdSettings
                 'name' => $household->name,
                 'description' => $household->description,
                 'color' => $household->color,
+                'icon' => $household->icon,
                 'image_url' => $household->image_url ? route('households.image', $household->id) : null,
             ],
             'modules' => $modules,

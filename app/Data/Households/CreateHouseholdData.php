@@ -14,6 +14,7 @@ final readonly class CreateHouseholdData
             name: (string) $data['name'],
             description: $data['description'] ?? null,
             color: $data['color'] ?? null,
+            icon: $data['icon'] ?? null,
         );
     }
 
@@ -21,5 +22,6 @@ final readonly class CreateHouseholdData
         public string $name,
         public ?string $description = null,
         public ?string $color = null,
+        public ?string $icon = null,
     ) {}
 }

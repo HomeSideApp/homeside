@@ -16,6 +16,7 @@ use App\Actions\Households\CreateHouseholdInviteLink;
 use App\Actions\Households\DeleteHousehold;
 use App\Actions\Households\GetHousehold;
 use App\Actions\Households\GetHouseholdDashboard;
+use App\Actions\Households\GetHouseholdIndexStats;
 use App\Actions\Households\GetHouseholdSettings;
 use App\Actions\Households\InviteMember;
 use App\Actions\Households\ListHouseholds;
@@ -101,12 +102,25 @@ final class HouseholdController extends Controller
      * @param  ListHouseholds  $action  The action responsible for the operation.
      * @return Response The HTTP response.
      */
-    public function index(ListHouseholds $action, Request $request): Response
+    public function index(ListHouseholds $action, GetHouseholdIndexStats $statsAction, Request $request): Response
     {
         $households = $action->execute($this->authenticatedUser($request));
+        $stats = $statsAction->execute($households->pluck('id')->all());
+
+        $households->load(['tags' => fn ($query) => $query->withTranslationData()]);
 
         return Inertia::render('households/Index', [
-            'households' => HouseholdResource::collection($households)->resolve(),
+            'households' => $households
+                ->map(fn (Household $household): array => array_merge(
+                    (new HouseholdResource($household))->resolve($request),
+                    ['stats' => $stats[$household->id] ?? [
+                        'shopping_items' => 0,
+                        'recipes' => 0,
+                        'expenses_total' => 0.0,
+                    ]],
+                ))
+                ->values()
+                ->all(),
         ]);
     }
 
@@ -617,6 +631,7 @@ final class HouseholdController extends Controller
                 name: $validated['name'],
                 description: $validated['description'] ?? null,
                 color: $validated['color'] ?? null,
+                icon: $validated['icon'] ?? null,
                 image: $request->file('image'),
                 removeImage: (bool) ($validated['remove_image'] ?? false),
                 modules: $validated['modules'] ?? null,
@@ -902,6 +917,7 @@ final class HouseholdController extends Controller
             name: $validated['name'],
             description: $validated['description'] ?? null,
             color: $validated['color'] ?? null,
+            icon: $validated['icon'] ?? null,
             image: $request->file('image'),
             removeImage: (bool) ($validated['remove_image'] ?? false),
             modules: $validated['modules'] ?? null,

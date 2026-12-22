@@ -15,6 +15,7 @@ final readonly class UpdateHouseholdSettingsData
         public string $name,
         public ?string $description = null,
         public ?string $color = null,
+        public ?string $icon = null,
         public ?UploadedFile $image = null,
         public bool $removeImage = false,
         public ?array $modules = null,

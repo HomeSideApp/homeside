@@ -35,6 +35,7 @@ use Illuminate\Support\Str;
  * @property string|null $description The description of the household.
  * @property string|null $image_url The URL of the household image.
  * @property string|null $color The color of the household.
+ * @property string|null $icon The allowlisted icon key of the household, if any.
  * @property Carbon|null $created_at The timestamp when the household was created.
  * @property Carbon|null $updated_at The timestamp when the household was last updated.
  *
@@ -60,7 +61,21 @@ class Household extends Model
     /** @use HasFactory<HouseholdFactory> */
     use HasFactory, HasUuids;
 
-    protected $fillable = ['name', 'invite_code', 'settings', 'created_by', 'owner_id', 'description', 'image_url', 'color'];
+    /**
+     * Allowlisted icon keys for a household.
+     *
+     * @var list<string>
+     */
+    public const array ICON_KEYS = [
+        'home',
+        'tent-tree',
+        'building-2',
+        'mountain',
+        'trees',
+        'sparkles',
+    ];
+
+    protected $fillable = ['name', 'invite_code', 'settings', 'created_by', 'owner_id', 'description', 'image_url', 'color', 'icon'];
 
     protected static function booted(): void
     {

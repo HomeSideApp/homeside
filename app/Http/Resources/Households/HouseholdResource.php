@@ -6,6 +6,7 @@ use App\Enums\HouseholdModule;
 use App\Enums\HouseholdRole;
 use App\Models\Household;
 use App\Models\HouseholdModule as HouseholdModuleModel;
+use App\Models\Tag;
 use App\Support\HouseholdAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -32,6 +33,7 @@ final class HouseholdResource extends JsonResource
             'name' => $this->name,
             'description' => $this->description,
             'color' => $this->color,
+            'icon' => $this->icon,
             'image_url' => $this->image_url
                 ? route($request->routeIs('api.v1.*') ? 'api.v1.households.image' : 'households.image', $this->id)
                 : null,
@@ -51,6 +53,14 @@ final class HouseholdResource extends JsonResource
                         && $module->enabled
                 ),
             ),
+            'tags' => $this->whenLoaded('tags', fn (): array => $this->tags
+                ->map(fn (Tag $tag): array => [
+                    'id' => $tag->id,
+                    'name' => $tag->localized('name') ?? $tag->name,
+                    'slug' => $tag->slug,
+                ])
+                ->values()
+                ->all()),
             'members_count' => $this->whenCounted('members'),
             'members' => HouseholdMemberResource::collection($this->whenLoaded('members')),
             'pending_invitations' => HouseholdInvitationResource::collection($this->whenLoaded('pendingInvitations')),
