@@ -11,8 +11,12 @@ import {
     AlertCircle,
     ArrowLeft,
     Check,
+    CheckCircle2,
+    Clock,
     Copy,
     Link as LinkIcon,
+    Lock,
+    LogOut,
     Mail,
     RefreshCw,
     Trash2,
@@ -22,10 +26,11 @@ import { computed, ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import HouseholdAccessForm from '@/components/households/HouseholdAccessForm.vue';
+import HouseholdInviteForm from '@/components/households/HouseholdInviteForm.vue';
 import HouseholdModulesForm from '@/components/households/HouseholdModulesForm.vue';
 import HouseholdSettingsForm from '@/components/households/HouseholdSettingsForm.vue';
 import HouseholdTagsForm from '@/components/households/HouseholdTagsForm.vue';
-import InviteDialog from '@/components/households/InviteDialog.vue';
+import { HOUSEHOLD_AREAS } from '@/components/households/memberAccess';
 import MemberList from '@/components/households/MemberList.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -48,17 +53,22 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { destroy } from '@/routes/households';
+import { cancel as cancelInvitationRoute } from '@/routes/households/invitations';
 import {
     store as storeInviteLink,
     destroy as destroyInviteLink,
 } from '@/routes/households/invite-links';
-import type { HouseholdModule, HouseholdTag } from '@/types';
+import type {
+    HouseholdInvitation,
+    HouseholdModule,
+    HouseholdTag,
+} from '@/types';
 import type {
     HouseholdAccessProfile,
     HouseholdModuleAccess,
 } from '@/types/household-access';
 
-const { t, d } = useI18n();
+const { t, d, locale } = useI18n();
 
 type WarningData = {
     module: string;
@@ -74,6 +84,8 @@ type InviteLink = {
     id: string;
     token: string;
     url: string;
+    access_profile?: HouseholdAccessProfile;
+    module_access?: HouseholdModuleAccess;
     expires_at: string | null;
     max_uses: number | null;
     uses_count: number;
@@ -129,6 +141,9 @@ const props = defineProps<{
     warnings: WarningData[];
     default_split_type?: 'equal' | 'fixed' | 'percentage';
     invite_links?: InviteLink[];
+    invitations?: HouseholdInvitation[];
+    can_manage?: boolean;
+    role?: 'admin' | 'member';
 }>();
 
 watchEffect(() => {
@@ -152,20 +167,42 @@ const economyEnabled = computed(
 const page = usePage();
 const currentUserId = computed(() => (page.props.auth.user as any)?.id);
 const members = computed(() => props.household.members ?? []);
-const pendingInvitations = computed(
-    () => props.household.pending_invitations ?? [],
-);
-const isAdmin = computed(() =>
+const isAdminMember = computed(() =>
     members.value.some(
         (member) =>
             member.user.id === currentUserId.value && member.role === 'admin',
     ),
 );
+const canManage = computed(() => props.can_manage ?? isAdminMember.value);
 const isOwner = computed(
     () =>
         props.household.owner_id !== undefined &&
         props.household.owner_id === currentUserId.value,
 );
+const adminCount = computed(
+    () => members.value.filter((member) => member.role === 'admin').length,
+);
+const isSoleAdminWithOthers = computed(
+    () => canManage.value && adminCount.value === 1 && members.value.length > 1,
+);
+
+const invitations = computed<HouseholdInvitation[]>(() => {
+    if (props.invitations) {
+        return props.invitations;
+    }
+
+    return (props.household.pending_invitations ?? []).map((invitation) => ({
+        id: invitation.id,
+        email: invitation.email,
+        status: 'pending',
+        status_label: invitation.status_label,
+        access_profile: 'member',
+        module_access: { ...page.props.householdAccessDefaults.member },
+        expires_at: invitation.expires_at,
+        accepted_at: null,
+        created_at: invitation.created_at,
+    }));
+});
 
 const flashWarnings = computed(
     () => (page.props.flash as any)?.warnings as WarningData[] | undefined,
@@ -249,10 +286,108 @@ function regenerateInviteCode(): void {
     );
 }
 
+const resendingId = ref<string | null>(null);
+
+function resendInvitation(invitation: HouseholdInvitation): void {
+    if (resendingId.value) {
+        return;
+    }
+
+    resendingId.value = invitation.id;
+    router.post(
+        `/households/${props.household.id}/invitations/${invitation.id}/resend`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                resendingId.value = null;
+            },
+        },
+    );
+}
+
 function cancelInvitation(invitationId: string): void {
-    router.delete(`/households/invitations/${invitationId}`, {
+    router.delete(cancelInvitationRoute.url(invitationId), {
         preserveScroll: true,
     });
+}
+
+function relativeTime(iso: string): string {
+    const date = new Date(iso);
+
+    if (Number.isNaN(date.getTime())) {
+        return '';
+    }
+
+    const diffMs = date.getTime() - Date.now();
+    const absDiff = Math.abs(diffMs);
+    const formatter = new Intl.RelativeTimeFormat(locale.value, {
+        numeric: 'auto',
+    });
+    const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+        ['year', 31536000000],
+        ['month', 2592000000],
+        ['day', 86400000],
+        ['hour', 3600000],
+        ['minute', 60000],
+    ];
+
+    for (const [unit, milliseconds] of units) {
+        if (absDiff >= milliseconds) {
+            return formatter.format(Math.round(diffMs / milliseconds), unit);
+        }
+    }
+
+    return formatter.format(0, 'day');
+}
+
+function invitationCaption(invitation: HouseholdInvitation): string {
+    if (invitation.status === 'accepted') {
+        const date = invitation.accepted_at ?? invitation.created_at;
+
+        return t('households.settings.acceptedOn', {
+            date: date ? d(new Date(date), 'short') : '',
+        });
+    }
+
+    return t('households.settings.sentAgo', {
+        time: relativeTime(invitation.created_at),
+    });
+}
+
+function invitationStatusLabel(status: string): string {
+    return t(`households.settings.invitationStatuses.${status}`);
+}
+
+function splitTypeLabel(value: string): string {
+    if (value === 'percentage') {
+        return t('economy.ui.splitPercentage');
+    }
+
+    if (value === 'fixed') {
+        return t('economy.ui.splitFixed');
+    }
+
+    return t('economy.ui.splitEqual');
+}
+
+function accessProfileLabel(profile?: string): string {
+    const key =
+        profile && ['admin', 'member', 'buyer', 'reader'].includes(profile)
+            ? profile
+            : 'member';
+
+    return t(`households.access.profiles.${key}`);
+}
+
+function linkModuleAccess(link: InviteLink): HouseholdModuleAccess {
+    return link.module_access ?? page.props.householdAccessDefaults.member;
+}
+
+function levelChipClass(level: string): string {
+    return level === 'none'
+        ? 'bg-muted text-muted-foreground'
+        : 'bg-secondary text-secondary-foreground';
 }
 
 const linkForm = useForm('post', storeInviteLink.url(props.household.id), {
@@ -307,6 +442,53 @@ function confirmDelete(): void {
         },
     });
 }
+
+const showLeaveDialog = ref(false);
+const leaving = ref(false);
+const leaveError = ref<string | null>(null);
+
+function openLeaveDialog(): void {
+    leaveError.value = null;
+    showLeaveDialog.value = true;
+}
+
+function confirmLeave(): void {
+    leaving.value = true;
+    leaveError.value = null;
+    router.post(
+        `/households/${props.household.id}/leave`,
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                showLeaveDialog.value = false;
+            },
+            onError: (errors) => {
+                const first = Object.values(errors)[0];
+                leaveError.value =
+                    typeof first === 'string'
+                        ? first
+                        : t('households.settings.leaveFailed');
+            },
+            onFinish: () => {
+                leaving.value = false;
+            },
+        },
+    );
+}
+
+const leaveTitle = computed(() =>
+    isSoleAdminWithOthers.value
+        ? t('households.settings.leaveBlockedTitle')
+        : t('households.settings.leaveTitle', { name: props.household.name }),
+);
+const leaveDescription = computed(() =>
+    isSoleAdminWithOthers.value
+        ? t('households.settings.leaveBlockedDescription', {
+              name: props.household.name,
+          })
+        : t('households.settings.leaveDescription'),
+);
 </script>
 
 <template>
@@ -344,18 +526,25 @@ function confirmDelete(): void {
             </div>
 
             <div class="flex items-center gap-3 sm:shrink-0">
-                <Button variant="outline" as-child>
+                <template v-if="canManage">
+                    <Button variant="outline" as-child>
+                        <Link href="/households">
+                            {{ t('common.actions.cancel') }}
+                        </Link>
+                    </Button>
+                    <Button
+                        type="submit"
+                        form="household-settings-form"
+                        :disabled="form.processing"
+                    >
+                        <Check aria-hidden="true" />
+                        {{ t('households.settings.save') }}
+                    </Button>
+                </template>
+                <Button v-else variant="outline" as-child>
                     <Link href="/households">
-                        {{ t('common.actions.cancel') }}
+                        {{ t('households.settings.back') }}
                     </Link>
-                </Button>
-                <Button
-                    type="submit"
-                    form="household-settings-form"
-                    :disabled="form.processing"
-                >
-                    <Check aria-hidden="true" />
-                    {{ t('households.settings.save') }}
                 </Button>
             </div>
         </header>
@@ -381,6 +570,36 @@ function confirmDelete(): void {
                 </AlertDescription>
             </Alert>
 
+            <!-- Member read-only banner -->
+            <div
+                v-if="!canManage"
+                role="status"
+                class="flex flex-col gap-3 rounded-lg border border-border bg-secondary/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+            >
+                <div class="flex min-w-0 items-center gap-3">
+                    <div
+                        class="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground"
+                    >
+                        <Lock class="size-4" aria-hidden="true" />
+                    </div>
+                    <div class="min-w-0">
+                        <p class="font-label text-label-md text-foreground">
+                            {{ t('households.settings.readOnlyTitle') }}
+                        </p>
+                        <p
+                            class="font-caption text-caption text-muted-foreground"
+                        >
+                            {{ t('households.settings.readOnlyDescription') }}
+                        </p>
+                    </div>
+                </div>
+                <span
+                    class="inline-flex shrink-0 items-center rounded-full border border-border bg-card px-2.5 py-1 font-caption text-caption text-muted-foreground"
+                >
+                    {{ t('households.settings.readOnlyRole') }}
+                </span>
+            </div>
+
             <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
                 <form
                     id="household-settings-form"
@@ -393,6 +612,7 @@ function confirmDelete(): void {
                         :image-removed="imageRemoved"
                         :validate="validateField"
                         :validate-files="form.validateFiles"
+                        :readonly="!canManage"
                         @update:image-preview="(val) => (imagePreview = val)"
                         @update:image-removed="(val) => (imageRemoved = val)"
                     />
@@ -401,12 +621,21 @@ function confirmDelete(): void {
                         :form="form"
                         :modules="modules"
                         :validate="validateField"
+                        :readonly="!canManage"
+                        :description="
+                            canManage
+                                ? t('households.modules.description')
+                                : t(
+                                      'households.settings.modulesReadOnlyDescription',
+                                  )
+                        "
                     />
 
                     <HouseholdTagsForm
                         :form="form"
                         :available-tags="available_tags"
                         :validate="validateField"
+                        :readonly="!canManage"
                     />
 
                     <!-- Economy module defaults -->
@@ -422,40 +651,62 @@ function confirmDelete(): void {
                             </CardDescription>
                         </CardHeader>
                         <CardContent class="flex flex-col gap-2">
-                            <Label for="default-split-type">
-                                {{ t('economy.ui.splitType') }}
-                            </Label>
-                            <Select
-                                v-model="form.default_split_type"
-                                @update:model-value="
-                                    form.validate('default_split_type')
-                                "
-                            >
-                                <SelectTrigger id="default-split-type">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectGroup>
-                                        <SelectItem value="equal">
-                                            {{ t('economy.ui.splitEqual') }}
-                                        </SelectItem>
-                                        <SelectItem value="percentage">
-                                            {{
-                                                t('economy.ui.splitPercentage')
-                                            }}
-                                        </SelectItem>
-                                        <SelectItem value="fixed">
-                                            {{ t('economy.ui.splitFixed') }}
-                                        </SelectItem>
-                                    </SelectGroup>
-                                </SelectContent>
-                            </Select>
-                            <p
-                                v-if="form.errors.default_split_type"
-                                class="text-sm text-destructive"
-                            >
-                                {{ form.errors.default_split_type }}
-                            </p>
+                            <template v-if="canManage">
+                                <Label for="default-split-type">
+                                    {{ t('economy.ui.splitType') }}
+                                </Label>
+                                <Select
+                                    v-model="form.default_split_type"
+                                    @update:model-value="
+                                        form.validate('default_split_type')
+                                    "
+                                >
+                                    <SelectTrigger id="default-split-type">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectGroup>
+                                            <SelectItem value="equal">
+                                                {{ t('economy.ui.splitEqual') }}
+                                            </SelectItem>
+                                            <SelectItem value="percentage">
+                                                {{
+                                                    t(
+                                                        'economy.ui.splitPercentage',
+                                                    )
+                                                }}
+                                            </SelectItem>
+                                            <SelectItem value="fixed">
+                                                {{ t('economy.ui.splitFixed') }}
+                                            </SelectItem>
+                                        </SelectGroup>
+                                    </SelectContent>
+                                </Select>
+                                <p
+                                    v-if="form.errors.default_split_type"
+                                    class="text-sm text-destructive"
+                                >
+                                    {{ form.errors.default_split_type }}
+                                </p>
+                            </template>
+                            <template v-else>
+                                <span
+                                    class="font-label text-label-md text-foreground"
+                                >
+                                    {{ t('economy.ui.splitType') }}
+                                </span>
+                                <div
+                                    class="flex h-10 w-full items-center justify-between rounded-md border border-input bg-secondary/50 px-3 font-body text-body-sm text-foreground"
+                                >
+                                    <span>{{
+                                        splitTypeLabel(form.default_split_type)
+                                    }}</span>
+                                    <Lock
+                                        class="size-4 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                </div>
+                            </template>
                         </CardContent>
                     </Card>
                 </form>
@@ -477,10 +728,15 @@ function confirmDelete(): void {
                                     </CardTitle>
                                     <CardDescription>
                                         {{
-                                            t(
-                                                'households.settings.membersDescription',
-                                                { name: household.name },
-                                            )
+                                            canManage
+                                                ? t(
+                                                      'households.settings.membersDescription',
+                                                      { name: household.name },
+                                                  )
+                                                : t(
+                                                      'households.settings.membersReadOnlyDescription',
+                                                      { name: household.name },
+                                                  )
                                         }}
                                     </CardDescription>
                                 </div>
@@ -501,14 +757,14 @@ function confirmDelete(): void {
                                 :members="members"
                                 :current-user-id="currentUserId"
                                 :household-id="household.id"
-                                :is-admin="isAdmin"
+                                :is-admin="canManage"
                                 :owner-id="household.owner_id"
                             />
                         </CardContent>
                     </Card>
 
                     <!-- Invitations and access -->
-                    <Card>
+                    <Card id="invitations">
                         <CardHeader>
                             <div
                                 class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
@@ -523,9 +779,13 @@ function confirmDelete(): void {
                                     </CardTitle>
                                     <CardDescription>
                                         {{
-                                            t(
-                                                'households.settings.invitesDescription',
-                                            )
+                                            canManage
+                                                ? t(
+                                                      'households.settings.invitesDescription',
+                                                  )
+                                                : t(
+                                                      'households.settings.invitesReadOnlyDescription',
+                                                  )
                                         }}
                                     </CardDescription>
                                 </div>
@@ -564,6 +824,7 @@ function confirmDelete(): void {
                                         }}
                                     </Button>
                                     <Button
+                                        v-if="canManage"
                                         type="button"
                                         variant="outline"
                                         size="icon-sm"
@@ -585,18 +846,12 @@ function confirmDelete(): void {
                             </div>
                         </CardHeader>
                         <CardContent class="flex flex-col gap-5">
-                            <div v-if="isAdmin" class="flex items-center gap-3">
-                                <InviteDialog
-                                    :household-id="household.id"
-                                    trigger-variant="default"
-                                    trigger-size="default"
-                                />
-                            </div>
+                            <HouseholdInviteForm
+                                v-if="canManage"
+                                :household-id="household.id"
+                            />
 
-                            <div
-                                v-if="pendingInvitations.length > 0"
-                                class="flex flex-col gap-2"
-                            >
+                            <div class="flex flex-col gap-2">
                                 <span
                                     class="font-label text-label-md text-foreground"
                                 >
@@ -607,73 +862,231 @@ function confirmDelete(): void {
                                     }}
                                 </span>
                                 <ul
+                                    v-if="invitations.length > 0"
                                     class="flex flex-col divide-y divide-border"
                                 >
                                     <li
-                                        v-for="invitation in pendingInvitations"
+                                        v-for="invitation in invitations"
                                         :key="invitation.id"
-                                        class="flex flex-col gap-3 py-3.5 first:pt-1 sm:flex-row sm:items-center sm:justify-between"
+                                        class="flex flex-col gap-3 py-3.5 first:pt-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                                     >
-                                        <div
-                                            class="flex min-w-0 items-center gap-3"
-                                        >
-                                            <Mail
-                                                class="size-4 shrink-0 text-muted-foreground"
-                                                aria-hidden="true"
-                                            />
-                                            <div class="min-w-0">
-                                                <p
-                                                    class="truncate font-body text-body-sm text-foreground"
-                                                >
-                                                    {{ invitation.email }}
-                                                </p>
-                                                <p
-                                                    class="font-caption text-caption text-muted-foreground"
-                                                >
-                                                    {{
-                                                        t(
-                                                            'households.show.expiresAt',
-                                                            {
-                                                                date: d(
-                                                                    new Date(
-                                                                        invitation.expires_at,
-                                                                    ),
-                                                                    'short',
-                                                                ),
-                                                            },
-                                                        )
-                                                    }}
-                                                </p>
-                                            </div>
-                                        </div>
-                                        <div
-                                            class="flex shrink-0 items-center gap-2"
-                                        >
-                                            <Badge variant="secondary">
-                                                {{ invitation.status_label }}
-                                            </Badge>
-                                            <Button
-                                                v-if="isAdmin"
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                :aria-label="`${t('households.show.cancelInvitation')}: ${invitation.email}`"
-                                                @click="
-                                                    cancelInvitation(
-                                                        invitation.id,
-                                                    )
-                                                "
+                                        <div class="min-w-0">
+                                            <p
+                                                class="truncate font-body text-body-sm text-foreground"
                                             >
-                                                <X aria-hidden="true" />
+                                                {{ invitation.email }}
+                                            </p>
+                                            <p
+                                                class="font-caption text-caption text-muted-foreground"
+                                            >
                                                 {{
-                                                    t(
-                                                        'households.settings.revokeInvitation',
+                                                    invitationCaption(
+                                                        invitation,
                                                     )
                                                 }}
-                                            </Button>
+                                            </p>
+                                        </div>
+                                        <div
+                                            class="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3"
+                                        >
+                                            <span
+                                                v-if="
+                                                    invitation.status ===
+                                                    'pending'
+                                                "
+                                                class="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 font-caption text-caption text-warning-foreground dark:text-accent-foreground"
+                                            >
+                                                <Clock
+                                                    class="size-3"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>
+                                                    {{
+                                                        invitationStatusLabel(
+                                                            invitation.status,
+                                                        )
+                                                    }}
+                                                </span>
+                                            </span>
+                                            <span
+                                                v-else-if="
+                                                    invitation.status ===
+                                                    'expired'
+                                                "
+                                                class="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 font-caption text-caption text-muted-foreground"
+                                            >
+                                                <AlertCircle
+                                                    class="size-3"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>
+                                                    {{
+                                                        invitationStatusLabel(
+                                                            invitation.status,
+                                                        )
+                                                    }}
+                                                </span>
+                                            </span>
+                                            <span
+                                                v-else
+                                                class="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-caption text-caption text-accent-foreground"
+                                            >
+                                                <CheckCircle2
+                                                    class="size-3"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>
+                                                    {{
+                                                        invitationStatusLabel(
+                                                            invitation.status,
+                                                        )
+                                                    }}
+                                                </span>
+                                            </span>
+
+                                            <template
+                                                v-if="
+                                                    canManage &&
+                                                    invitation.status ===
+                                                        'pending'
+                                                "
+                                            >
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    :disabled="
+                                                        resendingId ===
+                                                        invitation.id
+                                                    "
+                                                    :aria-label="
+                                                        t(
+                                                            'households.settings.resendLabel',
+                                                            {
+                                                                email: invitation.email,
+                                                            },
+                                                        )
+                                                    "
+                                                    @click="
+                                                        resendInvitation(
+                                                            invitation,
+                                                        )
+                                                    "
+                                                >
+                                                    <Mail aria-hidden="true" />
+                                                    {{
+                                                        t(
+                                                            'households.settings.resendInvitation',
+                                                        )
+                                                    }}
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    class="text-destructive hover:text-destructive"
+                                                    :aria-label="
+                                                        t(
+                                                            'households.settings.cancelInvitationLabel',
+                                                            {
+                                                                email: invitation.email,
+                                                            },
+                                                        )
+                                                    "
+                                                    @click="
+                                                        cancelInvitation(
+                                                            invitation.id,
+                                                        )
+                                                    "
+                                                >
+                                                    <X aria-hidden="true" />
+                                                    {{
+                                                        t(
+                                                            'households.settings.revokeInvitation',
+                                                        )
+                                                    }}
+                                                </Button>
+                                            </template>
+                                            <template
+                                                v-else-if="
+                                                    canManage &&
+                                                    invitation.status ===
+                                                        'expired'
+                                                "
+                                            >
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    :disabled="
+                                                        resendingId ===
+                                                        invitation.id
+                                                    "
+                                                    :aria-label="
+                                                        t(
+                                                            'households.settings.resendLabel',
+                                                            {
+                                                                email: invitation.email,
+                                                            },
+                                                        )
+                                                    "
+                                                    @click="
+                                                        resendInvitation(
+                                                            invitation,
+                                                        )
+                                                    "
+                                                >
+                                                    <RefreshCw
+                                                        aria-hidden="true"
+                                                    />
+                                                    {{
+                                                        t(
+                                                            'households.settings.resendInvitation',
+                                                        )
+                                                    }}
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    class="text-muted-foreground"
+                                                    :aria-label="
+                                                        t(
+                                                            'households.settings.deleteInvitationLabel',
+                                                            {
+                                                                email: invitation.email,
+                                                            },
+                                                        )
+                                                    "
+                                                    @click="
+                                                        cancelInvitation(
+                                                            invitation.id,
+                                                        )
+                                                    "
+                                                >
+                                                    <Trash2
+                                                        aria-hidden="true"
+                                                    />
+                                                    {{
+                                                        t(
+                                                            'households.settings.deleteInvitation',
+                                                        )
+                                                    }}
+                                                </Button>
+                                            </template>
                                         </div>
                                     </li>
                                 </ul>
+                                <p
+                                    v-else
+                                    class="font-body text-body-sm text-muted-foreground"
+                                >
+                                    {{
+                                        t(
+                                            'households.settings.invitationsEmpty',
+                                        )
+                                    }}
+                                </p>
                             </div>
                         </CardContent>
                     </Card>
@@ -686,14 +1099,19 @@ function confirmDelete(): void {
                             </CardTitle>
                             <CardDescription>
                                 {{
-                                    t(
-                                        'households.settings.inviteLinksDescription',
-                                    )
+                                    canManage
+                                        ? t(
+                                              'households.settings.inviteLinksDescription',
+                                          )
+                                        : t(
+                                              'households.settings.inviteLinksReadOnlyDescription',
+                                          )
                                 }}
                             </CardDescription>
                         </CardHeader>
                         <CardContent class="flex flex-col gap-5">
                             <form
+                                v-if="canManage"
                                 class="flex flex-col gap-4 rounded-md border border-border bg-background p-4"
                                 @submit.prevent="createLink"
                             >
@@ -795,11 +1213,16 @@ function confirmDelete(): void {
                                 <li
                                     v-for="link in invite_links"
                                     :key="link.id"
-                                    class="flex flex-col gap-2 py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between"
+                                    class="flex flex-col gap-2 py-3 first:pt-0 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
                                 >
-                                    <div class="min-w-0">
+                                    <div class="flex min-w-0 flex-col gap-1.5">
                                         <p
-                                            class="truncate font-code text-code text-foreground"
+                                            class="truncate font-code text-code"
+                                            :class="
+                                                link.revoked_at
+                                                    ? 'text-muted-foreground'
+                                                    : 'text-foreground'
+                                            "
                                         >
                                             {{ link.url }}
                                         </p>
@@ -841,6 +1264,56 @@ function confirmDelete(): void {
                                                           )
                                             }}
                                         </p>
+                                        <div
+                                            class="flex flex-wrap items-center gap-1.5"
+                                        >
+                                            <span
+                                                class="inline-flex items-center rounded px-2 py-0.5 font-caption text-caption"
+                                                :class="
+                                                    link.revoked_at
+                                                        ? 'bg-muted text-muted-foreground'
+                                                        : 'bg-accent text-accent-foreground'
+                                                "
+                                            >
+                                                {{
+                                                    t(
+                                                        'households.settings.linkProfileChip',
+                                                        {
+                                                            profile:
+                                                                accessProfileLabel(
+                                                                    link.access_profile,
+                                                                ),
+                                                        },
+                                                    )
+                                                }}
+                                            </span>
+                                            <span
+                                                v-for="area in HOUSEHOLD_AREAS"
+                                                :key="area"
+                                                class="inline-flex items-center rounded px-2 py-0.5 font-caption text-caption"
+                                                :class="
+                                                    levelChipClass(
+                                                        linkModuleAccess(link)[
+                                                            area
+                                                        ],
+                                                    )
+                                                "
+                                            >
+                                                {{
+                                                    t(
+                                                        'households.members.permissionChip',
+                                                        {
+                                                            area: t(
+                                                                `households.access.areas.${area}`,
+                                                            ),
+                                                            level: t(
+                                                                `households.access.levels.${linkModuleAccess(link)[area]}`,
+                                                            ),
+                                                        },
+                                                    )
+                                                }}
+                                            </span>
+                                        </div>
                                     </div>
                                     <div
                                         class="flex shrink-0 items-center gap-2"
@@ -863,7 +1336,7 @@ function confirmDelete(): void {
                                             }}
                                         </Button>
                                         <Button
-                                            v-if="!link.revoked_at"
+                                            v-if="canManage && !link.revoked_at"
                                             type="button"
                                             variant="outline"
                                             size="sm"
@@ -890,7 +1363,6 @@ function confirmDelete(): void {
 
                     <!-- Danger zone -->
                     <section
-                        v-if="isOwner"
                         class="flex flex-col gap-4 rounded-lg border border-destructive bg-card p-6 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
                     >
                         <div class="flex min-w-0 flex-col gap-1">
@@ -903,21 +1375,46 @@ function confirmDelete(): void {
                                 class="font-body text-body-sm text-muted-foreground"
                             >
                                 {{
-                                    t(
-                                        'households.settings.dangerZoneDescription',
-                                    )
+                                    canManage
+                                        ? t(
+                                              'households.settings.dangerZoneDescription',
+                                          )
+                                        : t(
+                                              'households.settings.dangerZoneMemberDescription',
+                                          )
                                 }}
                             </p>
                         </div>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            class="shrink-0"
-                            @click="showDeleteDialog = true"
-                        >
-                            <Trash2 aria-hidden="true" />
-                            {{ t('households.settings.deleteHousehold') }}
-                        </Button>
+                        <div class="flex shrink-0 flex-wrap items-center gap-3">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                :class="
+                                    canManage
+                                        ? ''
+                                        : 'border-destructive text-destructive hover:text-destructive'
+                                "
+                                @click="openLeaveDialog"
+                            >
+                                <LogOut aria-hidden="true" />
+                                {{
+                                    canManage
+                                        ? t('households.settings.leave')
+                                        : t(
+                                              'households.settings.leaveHousehold',
+                                          )
+                                }}
+                            </Button>
+                            <Button
+                                v-if="canManage && isOwner"
+                                type="button"
+                                variant="destructive"
+                                @click="showDeleteDialog = true"
+                            >
+                                <Trash2 aria-hidden="true" />
+                                {{ t('households.settings.deleteHousehold') }}
+                            </Button>
+                        </div>
                     </section>
                 </div>
             </div>
@@ -940,5 +1437,17 @@ function confirmDelete(): void {
         :processing="deleting"
         @update:open="showDeleteDialog = $event"
         @confirm="confirmDelete"
+    />
+
+    <ConfirmDialog
+        :open="showLeaveDialog"
+        :title="leaveTitle"
+        :description="leaveDescription"
+        :confirm-label="t('households.settings.leaveConfirm')"
+        :processing="leaving"
+        :hide-confirm="isSoleAdminWithOthers"
+        :error="leaveError"
+        @update:open="showLeaveDialog = $event"
+        @confirm="confirmLeave"
     />
 </template>

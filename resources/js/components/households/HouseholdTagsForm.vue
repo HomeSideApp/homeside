@@ -17,14 +17,20 @@ import type { HouseholdTag } from '@/types';
 
 const { t } = useI18n();
 
-const props = defineProps<{
-    form: {
-        tags: string[];
-    };
-    availableTags: HouseholdTag[];
-    /** Precognition hook owned by the page that submits the form. */
-    validate: (field?: string) => void;
-}>();
+const props = withDefaults(
+    defineProps<{
+        form: {
+            tags: string[];
+        };
+        availableTags: HouseholdTag[];
+        readonly?: boolean;
+        /** Precognition hook owned by the page that submits the form. */
+        validate: (field?: string) => void;
+    }>(),
+    {
+        readonly: false,
+    },
+);
 
 const form = toRef(props, 'form');
 
@@ -72,6 +78,7 @@ function handleTagKeydown(event: KeyboardEvent) {
                 >
                     <span>{{ tag }}</span>
                     <button
+                        v-if="!readonly"
                         type="button"
                         :aria-label="`${t('households.tags.remove')}: ${tag}`"
                         class="rounded-full p-0.5 text-muted-foreground hover:text-foreground"
@@ -86,7 +93,7 @@ function handleTagKeydown(event: KeyboardEvent) {
                 {{ t('households.tags.empty') }}
             </div>
 
-            <div v-if="availableTags.length > 0">
+            <div v-if="!readonly && availableTags.length > 0">
                 <Label class="mb-2 block">
                     {{ t('households.tags.available') }}
                 </Label>
@@ -104,7 +111,7 @@ function handleTagKeydown(event: KeyboardEvent) {
                 </div>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div v-if="!readonly" class="flex items-center gap-2">
                 <Input
                     id="new-tag"
                     v-model="newTag"

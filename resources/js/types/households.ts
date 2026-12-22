@@ -1,3 +1,8 @@
+import type {
+    HouseholdAccessProfile,
+    HouseholdModuleAccess,
+} from './household-access';
+
 export interface HouseholdModule {
     module: string;
     label: string;
@@ -31,4 +36,18 @@ export interface HouseholdStats {
 export interface HouseholdSummary {
     id: string;
     name: string;
+}
+
+export type HouseholdInvitationStatus = 'pending' | 'accepted' | 'expired';
+
+export interface HouseholdInvitation {
+    id: string;
+    email: string;
+    status: HouseholdInvitationStatus;
+    status_label: string;
+    access_profile: HouseholdAccessProfile;
+    module_access: HouseholdModuleAccess;
+    expires_at: string | null;
+    accepted_at: string | null;
+    created_at: string;
 }

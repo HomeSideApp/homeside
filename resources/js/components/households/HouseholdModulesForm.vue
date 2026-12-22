@@ -26,14 +26,22 @@ type WarningData = {
 
 const { t } = useI18n();
 
-const props = defineProps<{
-    form: {
-        modules: Record<string, boolean>;
-    };
-    modules: HouseholdModule[];
-    /** Precognition hook owned by the page that submits the form. */
-    validate: (field?: string) => void;
-}>();
+const props = withDefaults(
+    defineProps<{
+        form: {
+            modules: Record<string, boolean>;
+        };
+        modules: HouseholdModule[];
+        description?: string;
+        readonly?: boolean;
+        /** Precognition hook owned by the page that submits the form. */
+        validate: (field?: string) => void;
+    }>(),
+    {
+        description: undefined,
+        readonly: false,
+    },
+);
 
 const form = toRef(props, 'form');
 
@@ -120,7 +128,7 @@ const currentWarnings = computed(() => {
                 <div class="flex flex-col gap-1">
                     <CardTitle>{{ t('households.modules.title') }}</CardTitle>
                     <CardDescription>
-                        {{ t('households.modules.description') }}
+                        {{ description ?? t('households.modules.description') }}
                     </CardDescription>
                 </div>
                 <Badge variant="secondary" class="shrink-0 tabular-nums">
@@ -160,7 +168,21 @@ const currentWarnings = computed(() => {
                             </p>
                         </div>
                     </div>
+                    <Badge
+                        v-if="readonly"
+                        :variant="
+                            form.modules[mod.module] ? 'secondary' : 'outline'
+                        "
+                        class="shrink-0"
+                    >
+                        {{
+                            form.modules[mod.module]
+                                ? t('households.modules.enabled')
+                                : t('households.modules.disabled')
+                        }}
+                    </Badge>
                     <Switch
+                        v-else
                         :checked="form.modules[mod.module]"
                         :aria-label="`${t('households.modules.toggle')}: ${t(mod.label)}`"
                         @update:checked="
@@ -172,7 +194,7 @@ const currentWarnings = computed(() => {
 
             <!-- Warnings when toggling modules -->
             <Alert
-                v-if="currentWarnings.length > 0"
+                v-if="!readonly && currentWarnings.length > 0"
                 class="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
             >
                 <AlertCircle class="h-4 w-4" />

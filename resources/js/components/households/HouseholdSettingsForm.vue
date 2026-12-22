@@ -3,6 +3,11 @@ import { Check, ImagePlus, Trash2 } from '@lucide/vue';
 import { computed, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
+    HOUSEHOLD_COLORS,
+    householdColorKey,
+    householdColorValue,
+} from '@/components/households/householdColors';
+import {
     DEFAULT_HOUSEHOLD_ICON,
     HOUSEHOLD_ICON_OPTIONS,
     householdIconComponent,
@@ -16,17 +21,6 @@ import { Textarea } from '@/components/ui/textarea';
 import type { HouseholdIconKey } from '@/types';
 
 const { t } = useI18n();
-
-const HOUSEHOLD_COLORS = [
-    { value: '#1E6B63', key: 'sage' },
-    { value: '#B45339', key: 'terracotta' },
-    { value: '#3B5B8C', key: 'indigo' },
-    { value: '#9A6B26', key: 'amber' },
-    { value: '#7A4972', key: 'plum' },
-    { value: '#1F6E8C', key: 'ocean' },
-] as const;
-
-const DEFAULT_COLOR = HOUSEHOLD_COLORS[0].value;
 
 const props = withDefaults(
     defineProps<{
@@ -43,15 +37,19 @@ const props = withDefaults(
         showName?: boolean;
         showActiveBadge?: boolean;
         cardTitle?: string;
+        readonly?: boolean;
         /** Precognition hook owned by the page that submits the form. */
-        validate: (field?: string) => void;
+        validate?: (field?: string) => void;
         /** Opts the uploaded image into precognition: a plain `validate` cannot send it. */
-        validateFiles: () => void;
+        validateFiles?: () => void;
     }>(),
     {
         showName: true,
         showActiveBadge: true,
         cardTitle: undefined,
+        readonly: false,
+        validate: () => {},
+        validateFiles: () => {},
     },
 );
 
@@ -63,18 +61,12 @@ const emit = defineEmits<{
 }>();
 
 const selectedColorValue = computed(() =>
-    (form.value.color || DEFAULT_COLOR).toUpperCase(),
+    householdColorValue(form.value.color),
 );
 
-const selectedColorName = computed(() => {
-    const color = HOUSEHOLD_COLORS.find(
-        (item) => item.value.toUpperCase() === selectedColorValue.value,
-    );
-
-    return color
-        ? t(`households.form.colors.${color.key}`)
-        : form.value.color || t(`households.form.colors.sage`);
-});
+const selectedColorName = computed(() =>
+    t(`households.form.colors.${householdColorKey(form.value.color)}`),
+);
 
 const selectedIcon = computed<HouseholdIconKey>(() => {
     const icon = form.value.icon as HouseholdIconKey;
@@ -105,25 +97,25 @@ function onImageChange(event: Event) {
         emit('update:imagePreview', URL.createObjectURL(file));
     }
 
-    props.validateFiles();
-    props.validate('image');
+    props.validateFiles?.();
+    props.validate?.('image');
 }
 
 function removeImage() {
     form.value.image = null;
     emit('update:imageRemoved', true);
     emit('update:imagePreview', null);
-    props.validate('remove_image');
+    props.validate?.('remove_image');
 }
 
 function setColor(color: string): void {
     form.value.color = color;
-    props.validate('color');
+    props.validate?.('color');
 }
 
 function setIcon(icon: HouseholdIconKey): void {
     form.value.icon = icon;
-    props.validate('icon');
+    props.validate?.('icon');
 }
 </script>
 
@@ -143,7 +135,101 @@ function setIcon(icon: HouseholdIconKey): void {
                 </Badge>
             </div>
         </CardHeader>
-        <CardContent class="grid gap-5">
+        <CardContent v-if="readonly" class="grid gap-5">
+            <div v-if="showName !== false" class="flex flex-col gap-1">
+                <span class="font-label text-label-md text-foreground">
+                    {{ t('households.form.name') }}
+                </span>
+                <p class="font-body text-body-sm text-foreground">
+                    {{ form.name || '—' }}
+                </p>
+            </div>
+
+            <div class="flex flex-col gap-1">
+                <span class="font-label text-label-md text-foreground">
+                    {{ t('households.form.description') }}
+                </span>
+                <p
+                    class="font-body text-body-sm"
+                    :class="
+                        form.description
+                            ? 'text-foreground'
+                            : 'text-muted-foreground'
+                    "
+                >
+                    {{ form.description || '—' }}
+                </p>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+                <span class="font-label text-label-md text-foreground">
+                    {{ t('households.form.color') }}
+                </span>
+                <div class="flex items-center gap-2">
+                    <span
+                        class="size-4 shrink-0 rounded-full"
+                        :style="{ backgroundColor: selectedColorValue }"
+                        aria-hidden="true"
+                    />
+                    <span
+                        class="font-caption text-caption text-muted-foreground"
+                    >
+                        {{ selectedColorName }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+                <span class="font-label text-label-md text-foreground">
+                    {{ t('households.form.icon') }}
+                </span>
+                <div class="flex items-center gap-2 text-foreground">
+                    <component
+                        :is="selectedIconComponent"
+                        class="size-5"
+                        aria-hidden="true"
+                    />
+                    <span
+                        class="font-caption text-caption text-muted-foreground"
+                    >
+                        {{
+                            t(`households.form.icons.${selectedIconOption.key}`)
+                        }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-2.5">
+                <span class="font-label text-label-md text-foreground">
+                    {{ t('households.form.image') }}
+                </span>
+                <div
+                    class="aspect-video overflow-hidden rounded-md border border-border bg-secondary"
+                >
+                    <img
+                        v-if="imagePreview"
+                        :src="imagePreview"
+                        :alt="t('households.form.image')"
+                        class="h-full w-full object-cover"
+                    />
+                    <div
+                        v-else
+                        class="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground"
+                    >
+                        <component
+                            :is="selectedIconComponent"
+                            class="size-7"
+                            :style="{ color: selectedColorValue }"
+                            aria-hidden="true"
+                        />
+                        <span class="font-caption text-caption">
+                            {{ t('households.form.noImageHint') }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </CardContent>
+        <CardContent v-else class="grid gap-5">
             <Field
                 v-if="showName !== false"
                 :label="t('households.form.name')"

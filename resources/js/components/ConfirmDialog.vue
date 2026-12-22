@@ -20,10 +20,14 @@ type Props = {
     confirmLabel?: string;
     cancelLabel?: string;
     processing?: boolean;
+    hideConfirm?: boolean;
+    error?: string | null;
 };
 
 withDefaults(defineProps<Props>(), {
     processing: false,
+    hideConfirm: false,
+    error: null,
 });
 
 const emit = defineEmits<{
@@ -42,6 +46,13 @@ const { t } = useI18n();
                 <AlertDialogDescription v-if="description">
                     {{ description }}
                 </AlertDialogDescription>
+                <p
+                    v-if="error"
+                    class="font-body text-body-sm text-destructive"
+                    role="alert"
+                >
+                    {{ error }}
+                </p>
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel
@@ -52,6 +63,7 @@ const { t } = useI18n();
                     {{ cancelLabel ?? t('common.actions.cancel') }}
                 </AlertDialogCancel>
                 <AlertDialogAction
+                    v-if="!hideConfirm"
                     v-bind="$attrs"
                     class="h-10 bg-destructive px-4 text-destructive-foreground hover:bg-destructive hover:opacity-90"
                     :disabled="processing"

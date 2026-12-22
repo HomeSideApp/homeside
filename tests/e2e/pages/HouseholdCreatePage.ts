@@ -13,17 +13,20 @@ export class HouseholdCreatePage {
 
     async goto(): Promise<void> {
         await this.page.goto('/households/create');
+        await expect(
+            this.page.getByRole('heading', { name: 'Create household' }),
+        ).toBeVisible();
         await expect(this.submitButton()).toBeVisible();
     }
 
     submitButton() {
         return this.page.getByRole('button', {
-            name: 'Create household and continue',
+            name: 'Create household',
         });
     }
 
     nameInput() {
-        return this.page.getByPlaceholder('My household');
+        return this.page.getByLabel('Household name');
     }
 
     async fillName(name: string): Promise<void> {

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
-import { Plus, Settings } from '@lucide/vue';
+import { Plus, Settings, UserPlus } from '@lucide/vue';
 import { ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { formatMoney } from '@/components/dashboard/chartUtils';
 import { householdIconComponent } from '@/components/households/householdIcons';
-import InviteDialog from '@/components/households/InviteDialog.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -303,13 +302,18 @@ function submitJoinCode(): void {
                     <footer
                         class="flex items-center justify-end gap-2 border-t border-border px-6 pt-3 pb-6"
                     >
-                        <InviteDialog
+                        <Button
                             v-if="h.can_manage"
-                            :household-id="h.id"
-                            :trigger-label="t('households.index.invite')"
-                            trigger-variant="secondary"
-                            trigger-size="default"
-                        />
+                            variant="secondary"
+                            as-child
+                        >
+                            <Link
+                                :href="`/households/${h.id}/settings/edit#invitations`"
+                            >
+                                <UserPlus aria-hidden="true" />
+                                {{ t('households.index.invite') }}
+                            </Link>
+                        </Button>
                         <Button v-if="h.can_manage" variant="outline" as-child>
                             <Link :href="`/households/${h.id}/settings/edit`">
                                 <Settings aria-hidden="true" />

@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { Head, Link, router, setLayoutProps, usePage } from '@inertiajs/vue3';
-import { BookUser, Bot, Copy, Mail, Settings, Trash2, X } from '@lucide/vue';
+import {
+    BookUser,
+    Bot,
+    Copy,
+    Mail,
+    Settings,
+    Trash2,
+    UserPlus,
+    X,
+} from '@lucide/vue';
 import { computed, ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
-import InviteDialog from '@/components/households/InviteDialog.vue';
 import MemberList from '@/components/households/MemberList.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -234,7 +242,14 @@ function deleteHousehold() {
                 <h3 class="text-lg font-medium">
                     {{ t('households.show.members') }}
                 </h3>
-                <InviteDialog v-if="isAdmin" :household-id="household.id" />
+                <Button v-if="isAdmin" variant="outline" size="sm" as-child>
+                    <Link
+                        :href="`/households/${household.id}/settings/edit#invitations`"
+                    >
+                        <UserPlus aria-hidden="true" />
+                        {{ t('households.invite.trigger') }}
+                    </Link>
+                </Button>
             </div>
             <MemberList
                 :members="household.members"

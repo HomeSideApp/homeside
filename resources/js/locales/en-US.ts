@@ -352,13 +352,44 @@ export default {
         },
         create: {
             title: 'Create household',
+            breadcrumb: 'New household',
             description: 'Configure the basic details of your household',
             stepConfig: 'Configuration',
             stepAI: 'Artificial Intelligence',
             newHousehold: 'New household',
             householdName: 'Household name',
             householdNamePlaceholder: 'My household',
-            submit: 'Create household and continue',
+            namePlaceholder: 'E.g. Beach flat, country house…',
+            basicInfoSubtitle:
+                'Give your new shared space a name and personality.',
+            nameRequired: 'Enter a household name before creating it.',
+            descriptionLabel: 'Description (optional)',
+            descriptionPlaceholder:
+                'E.g. Summer shopping and holiday flat expense split',
+            coverLabel: 'Cover image (optional)',
+            coverRemove: 'Remove',
+            tagsLabel: 'Tags (optional)',
+            tagsPlaceholder: 'E.g. Holiday, Shared flat…',
+            inviteTitle: 'Invite members (optional)',
+            inviteDescription:
+                'Add email addresses to send them an invitation as soon as you create the household. You can also invite them later.',
+            inviteEmailLabel: 'Email address to invite',
+            inviteEmailPlaceholder: "email{'@'}example.com",
+            inviteAdd: 'Add',
+            inviteInvalid: 'Enter a valid email address.',
+            inviteDuplicate: 'That email is already in the list.',
+            inviteRemove: 'Remove invitation to {email}',
+            previewEyebrow: 'Preview',
+            previewHint: 'This is how it will look in My households',
+            previewDescriptionFallback: 'No description',
+            previewMembers: '1 member · You (Admin)',
+            previewPendingInvites:
+                '1 member · {count} pending invitation | 1 member · {count} pending invitations',
+            modulesDescription:
+                'Choose which tools this household will have from the start.',
+            economyTitle: 'Default economy',
+            economyDescription: 'Initial split applied to shared expenses.',
+            submit: 'Create household',
         },
         wizard: {
             title: 'Configure AI',
@@ -404,13 +435,53 @@ export default {
             inviteLinksExpired: 'Expired or exhausted',
             inviteLinksEmpty: 'No invitation links yet.',
             dangerZone: 'Danger zone',
-            dangerZoneDescription:
-                'Delete this household permanently along with its shared data.',
             deleteHousehold: 'Delete household',
             deleteTitle: 'Delete the {name} household?',
             deleteDescription:
                 'This action cannot be undone and will delete the shared lists, recipes and expenses for the {count} member. | This action cannot be undone and will delete the shared lists, recipes and expenses for the {count} members.',
             deleteConfirm: 'Yes, delete',
+            back: 'Back',
+            readOnlyTitle: 'Read-only mode (Member)',
+            readOnlyDescription:
+                'Only administrators can change the settings or permissions. You can copy active invitation links or leave the household.',
+            readOnlyRole: 'Role: Member',
+            modulesReadOnlyDescription: 'Tools enabled in this household.',
+            membersReadOnlyDescription:
+                'People who are part of {name} and their permissions in each module.',
+            invitesReadOnlyDescription:
+                'Share the household code or check the status of sent invitations.',
+            inviteEmailLabel: 'Email address to invite',
+            inviteEmailPlaceholder: 'Enter an email address to invite...',
+            invitationsEmpty: 'No invitations yet.',
+            sentAgo: 'Sent {time}',
+            acceptedOn: 'Accepted on {date}',
+            resendInvitation: 'Resend',
+            deleteInvitation: 'Delete',
+            resendLabel: 'Resend invitation to {email}',
+            cancelInvitationLabel: 'Revoke invitation to {email}',
+            deleteInvitationLabel: 'Delete invitation to {email}',
+            invitationStatuses: {
+                pending: 'Pending',
+                accepted: 'Accepted',
+                expired: 'Expired',
+            },
+            inviteLinksReadOnlyDescription:
+                'You can copy active links and check what permissions each one grants on entry.',
+            linkProfileChip: 'Profile: {profile}',
+            dangerZoneDescription:
+                'Leave this household or delete it permanently along with its shared data.',
+            dangerZoneMemberDescription:
+                'If you leave this household, you will no longer have access to its shared lists, recipes and expenses.',
+            leave: 'Leave',
+            leaveHousehold: 'Leave household',
+            leaveTitle: 'Leave the {name} household?',
+            leaveDescription:
+                'You will no longer see the shared lists, recipes and expenses of this household. You can only return with a new invitation.',
+            leaveBlockedTitle: 'Assign another administrator before leaving',
+            leaveBlockedDescription:
+                'You are the only administrator of {name}. Make another member an administrator or delete the household from the danger zone.',
+            leaveConfirm: 'Yes, leave',
+            leaveFailed: 'The household could not be left.',
         },
         form: {
             basicInfo: 'Basic information',
@@ -462,13 +533,15 @@ export default {
             title: 'Active modules',
             description: 'Enable only the tools this household needs.',
             activeCount: '{count} active',
+            enabled: 'Active',
+            disabled: 'Inactive',
             toggle: 'Toggle module',
-            shopping_lists_label: 'Shopping lists',
-            shopping_lists_description: 'Manage shared shopping lists',
+            shopping_lists_label: 'Shopping list',
+            shopping_lists_description: 'Shared lists and pantry',
             recipes_label: 'Recipes',
-            recipes_description: 'Manage recipes and generate lists from them',
-            economy_label: 'Economy',
-            economy_description: 'Analyze receipts and manage expenses',
+            recipes_description: 'Recipe book and step-by-step cooking mode',
+            economy_label: 'Expenses and income',
+            economy_description: 'Transactions, attachments and splitting',
             missingShoppingLists:
                 'Without Shopping Lists, you cannot add recipe ingredients to lists',
             missingShoppingListsEconomy:
@@ -484,6 +557,12 @@ export default {
             deleteTitle: 'Remove member',
             deleteDescription:
                 'Are you sure you want to remove {name} from the household?',
+            editPermissions: 'Edit permissions',
+            editPermissionsLabel: 'Edit permissions for {name}',
+            permissionsTitle: 'Module permissions for {name}',
+            closePanel: 'Close',
+            permissionChip: '{area}: {level}',
+            fullAccess: 'Full control in all modules',
         },
         invite: {
             trigger: 'Invite member',

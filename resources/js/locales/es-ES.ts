@@ -361,13 +361,45 @@ export default {
         },
         create: {
             title: 'Crear hogar',
+            breadcrumb: 'Nuevo hogar',
             description: 'Configura los datos básicos de tu hogar',
             stepConfig: 'Configuración',
             stepAI: 'Inteligencia Artificial',
             newHousehold: 'Nuevo hogar',
             householdName: 'Nombre del hogar',
             householdNamePlaceholder: 'Mi hogar',
-            submit: 'Crear hogar y continuar',
+            namePlaceholder: 'Ej. Piso de la playa, Casa de campo…',
+            basicInfoSubtitle:
+                'Dale nombre y personalidad a tu nuevo espacio compartido.',
+            nameRequired: 'Escribe un nombre para el hogar antes de crearlo.',
+            descriptionLabel: 'Descripción (opcional)',
+            descriptionPlaceholder:
+                'Ej. Compras de verano y reparto de gastos del apartamento',
+            coverLabel: 'Imagen de portada (opcional)',
+            coverRemove: 'Quitar',
+            tagsLabel: 'Etiquetas (opcional)',
+            tagsPlaceholder: 'Ej. Vacaciones, Piso compartido…',
+            inviteTitle: 'Invitar miembros (opcional)',
+            inviteDescription:
+                'Añade correos electrónicos para enviarles una invitación en cuanto crees el hogar. También podrás invitar más tarde.',
+            inviteEmailLabel: 'Correo electrónico para invitar',
+            inviteEmailPlaceholder: "correo{'@'}ejemplo.com",
+            inviteAdd: 'Añadir',
+            inviteInvalid: 'Introduce un correo electrónico válido.',
+            inviteDuplicate: 'Ese correo ya está en la lista.',
+            inviteRemove: 'Quitar invitación a {email}',
+            previewEyebrow: 'Vista previa',
+            previewHint: 'Así se verá en Tus hogares',
+            previewDescriptionFallback: 'Sin descripción',
+            previewMembers: '1 miembro · Tú (Admin)',
+            previewPendingInvites:
+                '1 miembro · {count} invitación pendiente | 1 miembro · {count} invitaciones pendientes',
+            modulesDescription:
+                'Elige qué herramientas tendrá este hogar desde el inicio.',
+            economyTitle: 'Economía por defecto',
+            economyDescription:
+                'Reparto inicial aplicado a los gastos compartidos.',
+            submit: 'Crear hogar',
         },
         wizard: {
             title: 'Configurar IA',
@@ -414,13 +446,55 @@ export default {
             inviteLinksExpired: 'Caducado o agotado',
             inviteLinksEmpty: 'Todavía no hay enlaces de invitación.',
             dangerZone: 'Zona de peligro',
-            dangerZoneDescription:
-                'Elimina este hogar de forma permanente junto con sus datos compartidos.',
             deleteHousehold: 'Eliminar hogar',
             deleteTitle: '¿Eliminar el hogar {name}?',
             deleteDescription:
                 'Esta acción no se puede deshacer y eliminará las listas, recetas y gastos compartidos para el {count} miembro. | Esta acción no se puede deshacer y eliminará las listas, recetas y gastos compartidos para los {count} miembros.',
             deleteConfirm: 'Sí, eliminar',
+            back: 'Volver',
+            readOnlyTitle: 'Modo solo lectura (Miembro)',
+            readOnlyDescription:
+                'Solo los administradores pueden modificar la configuración o los permisos. Puedes copiar enlaces de invitación activos o abandonar el hogar.',
+            readOnlyRole: 'Rol: Miembro',
+            modulesReadOnlyDescription:
+                'Herramientas habilitadas en este hogar.',
+            membersReadOnlyDescription:
+                'Personas que forman parte de {name} y sus permisos en cada módulo.',
+            invitesReadOnlyDescription:
+                'Comparte el código del hogar o consulta el estado de las invitaciones enviadas.',
+            inviteEmailLabel: 'Correo electrónico para invitar',
+            inviteEmailPlaceholder:
+                'Introduce un correo electrónico para invitar...',
+            invitationsEmpty: 'Todavía no hay invitaciones.',
+            sentAgo: 'Enviada {time}',
+            acceptedOn: 'Aceptada el {date}',
+            resendInvitation: 'Reenviar',
+            deleteInvitation: 'Eliminar',
+            resendLabel: 'Reenviar invitación a {email}',
+            cancelInvitationLabel: 'Revocar invitación a {email}',
+            deleteInvitationLabel: 'Eliminar invitación a {email}',
+            invitationStatuses: {
+                pending: 'Pendiente',
+                accepted: 'Aceptada',
+                expired: 'Caducada',
+            },
+            inviteLinksReadOnlyDescription:
+                'Puedes copiar los enlaces activos y consultar qué permisos tendrá quien entre con cada uno.',
+            linkProfileChip: 'Perfil: {profile}',
+            dangerZoneDescription:
+                'Abandona este hogar o elimínalo de forma permanente junto con sus datos compartidos.',
+            dangerZoneMemberDescription:
+                'Si abandonas este hogar, dejarás de tener acceso a sus listas, recetas y gastos compartidos.',
+            leave: 'Abandonar',
+            leaveHousehold: 'Abandonar hogar',
+            leaveTitle: '¿Abandonar el hogar {name}?',
+            leaveDescription:
+                'Dejarás de ver las listas, recetas y gastos compartidos de este hogar. Podrás volver solo con una nueva invitación.',
+            leaveBlockedTitle: 'Asigna otro administrador antes de salir',
+            leaveBlockedDescription:
+                'Eres el único administrador de {name}. Nombra administrador a otro miembro o elimina el hogar desde la zona de peligro.',
+            leaveConfirm: 'Sí, abandonar',
+            leaveFailed: 'No se pudo abandonar el hogar.',
         },
         form: {
             basicInfo: 'Información básica',
@@ -473,14 +547,15 @@ export default {
             description:
                 'Activa solo las herramientas que necesita este hogar.',
             activeCount: '{count} activo | {count} activos',
+            enabled: 'Activo',
+            disabled: 'Inactivo',
             toggle: 'Activar módulo',
-            shopping_lists_label: 'Listas de compra',
-            shopping_lists_description:
-                'Gestiona listas de la compra compartidas',
+            shopping_lists_label: 'Lista de la compra',
+            shopping_lists_description: 'Listas compartidas y despensa',
             recipes_label: 'Recetas',
-            recipes_description: 'Gestiona recetas y genera listas desde ellas',
-            economy_label: 'Economía',
-            economy_description: 'Analiza tickets y gestiona gastos',
+            recipes_description: 'Recetario y modo cocina paso a paso',
+            economy_label: 'Gastos e ingresos',
+            economy_description: 'Movimientos, adjuntos y reparto',
             missingShoppingLists:
                 'Sin Listas de compra, no podrás añadir ingredientes de recetas a listas',
             missingShoppingListsEconomy:
@@ -496,6 +571,12 @@ export default {
             deleteTitle: 'Eliminar miembro',
             deleteDescription:
                 '¿Estás seguro de que quieres eliminar a {name} del hogar?',
+            editPermissions: 'Editar permisos',
+            editPermissionsLabel: 'Editar permisos de {name}',
+            permissionsTitle: 'Permisos por módulo para {name}',
+            closePanel: 'Cerrar',
+            permissionChip: '{area}: {level}',
+            fullAccess: 'Control total en todos los módulos',
         },
         invite: {
             trigger: 'Invitar miembro',
