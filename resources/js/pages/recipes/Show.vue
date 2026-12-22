@@ -651,7 +651,7 @@ const groupedSteps = computed(() => {
                                 >
                                     {{
                                         t('recipes.cook.step', {
-                                            order: step.order + 1,
+                                            order: step.order,
                                         })
                                     }}
                                 </span>

@@ -241,7 +241,9 @@ class Recipe extends Model
         $array = parent::toArray();
 
         $array['cover_image_url'] = ! empty($array['cover_image_path'])
-            ? route('images.show', ['type' => 'recipe', 'uuid' => $this->id])
+            ? (filter_var($array['cover_image_path'], FILTER_VALIDATE_URL) !== false
+                ? $array['cover_image_path']
+                : route('images.show', ['type' => 'recipe', 'uuid' => $this->id]))
             : null;
 
         if (isset($array['tags']) && is_array($array['tags'])) {

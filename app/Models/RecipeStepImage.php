@@ -62,6 +62,10 @@ class RecipeStepImage extends Model
      */
     public function imageUrl(): string
     {
+        if (filter_var($this->path, FILTER_VALIDATE_URL) !== false) {
+            return $this->path;
+        }
+
         return route('images.show', [
             'type' => self::IMAGE_TYPE,
             'uuid' => $this->id,
@@ -73,6 +77,10 @@ class RecipeStepImage extends Model
      */
     public function apiUrl(string $recipeId, string $stepId): string
     {
+        if (filter_var($this->path, FILTER_VALIDATE_URL) !== false) {
+            return $this->path;
+        }
+
         return route('api.v1.recipes.steps.images.show', [
             'recipe' => $recipeId,
             'step' => $stepId,
