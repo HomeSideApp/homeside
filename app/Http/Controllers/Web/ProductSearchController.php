@@ -61,7 +61,7 @@ final class ProductSearchController extends Controller
 
         $products = $action->execute($query, $userId);
 
-        // Apply icon overrides from list items
+        // Apply icon overrides from list items and flag products already pending on the list.
         if ($query !== '') {
             $iconOverrides = ListItem::where('list_id', $list->id)
                 ->whereNotNull('icon')
@@ -69,13 +69,28 @@ final class ProductSearchController extends Controller
                 ->pluck('icon', 'product_id')
                 ->toArray();
 
-            $products = $products->map(fn (array $product) => [
-                ...$product,
-                'icon' => $iconOverrides[$product['id']] ?? $product['icon'],
-            ]);
-        }
+            $pendingByProduct = ListItem::query()
+                ->where('list_id', $list->id)
+                ->where('is_checked', false)
+                ->whereIn('product_id', $products->pluck('id')->all())
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->get(['product_id', 'quantity', 'unit'])
+                ->unique('product_id')
+                ->keyBy('product_id');
 
-        $userId = $this->authenticatedUser($request)->id;
+            $products = $products->map(function (array $product) use ($iconOverrides, $pendingByProduct): array {
+                $pending = $pendingByProduct->get($product['id']);
+
+                return [
+                    ...$product,
+                    'icon' => $iconOverrides[$product['id']] ?? $product['icon'],
+                    'in_list' => $pending !== null,
+                    'existing_quantity' => $pending?->quantity,
+                    'existing_unit' => $pending?->unit,
+                ];
+            });
+        }
 
         // Wrap non-search props in closures so they are only evaluated
         // when the client does NOT use partial `only: ['searchResults']`.

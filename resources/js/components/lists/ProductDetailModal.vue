@@ -12,6 +12,7 @@ import {
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -89,9 +90,7 @@ const imageForm = useForm(
 // form would make every field validation look at the wrong data.
 form.transform((data) => ({
     quantity: data.quantity,
-    // The unit is no longer edited in the modal; keep the stored value in the
-    // payload so the server validation and existing data stay intact.
-    unit: data.unit,
+    unit: data.unit.trim() || null,
     notes: data.notes,
     icon: data.icon || null,
     category_id: data.category_id === '__none__' ? null : data.category_id,
@@ -383,7 +382,7 @@ function removeImage() {
                         >
                             <FieldGroup>
                                 <div class="grid grid-cols-5 gap-3">
-                                    <Field class="col-span-3">
+                                    <Field class="col-span-5">
                                         <FieldLabel>
                                             {{
                                                 t('lists.productDetail.product')
@@ -409,6 +408,25 @@ function removeImage() {
                                             :step="0.01"
                                             editable
                                             @update:model-value="setQuantity"
+                                        />
+                                    </Field>
+                                    <Field class="col-span-3">
+                                        <FieldLabel>
+                                            {{ t('lists.productDetail.unit') }}
+                                        </FieldLabel>
+                                        <Input
+                                            v-model="form.unit"
+                                            maxlength="50"
+                                            :placeholder="
+                                                t(
+                                                    'lists.productDetail.unitPlaceholder',
+                                                )
+                                            "
+                                            @blur="form.validate('unit')"
+                                        />
+                                        <InputError
+                                            v-if="form.errors.unit"
+                                            :message="form.errors.unit"
                                         />
                                     </Field>
                                 </div>

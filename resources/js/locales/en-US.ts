@@ -1166,6 +1166,7 @@ export default {
         add: 'Add',
         noName: 'No name',
         searchPlaceholder: 'Add product (e.g. Pine nuts 30 g)...',
+        searchInList: 'Already in the list ({quantity})',
         view: {
             toggle: 'Change view',
             grid: 'Grid',
@@ -1203,6 +1204,8 @@ export default {
             settings: 'Configuration',
             product: 'Product',
             quantity: 'Quantity',
+            unit: 'Unit',
+            unitPlaceholder: 'g, kg, packs…',
             notes: 'Notes',
             notesPlaceholder: 'Brand, size or preference...',
             photo: 'Product photo',

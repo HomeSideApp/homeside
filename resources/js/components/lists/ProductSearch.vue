@@ -75,7 +75,7 @@ function search(query: string) {
 }
 
 function selectProduct(product: ListProduct) {
-    if (addingProductIds.value.has(product.id)) {
+    if (product.in_list || addingProductIds.value.has(product.id)) {
         return;
     }
 
@@ -134,10 +134,27 @@ function clearSearch() {
     searchComplete.value = false;
 }
 
+function formatProductQuantity(product: ListProduct): string {
+    const quantity = Number(product.existing_quantity ?? 1);
+    const formatted = Number.isInteger(quantity)
+        ? String(quantity)
+        : String(Math.round(quantity * 100) / 100);
+
+    return product.existing_unit
+        ? `${formatted} ${product.existing_unit}`
+        : formatted;
+}
+
 function handleKeydown(e: KeyboardEvent) {
     if (e.key === 'Enter' && searchQuery.value.length > 0) {
         if (searchResults.value.length > 0) {
-            selectProduct(searchResults.value[0]);
+            const selectable = searchResults.value.find(
+                (product) => !product.in_list,
+            );
+
+            if (selectable) {
+                selectProduct(selectable);
+            }
         } else {
             createAndAddProduct();
         }
@@ -203,7 +220,9 @@ onUnmounted(() => {
                     v-for="product in searchResults"
                     :key="product.id"
                     type="button"
-                    :disabled="addingProductIds.has(product.id)"
+                    :disabled="
+                        product.in_list || addingProductIds.has(product.id)
+                    "
                     :aria-busy="addingProductIds.has(product.id)"
                     class="flex items-center justify-between gap-2 rounded-md border border-border bg-secondary px-3 py-2 text-left transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
                     @click="selectProduct(product)"
@@ -225,7 +244,17 @@ onUnmounted(() => {
                             {{ product.name }}
                         </span>
                     </span>
-                    <Plus class="size-4 shrink-0" aria-hidden="true" />
+                    <span
+                        v-if="product.in_list"
+                        class="shrink-0 font-caption text-caption text-muted-foreground"
+                    >
+                        {{
+                            t('lists.searchInList', {
+                                quantity: formatProductQuantity(product),
+                            })
+                        }}
+                    </span>
+                    <Plus v-else class="size-4 shrink-0" aria-hidden="true" />
                 </button>
             </div>
 

@@ -12,6 +12,9 @@ export interface ListProduct {
     icon: string | null;
     is_personal?: boolean;
     category?: ListCategorySummary | null;
+    in_list?: boolean;
+    existing_quantity?: number | null;
+    existing_unit?: string | null;
 }
 
 export interface ListCategory extends ListCategorySummary {

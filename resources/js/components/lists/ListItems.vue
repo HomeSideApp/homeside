@@ -102,13 +102,7 @@ const pendingItems = computed(() =>
                         :class="viewMode === 'grid' ? 'size-10' : 'size-8'"
                     >
                         <img
-                            v-if="item.image_url"
-                            :src="item.image_url"
-                            :alt="getItemName(item)"
-                            class="size-full rounded-md object-cover"
-                        />
-                        <img
-                            v-else-if="
+                            v-if="
                                 getItemIcon(item) &&
                                 productIconUrl(getItemIcon(item))
                             "

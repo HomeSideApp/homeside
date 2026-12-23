@@ -1189,6 +1189,7 @@ export default {
         add: 'Añadir',
         noName: 'Sin nombre',
         searchPlaceholder: 'Añadir producto (ej. Piñones 30 g)...',
+        searchInList: 'Ya está en la lista ({quantity})',
         view: {
             toggle: 'Cambiar vista',
             grid: 'Cuadrícula',
@@ -1226,6 +1227,8 @@ export default {
             settings: 'Configuración',
             product: 'Producto',
             quantity: 'Cantidad',
+            unit: 'Unidad',
+            unitPlaceholder: 'g, kg, paquetes…',
             notes: 'Notas',
             notesPlaceholder: 'Marca, tamaño o preferencia...',
             photo: 'Foto del producto',
