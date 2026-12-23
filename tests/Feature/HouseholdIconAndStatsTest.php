@@ -91,7 +91,7 @@ class HouseholdIconAndStatsTest extends TestCase
                 'icon' => 'tent-tree',
             ]);
 
-        $response->assertSuccessful();
+        $response->assertRedirect(route('dashboard'));
         $this->assertDatabaseHas('households', [
             'name' => 'Casa del árbol',
             'icon' => 'tent-tree',

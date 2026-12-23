@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Ai\Modules\RecipesAiModule;
 use App\Models\Household;
+use App\Models\HouseholdAiSetting;
 use App\Models\HouseholdMember;
 use App\Models\Product;
 use App\Models\User;
@@ -54,6 +55,12 @@ class RecipeAiModalResponseTest extends TestCase
             'is_active' => true,
             'is_personal' => false,
             'created_by' => $this->user->id,
+        ]);
+
+        HouseholdAiSetting::create([
+            'household_id' => $this->household->id,
+            'use_own_ai' => true,
+            'allow_cloud_tickets' => true,
         ]);
 
         AiProvider::create([
