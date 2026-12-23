@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7cec7945444084d99fbc16d9f856c031",
+    "content-hash": "efef48043b50a4872b5f9d78b6a3aec4",
     "packages": [
         {
             "name": "amphp/amp",
@@ -2364,16 +2364,16 @@
         },
         {
             "name": "homeside/laravel-ai-agents",
-            "version": "dev-develop",
+            "version": "1.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/HomeSideApp/laravel-ai-agents.git",
-                "reference": "ee4f1a42f799a2a25a0a67d5eeef1db2da4ad9d6"
+                "reference": "142ec0f53e62f11a6cd32aeb83c59615b013988e"
             },
             "require": {
                 "laravel/ai": "^1.5",
                 "laravel/framework": "^13.0",
-                "php": "^8.2",
+                "php": "^8.3",
                 "rubix/ml": "^3.3"
             },
             "require-dev": {
@@ -2413,6 +2413,7 @@
                     "@php vendor/bin/phpstan analyse -c phpstan.neon --no-progress --memory-limit=512M"
                 ],
                 "test": [
+                    "Composer\\Config::disableProcessTimeout",
                     "phpunit"
                 ]
             },
@@ -2432,7 +2433,11 @@
                 "llm",
                 "providers"
             ],
-            "time": "2026-12-05T11:29:48+00:00"
+            "support": {
+                "issues": "https://github.com/HomeSideApp/laravel-ai-agents/issues",
+                "source": "https://github.com/HomeSideApp/laravel-ai-agents"
+            },
+            "time": "2026-12-22T19:54:05+00:00"
         },
         {
             "name": "homeside/laravel-sync-server",
@@ -12977,7 +12982,6 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "homeside/laravel-ai-agents": 20,
         "homeside/laravel-sync-server": 20,
         "mstilkerich/carddavclient": 20
     },
