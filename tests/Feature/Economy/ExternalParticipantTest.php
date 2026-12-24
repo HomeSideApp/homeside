@@ -315,7 +315,8 @@ final class ExternalParticipantTest extends TestCase
 
         $expectedKeys = [
             'id', 'split_type', 'amount', 'percentage', 'amount_minor',
-            'display_name', 'contact_id', 'share_count', 'household_member',
+            'display_name', 'contact_id', 'share_count', 'is_variable',
+            'settled', 'settlement_status', 'household_member',
         ];
 
         $memberRow = $participants->firstWhere('household_member.id', $this->ownerMembership->id);

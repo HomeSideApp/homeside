@@ -144,4 +144,54 @@ class PaymentMethod extends Model
     {
         return $query->where('is_active', true);
     }
+
+    /**
+     * Determine whether the method may be linked to the given account.
+     *
+     * Global methods are always available; personal methods only to accounts created by the
+     * same owner (the account creator for common accounts).
+     *
+     * @param  EconomicAccount  $account  The account being configured.
+     * @return bool True when the method may be linked to the account.
+     */
+    public function isAvailableForAccount(EconomicAccount $account): bool
+    {
+        return $this->isGlobal() || $this->user_id === $account->user_id;
+    }
+
+    /**
+     * Scope the query to the methods available to a specific account owner.
+     *
+     * @param  Builder<self>  $query  The incoming query builder.
+     * @param  string  $ownerId  The account owner (creator) identifier.
+     * @return Builder<self> The query scoped to global plus that owner's personal methods.
+     */
+    public function scopeAvailableForAccountOwner(Builder $query, string $ownerId): Builder
+    {
+        return $query->where(function (Builder $nested) use ($ownerId): void {
+            $nested->whereNull('user_id')
+                ->orWhere('user_id', $ownerId);
+        });
+    }
+
+    /**
+     * Scope the query to the payment methods with their account usage count.
+     *
+     * @param  Builder<self>  $query  The incoming query builder.
+     * @return Builder<self> The query including the accounts_count aggregate.
+     */
+    public function scopeWithUsageCount(Builder $query): Builder
+    {
+        return $query->withCount('accounts');
+    }
+
+    /**
+     * Resolve how many accounts currently use this payment method.
+     *
+     * @return int The number of linked accounts.
+     */
+    public function usageCount(): int
+    {
+        return (int) ($this->accounts_count ?? $this->accounts()->count());
+    }
 }

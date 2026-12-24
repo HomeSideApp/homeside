@@ -5,12 +5,19 @@ namespace App\Http\Controllers\Api\V1;
 use App\Actions\Economy\ConfirmEconomicImport;
 use App\Actions\Economy\CreateEconomicImport;
 use App\Actions\Economy\DiscardEconomicImport;
+use App\Actions\Economy\ListAvailableAccounts;
+use App\Actions\Economy\ListCategoryOptions;
+use App\Actions\Economy\ListDestinationOptions;
+use App\Actions\Economy\ReprocessEconomicImport;
 use App\Actions\Economy\RetryEconomicImport;
+use App\Actions\Economy\SuggestCategoryForImport;
 use App\Data\Economy\ConfirmEconomicImportData;
 use App\Data\Economy\CreateEconomicImportData;
+use App\Data\Economy\ImageProcessingData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConfirmEconomicImportApiRequest;
 use App\Http\Requests\DiscardEconomicImportRequest;
+use App\Http\Requests\ReprocessEconomicImportRequest;
 use App\Http\Requests\RetryEconomicImportRequest;
 use App\Http\Requests\StoreEconomicImportRequest;
 use App\Http\Requests\ViewEconomicImportRequest;
@@ -46,15 +53,23 @@ final class EconomicImportController extends Controller
     }
 
     /**
-     * Show an economic import.
-     *
-     * @return EconomicImportResource The EconomicImport resource.
+     * Show an economic import together with the review options used by the web screen.
      */
-    public function show(ViewEconomicImportRequest $request): EconomicImportResource
+    public function show(ViewEconomicImportRequest $request): JsonResponse
     {
-        $import = $request->route('import') instanceof EconomicImport ? $request->route('import') : EconomicImport::query()->whereKey($request->route('import'))->firstOrFail();
+        $user = $this->authenticatedUser($request);
+        $household = $this->resolveHousehold($request);
+        $import = $this->resolveImport($request);
+        $import->load(['document', 'aiRun']);
 
-        return new EconomicImportResource($import->load(['document', 'aiRun']));
+        return response()->json([
+            'data' => (new EconomicImportResource($import))->resolve($request),
+            'categories' => (new ListCategoryOptions)->execute(),
+            'suggested_category_id' => (new SuggestCategoryForImport)->execute($import),
+            'accounts' => (new ListAvailableAccounts)->execute($user, $request, $household),
+            'destinations' => (new ListDestinationOptions)->execute($user, $household),
+            'default_destination_id' => $household !== null ? $household->id : 'personal',
+        ]);
     }
 
     /**
@@ -88,6 +103,36 @@ final class EconomicImportController extends Controller
     }
 
     /**
+     * Regenerate the analysed image with new adjustments and restart the analysis.
+     */
+    public function reprocess(
+        ReprocessEconomicImportRequest $request,
+        ReprocessEconomicImport $action,
+    ): JsonResponse {
+        $import = $action->execute(
+            $this->resolveImport($request),
+            ImageProcessingData::fromArray($request->validated('image_processing')),
+        );
+
+        return EconomicImportResource::make($import)->response();
+    }
+
+    /**
+     * Record the AI receipt consent and retry the import analysis.
+     */
+    public function allowAi(
+        RetryEconomicImportRequest $request,
+        RetryEconomicImport $action,
+    ): JsonResponse {
+        $user = $this->authenticatedUser($request);
+        $user->forceFill(['ai_receipt_consent_at' => $user->ai_receipt_consent_at ?? now()])->save();
+
+        $import = $action->execute($this->resolveImport($request));
+
+        return EconomicImportResource::make($import)->response();
+    }
+
+    /**
      * Discard an economic import.
      *
      * @param  DiscardEconomicImport  $action  The action responsible for the operation.
@@ -99,6 +144,18 @@ final class EconomicImportController extends Controller
         $action->execute($import);
 
         return response()->noContent();
+    }
+
+    /**
+     * Resolve the routed import whether or not the binding replaced the parameter.
+     */
+    private function resolveImport(Request $request): EconomicImport
+    {
+        $param = $request->route('import');
+
+        return $param instanceof EconomicImport
+            ? $param
+            : EconomicImport::query()->whereKey($param)->firstOrFail();
     }
 
     /**

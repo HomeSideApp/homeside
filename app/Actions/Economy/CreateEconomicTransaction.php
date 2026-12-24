@@ -2,11 +2,12 @@
 
 namespace App\Actions\Economy;
 
+use App\Actions\Economy\Concerns\ValidatesEconomicTransactionInput;
 use App\Data\Economy\CreateEconomicTransactionData;
 use App\Enums\RecurrenceFrequency;
+use App\Enums\TransactionPaymentStatus;
 use App\Enums\TransactionScope;
 use App\Models\Contact;
-use App\Models\EconomicAccount;
 use App\Models\EconomicDocument;
 use App\Models\EconomicTransaction;
 use App\Models\Household;
@@ -22,6 +23,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class CreateEconomicTransaction
 {
+    use ValidatesEconomicTransactionInput;
+
     /**
      * Create a new transaction creation action instance.
      *
@@ -100,18 +103,15 @@ final class CreateEconomicTransaction
             }
         }
 
-        if ($data->account_id !== null) {
-            $accountIsOwned = EconomicAccount::query()
-                ->whereKey($data->account_id)
-                ->where('user_id', $user->id)
-                ->exists();
+        $this->assertCategoryExists($data->category_id);
 
-            if (! $accountIsOwned) {
-                throw ValidationException::withMessages([
-                    'account_id' => __('app.validation.account_not_owned'),
-                ]);
-            }
-        }
+        $account = $this->resolveFundingAccount(
+            $data->account_id,
+            $data->payment_method_id,
+            $data->scope,
+            $household?->id,
+            $user,
+        );
 
         if ($data->source_document_id !== null) {
             $documentIsAccessible = EconomicDocument::query()
@@ -140,6 +140,25 @@ final class CreateEconomicTransaction
             }
         }
 
+        [$contactRelation, $reimbursableAmountMinor, $reimbursementStatus] = $this->normalizeContactFields(
+            $data->scope,
+            $data->contact_id,
+            $data->contact_relation,
+            $data->reimbursable_amount_minor,
+            $data->reimbursement_status,
+        );
+
+        $paidByMemberId = $this->resolvePaidByMember(
+            $household?->id,
+            $data->scope,
+            $account,
+            $user->id,
+            $data->paid_by_member_id,
+            $data->paid_by_member_id !== null,
+        );
+
+        $paymentStatus = $data->payment_status ?? TransactionPaymentStatus::Paid;
+
         $participants = $data->scope === TransactionScope::Shared
             ? $this->calculateTransactionShares->execute($data->amount_minor, $data->participants)
             : [];
@@ -161,7 +180,7 @@ final class CreateEconomicTransaction
 
         $clientId = $data->id;
 
-        return DB::transaction(function () use ($data, $household, $participants, $recurrenceNextAt, $user, $clientId) {
+        return DB::transaction(function () use ($data, $household, $participants, $recurrenceNextAt, $user, $clientId, $paidByMemberId, $paymentStatus, $contactRelation, $reimbursableAmountMinor, $reimbursementStatus) {
             $transaction = new EconomicTransaction([
                 'household_id' => $household?->id,
                 'created_by' => $user->id,
@@ -171,6 +190,13 @@ final class CreateEconomicTransaction
                 'amount_minor' => $data->amount_minor,
                 'currency' => $data->currency,
                 'account_id' => $data->account_id,
+                'category_id' => $data->category_id,
+                'payment_method_id' => $data->payment_method_id,
+                'paid_by_member_id' => $paidByMemberId,
+                'payment_status' => $paymentStatus,
+                'contact_relation' => $contactRelation,
+                'reimbursable_amount_minor' => $reimbursableAmountMinor,
+                'reimbursement_status' => $reimbursementStatus,
                 'place' => $data->place,
                 'occurred_at' => $data->occurred_at,
                 'source_document_id' => $data->source_document_id,
@@ -229,7 +255,10 @@ final class CreateEconomicTransaction
                 $transaction->contacts()->attach($data->contact_id, ['role' => 'related']);
             }
 
-            return $transaction->load(['items', 'taxes', 'participants', 'contacts']);
+            return $transaction->load([
+                'items', 'taxes', 'participants', 'contacts',
+                'category', 'paymentMethod', 'paidByMember.user', 'account', 'settlementCycle',
+            ]);
         });
     }
 

@@ -29,6 +29,8 @@ final class EconomicTransactionResource extends JsonResource
             }
         }
 
+        $decimalPlaces = $this->decimalPlaces();
+
         return [
             'id' => $this->id,
             'type' => $this->type->value,
@@ -47,8 +49,27 @@ final class EconomicTransactionResource extends JsonResource
             'recurrence_ends_at' => $this->recurrence_ends_at?->toDateString(),
             'recurrence_next_at' => $this->recurrence_next_at?->toISOString(),
             'household_id' => $this->household_id,
+            'category_id' => $this->category_id,
+            'category' => $this->resolveCategory(),
+            'payment_method_id' => $this->payment_method_id,
+            'payment_method' => $this->resolvePaymentMethod($request),
             'account' => $this->resolveVisibleAccount($request),
             'contact' => $this->resolveVisibleContact($request),
+            'contact_relation' => $this->contact_relation?->value,
+            'reimbursable_amount_minor' => $this->reimbursable_amount_minor,
+            'reimbursable_amount' => $this->reimbursable_amount_minor === null
+                ? null
+                : number_format($this->reimbursable_amount_minor / (10 ** $decimalPlaces), $decimalPlaces, '.', ''),
+            'reimbursement_status' => $this->reimbursement_status?->value,
+            'payment_status' => $this->payment_status->value ?? 'paid',
+            'paid_by_member_id' => $this->paid_by_member_id,
+            'paid_by' => $this->resolvePaidBy(),
+            'payer' => $this->resolvePaidBy(),
+            'settlement_cycle_id' => $this->settlement_cycle_id,
+            'settled' => $this->settlement_cycle_id !== null,
+            'settled_at' => $this->resolveSettledAt(),
+            'is_read_only' => $this->isReadOnly(),
+            'read_only' => $this->isReadOnly(),
             'origin' => $this->household_id === null
                 ? null
                 : $this->whenLoaded('household', fn (): ?string => $this->household?->name),
@@ -84,6 +105,80 @@ final class EconomicTransactionResource extends JsonResource
     }
 
     /**
+     * Resolve the payment method summary of the transaction.
+     *
+     * @param  Request  $request  The incoming HTTP request.
+     * @return array<string, mixed>|null The payment method resource, or null when unset or not loaded.
+     */
+    private function resolvePaymentMethod(Request $request): ?array
+    {
+        if (! $this->resource->relationLoaded('paymentMethod') || $this->paymentMethod === null) {
+            return null;
+        }
+
+        return (new PaymentMethodResource($this->paymentMethod))->resolve($request);
+    }
+
+    /**
+     * Resolve the category summary of the transaction.
+     *
+     * @return array<string, mixed>|null The category summary, or null when unset or not loaded.
+     */
+    private function resolveCategory(): ?array
+    {
+        if (! $this->resource->relationLoaded('category') || $this->category === null) {
+            return null;
+        }
+
+        return [
+            'id' => $this->category->id,
+            'name' => $this->category->localized('name'),
+            'slug' => $this->category->slug,
+            'icon' => $this->category->icon,
+            'color' => $this->category->color,
+        ];
+    }
+
+    /**
+     * Resolve the payer membership summary of the transaction.
+     *
+     * @return array<string, mixed>|null The payer summary, or null when unset or not loaded.
+     */
+    private function resolvePaidBy(): ?array
+    {
+        if (! $this->resource->relationLoaded('paidByMember') || $this->paidByMember === null) {
+            return null;
+        }
+
+        $member = $this->paidByMember;
+
+        return [
+            'id' => $member->id,
+            'user_id' => $member->user_id,
+            'name' => $member->user?->name,
+            'contact_id' => $member->contact_id,
+            'user' => [
+                'id' => $member->user?->id,
+                'name' => $member->user?->name,
+            ],
+        ];
+    }
+
+    /**
+     * Resolve the timestamp when the transaction was settled.
+     *
+     * @return string|null The ISO timestamp from the closed cycle, or null when unsettled.
+     */
+    private function resolveSettledAt(): ?string
+    {
+        if ($this->settlement_cycle_id === null) {
+            return null;
+        }
+
+        return $this->settlementCycle?->closed_at?->toISOString();
+    }
+
+    /**
      * Format the transaction amount for display.
      *
      * The precision follows the linked account, because a crypto account stores satoshis and
@@ -93,9 +188,7 @@ final class EconomicTransactionResource extends JsonResource
      */
     private function displayAmount(): string
     {
-        $decimalPlaces = $this->relationLoaded('account') && $this->account !== null
-            ? $this->account->decimal_places
-            : 2;
+        $decimalPlaces = $this->decimalPlaces();
 
         return number_format(
             $this->amount_minor / (10 ** $decimalPlaces),
@@ -106,13 +199,25 @@ final class EconomicTransactionResource extends JsonResource
     }
 
     /**
-     * Determine whether the private account association may be exposed to the viewer.
+     * Resolve the decimal precision of the funding account.
      *
-     * The account that funded a movement is personal bookkeeping: even inside a household, only
-     * the transaction creator is allowed to know which of their own accounts paid for it.
+     * @return int The number of minor units per currency unit.
+     */
+    private function decimalPlaces(): int
+    {
+        return $this->relationLoaded('account') && $this->account !== null
+            ? $this->account->decimal_places
+            : 2;
+    }
+
+    /**
+     * Determine whether the account association may be exposed to the viewer.
+     *
+     * Personal accounts are only visible to the transaction creator. Common accounts are visible
+     * to every household member who can already see the transaction.
      *
      * @param  Request  $request  The incoming HTTP request.
-     * @return bool True when the viewer created the transaction; otherwise false.
+     * @return bool True when the viewer may see the funding account.
      */
     private function isVisibleToViewer(Request $request): bool
     {
@@ -120,23 +225,23 @@ final class EconomicTransactionResource extends JsonResource
     }
 
     /**
-     * Resolve the private account association for the current viewer.
-     *
-     * The key is always present in the payload so API clients can rely on a stable contract,
-     * but it is null for every viewer other than the transaction creator.
+     * Resolve the account association for the current viewer.
      *
      * @param  Request  $request  The incoming HTTP request.
-     * @return array<string, mixed>|null The serialized account for its owner, or null otherwise.
+     * @return array<string, mixed>|null The serialized account when visible, or null otherwise.
      */
     private function resolveVisibleAccount(Request $request): ?array
     {
-        if (! $this->isVisibleToViewer($request) || ! $this->relationLoaded('account')) {
+        if (! $this->relationLoaded('account') || $this->account === null) {
             return null;
         }
 
-        return $this->account === null
-            ? null
-            : (new EconomicAccountResource($this->account))->resolve($request);
+        $isCommonAccount = $this->account->household_id !== null;
+        if (! $isCommonAccount && ! $this->isVisibleToViewer($request)) {
+            return null;
+        }
+
+        return (new EconomicAccountResource($this->account))->resolve($request);
     }
 
     /**

@@ -2,7 +2,10 @@
 
 namespace App\Data\Economy;
 
+use App\Enums\ContactRelation;
 use App\Enums\RecurrenceFrequency;
+use App\Enums\ReimbursementStatus;
+use App\Enums\TransactionPaymentStatus;
 use App\Enums\TransactionScope;
 use App\Enums\TransactionType;
 use Illuminate\Support\Carbon;
@@ -30,6 +33,13 @@ final readonly class UpdateEconomicTransactionData
      * @param  Carbon|null  $recurrence_ends_at  The replacement inclusive final recurrence date.
      * @param  string|null  $contact_id  The replacement linked contact, including null when explicitly cleared.
      * @param  string[]  $provided_fields  The original request fields used to distinguish omitted and cleared values.
+     * @param  string|null  $category_id  The replacement category identifier, including null when cleared.
+     * @param  string|null  $payment_method_id  The replacement payment method identifier, including null when cleared.
+     * @param  string|null  $paid_by_member_id  The replacement payer membership identifier, including null when cleared.
+     * @param  TransactionPaymentStatus|null  $payment_status  The replacement payment state, when supplied.
+     * @param  ContactRelation|null  $contact_relation  The replacement contact relation, including null when cleared.
+     * @param  int|null  $reimbursable_amount_minor  The replacement reimbursement amount in minor units.
+     * @param  ReimbursementStatus|null  $reimbursement_status  The replacement reimbursement state.
      * @return void This constructor does not return a value.
      */
     public function __construct(
@@ -51,6 +61,13 @@ final readonly class UpdateEconomicTransactionData
         public ?Carbon $recurrence_ends_at,
         public ?string $contact_id = null,
         public array $provided_fields = [],
+        public ?string $category_id = null,
+        public ?string $payment_method_id = null,
+        public ?string $paid_by_member_id = null,
+        public ?TransactionPaymentStatus $payment_status = null,
+        public ?ContactRelation $contact_relation = null,
+        public ?int $reimbursable_amount_minor = null,
+        public ?ReimbursementStatus $reimbursement_status = null,
     ) {}
 
     /**
@@ -61,6 +78,10 @@ final readonly class UpdateEconomicTransactionData
      */
     public static function fromArray(array $data): self
     {
+        $reimbursableMinor = isset($data['reimbursable_amount_minor'])
+            ? (int) $data['reimbursable_amount_minor']
+            : (isset($data['reimbursable_amount']) ? (int) round(((float) $data['reimbursable_amount']) * 100) : null);
+
         return new self(
             type: isset($data['type']) ? TransactionType::from($data['type']) : null,
             scope: isset($data['scope']) ? TransactionScope::from($data['scope']) : null,
@@ -99,9 +120,26 @@ final readonly class UpdateEconomicTransactionData
                 : null,
             contact_id: $data['contact_id'] ?? null,
             provided_fields: array_map(
-                static fn (string $field): string => $field === 'amount_minor' ? 'amount' : $field,
+                static fn (string $field): string => match ($field) {
+                    'amount_minor' => 'amount',
+                    'reimbursable_amount' => 'reimbursable_amount_minor',
+                    default => $field,
+                },
                 array_keys($data),
             ),
+            category_id: $data['category_id'] ?? null,
+            payment_method_id: $data['payment_method_id'] ?? null,
+            paid_by_member_id: $data['paid_by_member_id'] ?? null,
+            payment_status: isset($data['payment_status'])
+                ? TransactionPaymentStatus::from($data['payment_status'])
+                : null,
+            contact_relation: isset($data['contact_relation'])
+                ? ContactRelation::from($data['contact_relation'])
+                : null,
+            reimbursable_amount_minor: $reimbursableMinor,
+            reimbursement_status: isset($data['reimbursement_status'])
+                ? ReimbursementStatus::from($data['reimbursement_status'])
+                : null,
         );
     }
 

@@ -2,6 +2,9 @@
 
 namespace App\Data\Economy;
 
+use App\Enums\ContactRelation;
+use App\Enums\ReimbursementStatus;
+use App\Enums\TransactionPaymentStatus;
 use App\Enums\TransactionScope;
 use App\Enums\TransactionType;
 use Illuminate\Support\Carbon;
@@ -31,6 +34,13 @@ final readonly class ConfirmEconomicImportData
      * @param  array<int, array<string, mixed>>|null  $taxes  The reviewed tax collection, when supplied.
      * @param  array<int, array<string, mixed>>|null  $participants  The reviewed participant collection, when supplied.
      * @param  string[]  $provided_fields  The original request fields used to distinguish omitted and cleared values.
+     * @param  string|null  $category_id  The reviewed category identifier, or null when none applies.
+     * @param  string|null  $payment_method_id  The reviewed payment method identifier, or null when none applies.
+     * @param  string|null  $paid_by_member_id  The reviewed payer membership identifier, or null when none applies.
+     * @param  TransactionPaymentStatus|null  $payment_status  The reviewed payment state, when supplied.
+     * @param  ContactRelation|null  $contact_relation  The reviewed contact relation, or null when none applies.
+     * @param  int|null  $reimbursable_amount_minor  The reviewed reimbursement amount in minor units.
+     * @param  ReimbursementStatus|null  $reimbursement_status  The reviewed reimbursement state.
      * @return void This constructor does not return a value.
      */
     public function __construct(
@@ -48,6 +58,13 @@ final readonly class ConfirmEconomicImportData
         public ?array $taxes,
         public ?array $participants,
         public array $provided_fields = [],
+        public ?string $category_id = null,
+        public ?string $payment_method_id = null,
+        public ?string $paid_by_member_id = null,
+        public ?TransactionPaymentStatus $payment_status = null,
+        public ?ContactRelation $contact_relation = null,
+        public ?int $reimbursable_amount_minor = null,
+        public ?ReimbursementStatus $reimbursement_status = null,
     ) {}
 
     /**
@@ -75,9 +92,28 @@ final readonly class ConfirmEconomicImportData
             taxes: $data['taxes'] ?? null,
             participants: $data['participants'] ?? null,
             provided_fields: array_map(
-                static fn (string $field): string => $field === 'amount_minor' ? 'amount' : $field,
+                static fn (string $field): string => match ($field) {
+                    'amount_minor' => 'amount',
+                    'reimbursable_amount' => 'reimbursable_amount_minor',
+                    default => $field,
+                },
                 array_keys($data),
             ),
+            category_id: $data['category_id'] ?? null,
+            payment_method_id: $data['payment_method_id'] ?? null,
+            paid_by_member_id: $data['paid_by_member_id'] ?? null,
+            payment_status: isset($data['payment_status'])
+                ? TransactionPaymentStatus::from($data['payment_status'])
+                : null,
+            contact_relation: isset($data['contact_relation'])
+                ? ContactRelation::from($data['contact_relation'])
+                : null,
+            reimbursable_amount_minor: isset($data['reimbursable_amount_minor'])
+                ? (int) $data['reimbursable_amount_minor']
+                : (isset($data['reimbursable_amount']) ? (int) round(((float) $data['reimbursable_amount']) * 100) : null),
+            reimbursement_status: isset($data['reimbursement_status'])
+                ? ReimbursementStatus::from($data['reimbursement_status'])
+                : null,
         );
     }
 
@@ -102,6 +138,13 @@ final readonly class ConfirmEconomicImportData
             'items' => $this->items,
             'taxes' => $this->taxes,
             'participants' => $this->participants,
+            'category_id' => $this->category_id,
+            'payment_method_id' => $this->payment_method_id,
+            'paid_by_member_id' => $this->paid_by_member_id,
+            'payment_status' => $this->payment_status?->value,
+            'contact_relation' => $this->contact_relation?->value,
+            'reimbursable_amount_minor' => $this->reimbursable_amount_minor,
+            'reimbursement_status' => $this->reimbursement_status?->value,
         ];
     }
 

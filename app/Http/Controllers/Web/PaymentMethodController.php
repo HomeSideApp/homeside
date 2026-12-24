@@ -35,15 +35,18 @@ final class PaymentMethodController extends Controller
     {
         $user = $this->authenticatedUser($request);
 
+        $paymentMethods = PaymentMethodResource::collection(
+            PaymentMethod::query()
+                ->visibleTo($user->id)
+                ->withCount('accounts')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get()
+        )->resolve($request);
+
         return Inertia::render('economy/PaymentMethods/Index', [
-            'paymentMethods' => PaymentMethodResource::collection(
-                PaymentMethod::query()
-                    ->visibleTo($user->id)
-                    ->withCount('accounts')
-                    ->orderBy('sort_order')
-                    ->orderBy('name')
-                    ->get()
-            )->resolve($request),
+            'payment_methods' => $paymentMethods,
+            'paymentMethods' => $paymentMethods,
         ]);
     }
 

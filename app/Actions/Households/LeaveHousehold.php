@@ -2,6 +2,7 @@
 
 namespace App\Actions\Households;
 
+use App\Actions\Economy\AutoCloseCycleForMemberExit;
 use App\Enums\HouseholdRole;
 use App\Models\Household;
 use App\Models\User;
@@ -14,6 +15,13 @@ use Illuminate\Validation\ValidationException;
  */
 final class LeaveHousehold
 {
+    /**
+     * @param  AutoCloseCycleForMemberExit  $autoCloseCycleForMemberExit  Closes the open settlement cycle before exit.
+     */
+    public function __construct(
+        private readonly AutoCloseCycleForMemberExit $autoCloseCycleForMemberExit,
+    ) {}
+
     /**
      * @param  Household  $household  The household the user is leaving
      * @param  User  $user  The user leaving the household
@@ -51,6 +59,8 @@ final class LeaveHousehold
                     ]);
                 }
             }
+
+            $this->autoCloseCycleForMemberExit->execute($household, $member);
 
             $member->delete();
 

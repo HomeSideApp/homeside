@@ -7,8 +7,8 @@ use Illuminate\Support\Carbon;
 /**
  * Class EconomicAccountData
  *
- * Immutable payload used to create or update a private economic account, including its
- * opening balance and the payment method it is bound to.
+ * Immutable payload used to create or update an economic account, including its scope
+ * (personal or household common), opening balance and payment methods.
  */
 final readonly class EconomicAccountData
 {
@@ -26,6 +26,8 @@ final readonly class EconomicAccountData
      * @param  string|null  $color  The optional badge color in hexadecimal notation.
      * @param  string|null  $last_four_digits  The optional last four digits of the account number.
      * @param  bool  $include_in_totals  Whether the account participates in aggregated totals.
+     * @param  string|null  $household_id  The household identifier for a common account, or null for personal accounts.
+     * @param  bool  $household_id_provided  Whether the household scope was explicitly supplied in the payload.
      * @return void This constructor does not return a value.
      */
     public function __construct(
@@ -40,6 +42,8 @@ final readonly class EconomicAccountData
         public ?string $color = null,
         public ?string $last_four_digits = null,
         public bool $include_in_totals = true,
+        public ?string $household_id = null,
+        public bool $household_id_provided = false,
     ) {}
 
     /**
@@ -60,6 +64,8 @@ final readonly class EconomicAccountData
             ? (int) $data['initial_balance_minor']
             : self::scaleAmount($data['initial_balance'] ?? 0, $decimalPlaces);
 
+        $householdProvided = array_key_exists('household_id', $data);
+
         return new self(
             payment_method_ids: array_values(array_map(
                 static fn (mixed $id): string => (string) $id,
@@ -77,6 +83,8 @@ final readonly class EconomicAccountData
             color: $data['color'] ?? null,
             last_four_digits: $data['last_four_digits'] ?? null,
             include_in_totals: filter_var($data['include_in_totals'] ?? true, FILTER_VALIDATE_BOOL),
+            household_id: $data['household_id'] ?? null,
+            household_id_provided: $householdProvided,
         );
     }
 
@@ -84,12 +92,14 @@ final readonly class EconomicAccountData
      * Export the data as an attribute array for persistence.
      *
      * @param  string  $userId  The owner identifier of the account.
+     * @param  string|null  $householdId  The resolved household scope, overriding the payload.
      * @return array<string, mixed> The persistable attribute array.
      */
-    public function toAttributes(string $userId): array
+    public function toAttributes(string $userId, ?string $householdId = null): array
     {
         return [
             'user_id' => $userId,
+            'household_id' => $householdId,
             'name' => $this->name,
             'currency' => $this->currency,
             'crypto_asset_id' => $this->crypto_asset_id,

@@ -6,8 +6,11 @@ use App\Actions\Economy\ConfirmEconomicImport;
 use App\Actions\Economy\CreateEconomicImport;
 use App\Actions\Economy\DiscardEconomicImport;
 use App\Actions\Economy\ListAvailableAccounts;
+use App\Actions\Economy\ListCategoryOptions;
+use App\Actions\Economy\ListDestinationOptions;
 use App\Actions\Economy\ReprocessEconomicImport;
 use App\Actions\Economy\RetryEconomicImport;
+use App\Actions\Economy\SuggestCategoryForImport;
 use App\Actions\Economy\UploadEconomicDocument;
 use App\Data\Economy\ConfirmEconomicImportData;
 use App\Data\Economy\CreateEconomicImportData;
@@ -41,9 +44,13 @@ final class EconomicImportController extends Controller
     public function create(CreateEconomicTransactionFormRequest $request): Response
     {
         $household = $this->resolveHousehold($request);
+        $user = $this->authenticatedUser($request);
 
         return Inertia::render('economy/imports/Create', [
             'household' => $household,
+            'destinations' => (new ListDestinationOptions)->execute($user, $household),
+            'default_destination_id' => $household !== null ? $household->id : 'personal',
+            'categories' => (new ListCategoryOptions)->execute(),
         ]);
     }
 
@@ -87,11 +94,18 @@ final class EconomicImportController extends Controller
      */
     public function show(ViewEconomicImportRequest $request, ?Household $household, EconomicImport $import): Response
     {
+        $resolvedHousehold = $this->resolveHousehold($request);
+        $user = $this->authenticatedUser($request);
+
         return Inertia::render('economy/imports/Review', [
-            'household' => $this->resolveHousehold($request),
+            'household' => $resolvedHousehold,
             'importData' => (new EconomicImportResource($import->load(['document', 'aiRun'])))->resolve($request),
             'members' => $import->household?->members->load('user') ?? [],
-            'accounts' => (new ListAvailableAccounts)->execute($this->authenticatedUser($request), $request),
+            'accounts' => (new ListAvailableAccounts)->execute($user, $request, $resolvedHousehold),
+            'categories' => (new ListCategoryOptions)->execute(),
+            'destinations' => (new ListDestinationOptions)->execute($user, $resolvedHousehold),
+            'default_destination_id' => $resolvedHousehold !== null ? $resolvedHousehold->id : 'personal',
+            'suggested_category_id' => (new SuggestCategoryForImport)->execute($import),
         ]);
     }
 

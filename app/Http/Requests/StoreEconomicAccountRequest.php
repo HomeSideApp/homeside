@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Models\CryptoAsset;
+use App\Models\Household;
+use App\Models\HouseholdMember;
 use App\Models\PaymentMethod;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,7 +19,54 @@ class StoreEconomicAccountRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->getPermissionRouteNames()->contains('economy.me.accounts.store') ?? false;
+        $user = $this->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        $permissions = $user->getPermissionRouteNames();
+
+        if (! $permissions->contains('economy.me.accounts.store')
+            && ! $permissions->contains('households.economy.accounts.store')) {
+            return false;
+        }
+
+        $householdId = $this->input('household_id');
+        $routeHousehold = $this->route('household');
+
+        if ($routeHousehold instanceof Household) {
+            $routeHouseholdId = $routeHousehold->id;
+        } elseif (is_string($routeHousehold)) {
+            $routeHouseholdId = $routeHousehold;
+        } else {
+            $routeHouseholdId = null;
+        }
+
+        $wantsCommon = in_array($this->input('scope'), ['common', 'household'], true)
+            || filter_var($this->input('is_household_common', false), FILTER_VALIDATE_BOOL);
+
+        if ($wantsCommon && $routeHouseholdId !== null && is_string($householdId) && $householdId !== $routeHouseholdId) {
+            return false;
+        }
+
+        $targetHouseholdId = is_string($householdId)
+            ? $householdId
+            : ($wantsCommon ? $routeHouseholdId : null);
+
+        if ($targetHouseholdId !== null) {
+            if ($routeHouseholdId !== null && $targetHouseholdId !== $routeHouseholdId) {
+                return false;
+            }
+
+            return HouseholdMember::query()
+                ->where('household_id', $targetHouseholdId)
+                ->where('user_id', $user->id)
+                ->where('role', 'admin')
+                ->exists();
+        }
+
+        return true;
     }
 
     /**
@@ -31,6 +80,9 @@ class StoreEconomicAccountRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:80'],
+            'household_id' => ['nullable', 'uuid', Rule::exists('households', 'id')],
+            'scope' => ['nullable', 'string', 'in:personal,common,household'],
+            'is_household_common' => ['sometimes', 'boolean'],
             'payment_method_ids' => ['required', 'array', 'min:1'],
             'payment_method_ids.*' => [
                 'required',

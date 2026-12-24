@@ -30,6 +30,14 @@ final class UpdatePaymentMethod
             ]);
         }
 
+        $actor = auth()->user();
+
+        if (! $paymentMethod->isGlobal() && ! $allowGlobal && $actor !== null && $paymentMethod->user_id !== $actor->id) {
+            throw ValidationException::withMessages([
+                'name' => __('app.errors.permission_denied'),
+            ]);
+        }
+
         $paymentMethod->update($data->toAttributes($paymentMethod->user_id));
 
         return $paymentMethod->refresh();

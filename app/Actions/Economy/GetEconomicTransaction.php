@@ -22,6 +22,11 @@ final class GetEconomicTransaction
             'sourceDocument',
             'creator',
             'account.paymentMethods',
+            'account.household',
+            'category',
+            'paymentMethod',
+            'paidByMember.user',
+            'settlementCycle',
             'attachments.uploader',
             'contacts',
         ]);

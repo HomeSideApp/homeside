@@ -85,6 +85,27 @@ final class ConfirmEconomicImport
             if ($data->has('participants')) {
                 $payload['participants'] = $data->participants ?? [];
             }
+            if ($data->has('category_id')) {
+                $payload['category_id'] = $data->category_id;
+            }
+            if ($data->has('payment_method_id')) {
+                $payload['payment_method_id'] = $data->payment_method_id;
+            }
+            if ($data->has('paid_by_member_id')) {
+                $payload['paid_by_member_id'] = $data->paid_by_member_id;
+            }
+            if ($data->has('payment_status')) {
+                $payload['payment_status'] = $data->payment_status?->value;
+            }
+            if ($data->has('contact_relation')) {
+                $payload['contact_relation'] = $data->contact_relation?->value;
+            }
+            if ($data->has('reimbursable_amount_minor')) {
+                $payload['reimbursable_amount_minor'] = $data->reimbursable_amount_minor;
+            }
+            if ($data->has('reimbursement_status')) {
+                $payload['reimbursement_status'] = $data->reimbursement_status?->value;
+            }
 
             if (empty($payload['title']) || empty($payload['amount'])) {
                 throw ValidationException::withMessages([

@@ -15,7 +15,11 @@ class StorePaymentMethodRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->getPermissionRouteNames()->contains('economy.me.payment-methods.store') ?? false;
+        $permissions = $this->user()?->getPermissionRouteNames();
+
+        return $permissions !== null
+            && ($permissions->contains('economy.me.payment-methods.store')
+                || $permissions->contains('households.economy.payment-methods.store'));
     }
 
     /**

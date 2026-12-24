@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Actions\Economy\AutoCloseCycleForMemberExit;
 use App\Actions\Economy\GetAccountBalances;
 use App\Actions\Economy\GetHouseholdEconomyOverview;
 use App\Actions\Economy\GetHouseholdsComparison;
@@ -925,6 +926,7 @@ final class HouseholdController extends Controller
             ]),
             'can_manage' => $access->manages($user, $household),
             'role' => $membership?->role->value ?? 'member',
+            'has_open_settlement_expenses' => app(AutoCloseCycleForMemberExit::class)->hasOpenSettlementExpenses($household),
             'invitations' => HouseholdInvitationResource::collection($invitations)->resolve(),
             'invite_links' => HouseholdInviteLinkResource::collection(
                 $household->inviteLinks()->orderByDesc('created_at')->get()

@@ -2,13 +2,14 @@
 
 namespace App\Actions\Economy;
 
+use App\Actions\Economy\Concerns\ValidatesEconomicTransactionInput;
 use App\Data\Economy\EconomicTransactionParticipantData;
 use App\Data\Economy\UpdateEconomicTransactionData;
 use App\Enums\RecurrenceFrequency;
 use App\Enums\TransactionScope;
 use App\Models\Contact;
-use App\Models\EconomicAccount;
 use App\Models\EconomicTransaction;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -19,6 +20,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class UpdateEconomicTransaction
 {
+    use ValidatesEconomicTransactionInput;
+
     /**
      * Create a new transaction update action instance.
      *
@@ -36,10 +39,19 @@ final class UpdateEconomicTransaction
      *
      * @param  EconomicTransaction  $transaction  The existing transaction to update.
      * @param  UpdateEconomicTransactionData  $data  The validated values and optional child collections to apply.
+     * @param  User|null  $actor  The acting user when the caller is not authenticated via the request.
      * @return EconomicTransaction The refreshed transaction with all economic relations loaded.
      */
-    public function execute(EconomicTransaction $transaction, UpdateEconomicTransactionData $data): EconomicTransaction
+    public function execute(EconomicTransaction $transaction, UpdateEconomicTransactionData $data, ?User $actor = null): EconomicTransaction
     {
+        if ($transaction->isReadOnly()) {
+            throw ValidationException::withMessages([
+                'transaction' => __('app.validation.transaction_closed_cycle'),
+            ]);
+        }
+
+        $actor ??= auth()->user();
+        $accountOwner = $transaction->creator()->firstOrFail();
         $scope = $data->scope ?? $transaction->scope;
         $amountMinor = $data->amount_minor ?? $transaction->amount_minor;
         $participantData = $data->participants;
@@ -60,6 +72,7 @@ final class UpdateEconomicTransaction
                     contact_id: $participant->contact_id,
                     display_name: $participant->display_name,
                     share_count: $participant->share_count ?? 1,
+                    is_variable: (bool) $participant->is_variable,
                 )
             )->all();
 
@@ -70,7 +83,7 @@ final class UpdateEconomicTransaction
             }
 
             $memberIds = $transaction->household?->members()->pluck('id')->all() ?? [];
-            $viewer = auth()->user() ?? $transaction->creator;
+            $viewer = $actor ?? $transaction->creator;
 
             foreach ($participantData as $participant) {
                 if ($participant->household_member_id !== null && $participant->household_member_id !== '') {
@@ -100,24 +113,95 @@ final class UpdateEconomicTransaction
             }
         }
 
-        if ($data->has('account_id') && $data->account_id !== null) {
-            $accountIsOwned = EconomicAccount::query()
-                ->whereKey($data->account_id)
-                ->where('user_id', $transaction->created_by)
-                ->exists();
+        $accountId = $data->has('account_id') ? $data->account_id : $transaction->account_id;
+        $accountChanged = $data->has('account_id') && $data->account_id !== $transaction->account_id;
 
-            if (! $accountIsOwned) {
-                throw ValidationException::withMessages([
-                    'account_id' => __('app.validation.account_not_owned'),
-                ]);
-            }
+        if ($data->has('payment_method_id')) {
+            $paymentMethodId = $data->payment_method_id;
+        } elseif ($accountId === null || $accountChanged) {
+            $paymentMethodId = null;
+        } else {
+            $paymentMethodId = $transaction->payment_method_id;
         }
+
+        $account = $this->resolveFundingAccount(
+            $accountId,
+            $paymentMethodId,
+            $scope,
+            $transaction->household_id,
+            $accountOwner,
+        );
+
+        if ($data->has('category_id')) {
+            $this->assertCategoryExists($data->category_id);
+        }
+
+        $existingContactId = $this->relatedContactId($transaction);
+        $effectiveContactId = $data->has('contact_id') ? $data->contact_id : $existingContactId;
+
+        $relationInput = $data->has('contact_relation') ? $data->contact_relation : $transaction->contact_relation;
+        $reimbursableInput = $data->has('reimbursable_amount_minor')
+            ? $data->reimbursable_amount_minor
+            : $transaction->reimbursable_amount_minor;
+        $statusInput = $data->has('reimbursement_status') ? $data->reimbursement_status : $transaction->reimbursement_status;
+
+        if ($data->has('contact_id') && $data->contact_id === null
+            && ! $data->has('contact_relation')
+            && ! $data->has('reimbursable_amount_minor')
+            && ! $data->has('reimbursement_status')) {
+            $relationInput = null;
+            $reimbursableInput = null;
+            $statusInput = null;
+        }
+
+        if ($data->has('scope') && $scope !== TransactionScope::Personal
+            && ! $data->has('contact_relation')
+            && ! $data->has('reimbursable_amount_minor')
+            && ! $data->has('reimbursement_status')) {
+            $relationInput = null;
+            $reimbursableInput = null;
+            $statusInput = null;
+        }
+
+        [$contactRelation, $reimbursableAmountMinor, $reimbursementStatus] = $this->normalizeContactFields(
+            $scope,
+            $effectiveContactId,
+            $relationInput,
+            $reimbursableInput,
+            $statusInput,
+        );
+
+        $paidByMemberId = $this->resolvePaidByMember(
+            $transaction->household_id,
+            $scope,
+            $account,
+            $transaction->created_by,
+            $data->paid_by_member_id,
+            $data->has('paid_by_member_id'),
+            $transaction->paid_by_member_id,
+        );
+
+        $paymentStatusAllowed = $data->has('payment_status')
+            && ($actor === null
+                || $actor->id === $transaction->created_by
+                || $this->isHouseholdAdminForTransaction($transaction, $actor));
 
         $participants = $scope === TransactionScope::Shared
             ? $this->calculateTransactionShares->execute($amountMinor, $participantData)
             : [];
 
-        return DB::transaction(function () use ($transaction, $data, $participants) {
+        return DB::transaction(function () use (
+            $transaction,
+            $data,
+            $participants,
+            $paymentMethodId,
+            $paidByMemberId,
+            $paymentStatusAllowed,
+            $contactRelation,
+            $reimbursableAmountMinor,
+            $reimbursementStatus,
+            $accountChanged,
+        ) {
             $updates = [];
             foreach ([
                 'type' => ['type', $data->type],
@@ -133,6 +217,23 @@ final class UpdateEconomicTransaction
                 if ($data->has($field)) {
                     $updates[$attribute] = $value;
                 }
+            }
+
+            if ($data->has('payment_method_id') || $data->has('account_id') || $accountChanged) {
+                $updates['payment_method_id'] = $paymentMethodId;
+            }
+
+            if ($data->has('category_id')) {
+                $updates['category_id'] = $data->category_id;
+            }
+
+            $updates['paid_by_member_id'] = $paidByMemberId;
+            $updates['contact_relation'] = $contactRelation;
+            $updates['reimbursable_amount_minor'] = $reimbursableAmountMinor;
+            $updates['reimbursement_status'] = $reimbursementStatus;
+
+            if ($paymentStatusAllowed) {
+                $updates['payment_status'] = $data->payment_status;
             }
 
             $updates = [...$updates, ...$this->buildRecurrenceUpdates($transaction, $data)];
@@ -177,7 +278,10 @@ final class UpdateEconomicTransaction
                 $this->syncRelatedContact($transaction, $data->contact_id);
             }
 
-            return $transaction->refresh()->load(['items', 'taxes', 'participants', 'contacts']);
+            return $transaction->refresh()->load([
+                'items', 'taxes', 'participants', 'contacts',
+                'category', 'paymentMethod', 'paidByMember.user', 'account', 'settlementCycle',
+            ]);
         });
     }
 

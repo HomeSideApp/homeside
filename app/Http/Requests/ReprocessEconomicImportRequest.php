@@ -15,11 +15,10 @@ class ReprocessEconomicImportRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        $import = $this->route('import');
-
-        if (! $import instanceof EconomicImport) {
-            return false;
-        }
+        $param = $this->route('import');
+        $import = $param instanceof EconomicImport
+            ? $param
+            : EconomicImport::query()->whereKey($param)->firstOrFail();
 
         return $import->household_id === $this->resolveHousehold()?->id
             && ($this->user()?->can('retry', $import) ?? false);

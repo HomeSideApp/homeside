@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Enums\TransactionScope;
 use App\Models\EconomicTransaction;
+use App\Models\Household;
 use App\Models\User;
 use App\Support\HouseholdAccess;
 
@@ -52,8 +53,19 @@ final class EconomicTransactionPolicy
             return $transaction->created_by === $user->id;
         }
 
-        return app(HouseholdAccess::class)->allows($user, $transaction->household_id, 'economy', true)
-            && $transaction->created_by === $user->id;
+        if (! app(HouseholdAccess::class)->allows($user, $transaction->household_id, 'economy', true)) {
+            return false;
+        }
+
+        if ($transaction->created_by === $user->id) {
+            return true;
+        }
+
+        if ($transaction->scope !== TransactionScope::Shared) {
+            return false;
+        }
+
+        return Household::query()->whereKey($transaction->household_id)->first()?->isAdmin($user) ?? false;
     }
 
     /**

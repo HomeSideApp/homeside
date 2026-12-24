@@ -4,6 +4,8 @@ namespace App\Http\Requests;
 
 use App\Models\CryptoAsset;
 use App\Models\EconomicAccount;
+use App\Models\Household;
+use App\Models\HouseholdMember;
 use App\Models\PaymentMethod;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,12 +21,63 @@ class UpdateEconomicAccountRequest extends FormRequest
     public function authorize(): bool
     {
         $account = $this->route('account');
+        $user = $this->user();
 
-        if (! $account instanceof EconomicAccount) {
+        if (! $account instanceof EconomicAccount || $user === null) {
             return false;
         }
 
-        return $this->user()?->can('update', $account) ?? false;
+        $permissions = $user->getPermissionRouteNames();
+
+        if (! $permissions->contains('economy.me.accounts.update')
+            && ! $permissions->contains('households.economy.accounts.update')) {
+            return false;
+        }
+
+        $routeHousehold = $this->route('household');
+        $routeHouseholdId = $routeHousehold instanceof Household
+            ? $routeHousehold->id
+            : (is_string($routeHousehold) ? $routeHousehold : null);
+
+        if ($routeHouseholdId !== null
+            && $account->household_id !== null
+            && $account->household_id !== $routeHouseholdId) {
+            return false;
+        }
+
+        if ($routeHouseholdId === null && $account->isHouseholdCommon()) {
+            return false;
+        }
+
+        if (! $account->canBeManagedBy($user)) {
+            return false;
+        }
+
+        $wantsCommon = in_array($this->input('scope'), ['common', 'household'], true)
+            || filter_var($this->input('is_household_common', false), FILTER_VALIDATE_BOOL)
+            || is_string($this->input('household_id'));
+
+        if ($wantsCommon) {
+            $targetHouseholdId = is_string($this->input('household_id'))
+                ? $this->input('household_id')
+                : ($routeHouseholdId ?? $account->household_id);
+
+            if ($targetHouseholdId === null) {
+                return false;
+            }
+
+            if ($routeHouseholdId !== null && $targetHouseholdId !== $routeHouseholdId) {
+                return false;
+            }
+
+            return HouseholdMember::query()
+                ->where('household_id', $targetHouseholdId)
+                ->where('user_id', $user->id)
+                ->where('role', 'admin')
+                ->exists();
+        }
+
+        return true;
     }
 
     /**
@@ -34,16 +87,20 @@ class UpdateEconomicAccountRequest extends FormRequest
      */
     public function rules(): array
     {
-        $userId = $this->user()?->id;
+        $account = $this->route('account');
+        $ownerId = $account instanceof EconomicAccount ? $account->user_id : $this->user()?->id;
 
         return [
             'name' => ['required', 'string', 'max:80'],
+            'household_id' => ['nullable', 'uuid', Rule::exists('households', 'id')],
+            'scope' => ['nullable', 'string', 'in:personal,common,household'],
+            'is_household_common' => ['sometimes', 'boolean'],
             'payment_method_ids' => ['required', 'array', 'min:1'],
             'payment_method_ids.*' => [
                 'required',
                 'uuid',
                 Rule::exists('payment_methods', 'id')->where(
-                    fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $userId),
+                    fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $ownerId),
                 ),
             ],
             'currency' => ['required', 'string', 'regex:/^[A-Za-z0-9]{2,10}$/'],

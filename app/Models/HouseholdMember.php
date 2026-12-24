@@ -54,6 +54,18 @@ class HouseholdMember extends Model
             $member->module_access = array_replace($profile->permissions(), $member->module_access ?? []);
         });
         static::saved(fn (self $member) => app(HouseholdAccess::class)->forget($member->user_id));
+        static::deleting(function (self $member): void {
+            $name = $member->user()->value('name');
+
+            if (! is_string($name) || trim($name) === '') {
+                return;
+            }
+
+            EconomicTransactionParticipant::query()
+                ->where('household_member_id', $member->id)
+                ->whereNull('display_name')
+                ->update(['display_name' => mb_substr($name, 0, 120)]);
+        });
         static::deleted(fn (self $member) => app(HouseholdAccess::class)->forget($member->user_id));
     }
 

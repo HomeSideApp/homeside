@@ -49,6 +49,7 @@ final class EconomicAccountController extends Controller
 
         $query = EconomicAccount::query()
             ->ownedBy($user->id)
+            ->whereNull('household_id')
             ->with('paymentMethods')
             ->when($request->input('search'), fn ($builder, $search) => $builder
                 ->where('name', 'like', '%'.$search.'%'))
@@ -69,14 +70,19 @@ final class EconomicAccountController extends Controller
         $accounts = $query->get();
         $resolvedBalances = $balances->execute($user, $accounts);
 
+        $paymentMethods = PaymentMethodResource::collection(
+            PaymentMethod::query()->visibleTo($user->id)->active()->orderBy('sort_order')->orderBy('name')->get()
+        )->resolve($request);
+
         return Inertia::render('economy/Accounts/Index', [
+            'household' => null,
             'accounts' => $accounts->map(fn (EconomicAccount $account): array => (new EconomicAccountResource($account))
                 ->additional(['balance_minor' => $resolvedBalances[$account->id] ?? 0])
                 ->resolve($request))->all(),
             'filters' => $request->only(['search', 'currency', 'payment_method_id', 'include_archived']),
-            'paymentMethods' => PaymentMethodResource::collection(
-                PaymentMethod::query()->visibleTo($user->id)->active()->orderBy('sort_order')->get()
-            )->resolve($request),
+            'payment_methods' => $paymentMethods,
+            'paymentMethods' => $paymentMethods,
+            'can_manage_household' => false,
             'totals' => [
                 'balance_minor' => collect($resolvedBalances)->sum(),
                 'accounts_count' => $accounts->count(),
@@ -93,8 +99,11 @@ final class EconomicAccountController extends Controller
     {
         $user = $this->authenticatedUser($request);
 
+        $paymentMethods = $this->availablePaymentMethods($request);
+
         return Inertia::render('economy/Accounts/Create', [
-            'paymentMethods' => $this->availablePaymentMethods($request),
+            'paymentMethods' => $paymentMethods,
+            'payment_methods' => $paymentMethods,
             'cryptoAssets' => $this->cryptoAssets(),
         ]);
     }
@@ -158,9 +167,12 @@ final class EconomicAccountController extends Controller
     {
         $user = $this->authenticatedUser($request);
 
+        $paymentMethods = $this->availablePaymentMethods($request);
+
         return Inertia::render('economy/Accounts/Edit', [
             'account' => (new EconomicAccountResource($account->load(['paymentMethods', 'cryptoAsset'])))->resolve($request),
-            'paymentMethods' => $this->availablePaymentMethods($request),
+            'paymentMethods' => $paymentMethods,
+            'payment_methods' => $paymentMethods,
             'cryptoAssets' => $this->cryptoAssets(),
         ]);
     }
@@ -176,7 +188,7 @@ final class EconomicAccountController extends Controller
     public function update(UpdateEconomicAccountRequest $request, EconomicAccount $account, UpdateEconomicAccount $action): RedirectResponse
     {
         $data = EconomicAccountData::fromArray($request->validated());
-        $action->execute($account, $data);
+        $action->execute($account, $data, $this->authenticatedUser($request));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('app.toast.account_updated')]);
 
@@ -193,7 +205,7 @@ final class EconomicAccountController extends Controller
     public function archive(ArchiveEconomicAccountRequest $request, EconomicAccount $account, ArchiveEconomicAccount $action): RedirectResponse
     {
         $archived = filter_var($request->input('archived', true), FILTER_VALIDATE_BOOL);
-        $action->execute($account, $archived);
+        $action->execute($account, $archived, $this->authenticatedUser($request));
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -214,7 +226,7 @@ final class EconomicAccountController extends Controller
      */
     public function destroy(EconomicAccount $account, DeleteEconomicAccount $action, DeleteEconomicAccountRequest $request): RedirectResponse
     {
-        $action->execute($account);
+        $action->execute($account, $this->authenticatedUser($request));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('app.toast.account_deleted')]);
 

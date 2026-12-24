@@ -20,17 +20,24 @@ final class PaymentMethodResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $name = str_starts_with($this->name, 'app.') ? __($this->name) : $this->name;
+        $kindLabel = __('app.economy.payment_method_kinds.'.$this->kind->value);
+
         return [
             'id' => $this->id,
-            'name' => str_starts_with($this->name, 'app.') ? __($this->name) : $this->name,
+            'name' => $name,
+            'label' => $name,
             'slug' => $this->slug,
             'icon' => $this->icon,
             'color' => $this->color,
             'kind' => $this->kind->value,
+            'kind_label' => $kindLabel,
+            'origin' => $this->isGlobal() ? 'global' : 'personal',
             'is_global' => $this->isGlobal(),
             'is_active' => $this->is_active,
             'sort_order' => $this->sort_order,
             'accounts_count' => $this->whenCounted('accounts'),
+            'usage_count' => $this->whenCounted('accounts'),
         ];
     }
 }

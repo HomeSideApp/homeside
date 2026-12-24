@@ -2,14 +2,22 @@
 
 namespace App\Http\Requests;
 
-use App\Models\EconomicAccount;
 use Illuminate\Foundation\Http\FormRequest;
 
 class IndexEconomicAccountsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('viewAny', EconomicAccount::class) ?? false;
+        $user = $this->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        $permissions = $user->getPermissionRouteNames();
+
+        return $permissions->contains('economy.me.accounts.index')
+            || $permissions->contains('households.economy.accounts.index');
     }
 
     /** @return array<string, mixed> */

@@ -28,6 +28,14 @@ final class DeletePaymentMethod
             ]);
         }
 
+        $actor = auth()->user();
+
+        if (! $paymentMethod->isGlobal() && ! $allowGlobal && $actor !== null && $paymentMethod->user_id !== $actor->id) {
+            throw ValidationException::withMessages([
+                'name' => __('app.errors.permission_denied'),
+            ]);
+        }
+
         if ($paymentMethod->accounts()->exists()) {
             throw ValidationException::withMessages([
                 'name' => __('app.validation.payment_method_in_use'),

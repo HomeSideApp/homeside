@@ -16,13 +16,18 @@ final class EconomicAccountResource extends JsonResource
      * resolves all balances in a single aggregated query.
      *
      * @param  Request  $request  The incoming HTTP request.
-     * @return array<string, mixed> The serialized account, including its payment method when loaded.
+     * @return array<string, mixed> The serialized account, including its payment methods when loaded.
      */
     public function toArray(Request $request): array
     {
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'household_id' => $this->household_id,
+            'is_household_common' => $this->isHouseholdCommon(),
+            'is_personal' => $this->isPersonal(),
+            'scope' => $this->isHouseholdCommon() ? 'common' : 'personal',
+            'bucket' => $this->isHouseholdCommon() ? 'household' : 'personal',
             'currency' => $this->currency,
             'decimal_places' => $this->decimal_places,
             'crypto_asset_id' => $this->crypto_asset_id,

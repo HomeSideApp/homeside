@@ -33,6 +33,7 @@ use App\Http\Controllers\Web\EconomicTransactionController;
 use App\Http\Controllers\Web\ForkRecipeController;
 use App\Http\Controllers\Web\GoogleContactSourceController;
 use App\Http\Controllers\Web\HouseholdController;
+use App\Http\Controllers\Web\HouseholdEconomicAccountController;
 use App\Http\Controllers\Web\HouseholdJoinController;
 use App\Http\Controllers\Web\HouseholdRecipeController;
 use App\Http\Controllers\Web\ImageController;
@@ -50,6 +51,7 @@ use App\Http\Controllers\Web\RecipeController;
 use App\Http\Controllers\Web\RecipeExportController;
 use App\Http\Controllers\Web\RecipeImportController;
 use App\Http\Controllers\Web\RecipeShoppingListController;
+use App\Http\Controllers\Web\SettlementController;
 use App\Http\Controllers\Web\ShoppingListController;
 use App\Http\Middleware\EnsureRegistrationInvitationsEnabled;
 use Illuminate\Support\Facades\Route;
@@ -339,6 +341,8 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::put('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update'])->middleware('permission:economy.me.payment-methods.update')->name('payment-methods.update');
         Route::delete('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'destroy'])->middleware('permission:economy.me.payment-methods.destroy')->name('payment-methods.destroy');
 
+        Route::post('reimbursements/{transaction}/paid', [SettlementController::class, 'markPersonalReimbursementPaid'])->middleware('permission:economy.me.reimbursements.paid')->name('reimbursements.paid');
+
         Route::get('create', [EconomicTransactionController::class, 'create'])->middleware('permission:economy.me.create')->name('create');
         Route::post('/', [EconomicTransactionController::class, 'store'])->middleware('permission:economy.me.store')->name('store');
         Route::get('{transaction}', [EconomicTransactionController::class, 'show'])->middleware('permission:economy.me.show')->name('show');
@@ -462,6 +466,22 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
 
             // Economía de casa (requiere módulo economy activo)
             Route::middleware('module:economy')->group(function () {
+                // Cuentas (personal propias y comunes del hogar)
+                Route::get('economy/accounts', [HouseholdEconomicAccountController::class, 'index'])->middleware('permission:households.economy.accounts.index')->name('economy.accounts.index');
+                Route::get('economy/accounts/create', [HouseholdEconomicAccountController::class, 'create'])->middleware('permission:households.economy.accounts.create')->name('economy.accounts.create');
+                Route::post('economy/accounts', [HouseholdEconomicAccountController::class, 'store'])->middleware('permission:households.economy.accounts.store')->name('economy.accounts.store');
+                Route::get('economy/accounts/{account}', [HouseholdEconomicAccountController::class, 'show'])->middleware('permission:households.economy.accounts.show')->name('economy.accounts.show');
+                Route::get('economy/accounts/{account}/edit', [HouseholdEconomicAccountController::class, 'edit'])->middleware('permission:households.economy.accounts.edit')->name('economy.accounts.edit');
+                Route::put('economy/accounts/{account}', [HouseholdEconomicAccountController::class, 'update'])->middleware('permission:households.economy.accounts.update')->name('economy.accounts.update');
+                Route::post('economy/accounts/{account}/archive', [HouseholdEconomicAccountController::class, 'archive'])->middleware('permission:households.economy.accounts.archive')->name('economy.accounts.archive');
+                Route::delete('economy/accounts/{account}', [HouseholdEconomicAccountController::class, 'destroy'])->middleware('permission:households.economy.accounts.destroy')->name('economy.accounts.destroy');
+
+                // Liquidación de cuentas del hogar
+                Route::get('economy/settle', [SettlementController::class, 'index'])->middleware('permission:households.economy.settle.index')->name('economy.settle.index');
+                Route::post('economy/settle/close', [SettlementController::class, 'close'])->middleware('permission:households.economy.settle.close')->name('economy.settle.close');
+                Route::post('economy/settle/payments/{payment}/paid', [SettlementController::class, 'markPaymentPaid'])->middleware('permission:households.economy.settle.payments.paid')->name('economy.settle.payments.paid');
+                Route::post('economy/reimbursements/{transaction}/paid', [SettlementController::class, 'markReimbursementPaid'])->middleware('permission:households.economy.reimbursements.paid')->name('economy.reimbursements.paid');
+
                 // Transacciones
                 Route::get('economy', [EconomicTransactionController::class, 'index'])->middleware('permission:economy.index')->name('economy.index');
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\EconomicTransaction;
 use App\Models\Household;
 use App\Models\HouseholdInvitation;
 use App\Models\HouseholdInviteLink;
@@ -502,5 +503,46 @@ class UpdateHouseholdSettingsTest extends TestCase
             ]);
 
         return $invitation->fresh();
+    }
+
+    public function test_admin_can_set_mixed_default_split_type(): void
+    {
+        $response = $this->actingAs($this->user)
+            ->post("/households/{$this->household->id}/settings", [
+                'name' => $this->household->name,
+                'default_split_type' => 'mixed',
+            ]);
+
+        $response->assertRedirect();
+
+        $module = $this->household->fresh()->modules()
+            ->where('module', 'economy')
+            ->first();
+
+        $this->assertNotNull($module);
+        $this->assertSame('mixed', $module->settings['default_split_type'] ?? null);
+
+        $this->actingAs($this->user)
+            ->get("/households/{$this->household->id}/settings/edit")
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('households/settings/Edit')
+                ->where('default_split_type', 'mixed'));
+    }
+
+    public function test_edit_settings_page_exposes_open_settlement_expenses_flag(): void
+    {
+        $this->actingAs($this->user)
+            ->get("/households/{$this->household->id}/settings/edit")
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('has_open_settlement_expenses', false));
+
+        EconomicTransaction::factory()->forHousehold($this->household)->createdBy($this->user)->shared()->create([
+            'amount_minor' => 1000,
+        ]);
+
+        $this->actingAs($this->user)
+            ->get("/households/{$this->household->id}/settings/edit")
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('has_open_settlement_expenses', true));
     }
 }

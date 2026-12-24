@@ -2,6 +2,7 @@
 
 namespace App\Actions\Households;
 
+use App\Actions\Economy\AutoCloseCycleForMemberExit;
 use App\Enums\HouseholdRole;
 use App\Models\Household;
 use App\Models\HouseholdMember;
@@ -13,6 +14,13 @@ use Illuminate\Validation\ValidationException;
  */
 final class RemoveMember
 {
+    /**
+     * @param  AutoCloseCycleForMemberExit  $autoCloseCycleForMemberExit  Closes the open settlement cycle before removal.
+     */
+    public function __construct(
+        private readonly AutoCloseCycleForMemberExit $autoCloseCycleForMemberExit,
+    ) {}
+
     /**
      * @param  Household  $household  The household to remove the member from
      * @param  HouseholdMember  $member  The membership to remove
@@ -36,6 +44,8 @@ final class RemoveMember
                     ]);
                 }
             }
+
+            $this->autoCloseCycleForMemberExit->execute($household, $member);
 
             $member->delete();
         }, 3);

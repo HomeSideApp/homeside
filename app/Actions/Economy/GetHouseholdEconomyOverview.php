@@ -4,6 +4,7 @@ namespace App\Actions\Economy;
 
 use App\Enums\TransactionScope;
 use App\Enums\TransactionType;
+use App\Models\Category;
 use App\Models\EconomicTransaction;
 use App\Models\Household;
 use App\Models\User;
@@ -31,6 +32,7 @@ final class GetHouseholdEconomyOverview
      *     totals: array{expenses_minor: int, income_minor: int, balance_minor: int, personal_expenses_minor: int, shared_expenses_minor: int},
      *     monthly: list<array{month: string, expenses_minor: int, income_minor: int}>,
      *     by_place: list<array{place: string, total_minor: int}>,
+     *     by_category: list<array{category_id: string|null, name: string|null, color: string|null, amount_minor: int, percentage: float}>,
      *     by_member: list<array{creator_id: string, name: string, total_minor: int}>,
      * }
      */
@@ -44,7 +46,7 @@ final class GetHouseholdEconomyOverview
             ->forHousehold($household->id)
             ->visibleToMember($user->id)
             ->effectiveOccurredBetween($windowStart, $windowEnd)
-            ->get(['created_by', 'type', 'scope', 'amount_minor', 'currency', 'place', 'occurred_at', 'created_at']);
+            ->get(['created_by', 'type', 'scope', 'amount_minor', 'currency', 'place', 'category_id', 'occurred_at', 'created_at']);
 
         $currency = $requestedCurrency ?? $this->resolveCurrency($transactions);
 
@@ -55,8 +57,49 @@ final class GetHouseholdEconomyOverview
             'totals' => $this->totals($transactions, $currentMonth, $currency),
             'monthly' => $this->monthly($transactions, $windowStart, $currency, $months),
             'by_place' => $this->byPlace($transactions, $currentMonth, $currency),
+            'by_category' => $this->byCategory($transactions, $currentMonth, $currency),
             'by_member' => $this->byMember($transactions, $currentMonth, $currency),
         ];
+    }
+
+    /**
+     * Build the current month expense distribution per category.
+     *
+     * @param  Collection<int, EconomicTransaction>  $transactions
+     * @return list<array{category_id: string|null, name: string|null, color: string|null, amount_minor: int, percentage: float}>
+     */
+    private function byCategory(Collection $transactions, string $currentMonth, ?string $currency): array
+    {
+        $expenses = $this->forMonth($transactions, $currentMonth, $currency)
+            ->where('type', TransactionType::Expense);
+        $total = (int) $expenses->sum('amount_minor');
+
+        if ($total <= 0) {
+            return [];
+        }
+
+        $grouped = $expenses
+            ->groupBy(fn (EconomicTransaction $transaction): string => $transaction->category_id ?? '__uncategorized__')
+            ->map(fn (Collection $group): int => (int) $group->sum('amount_minor'))
+            ->sortDesc();
+        $categoryIds = $grouped->keys()->reject(fn (string $key): bool => $key === '__uncategorized__')->values();
+        $categories = $categoryIds->isNotEmpty()
+            ? Category::query()->whereIn('id', $categoryIds)->get()->keyBy('id')
+            : collect();
+
+        return array_values($grouped
+            ->map(function (int $amount, string $categoryId) use ($categories, $total): array {
+                $category = $categoryId === '__uncategorized__' ? null : $categories->get($categoryId);
+
+                return [
+                    'category_id' => $categoryId === '__uncategorized__' ? null : $categoryId,
+                    'name' => $category === null ? null : (string) $category->localized('name'),
+                    'color' => $category === null ? null : $category->color,
+                    'amount_minor' => $amount,
+                    'percentage' => round($amount / $total * 100, 1),
+                ];
+            })
+            ->all());
     }
 
     /**

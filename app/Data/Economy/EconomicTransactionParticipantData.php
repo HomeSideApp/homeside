@@ -11,9 +11,11 @@ final readonly class EconomicTransactionParticipantData
 {
     public static function fromArray(array $data): self
     {
+        $splitType = SplitType::from($data['split_type']);
+
         return new self(
             household_member_id: $data['household_member_id'] ?? null,
-            split_type: SplitType::from($data['split_type']),
+            split_type: $splitType,
             amount_minor: isset($data['amount_minor'])
                 ? (int) $data['amount_minor']
                 : (isset($data['amount']) ? (int) round($data['amount'] * 100) : 0),
@@ -21,6 +23,7 @@ final readonly class EconomicTransactionParticipantData
             contact_id: $data['contact_id'] ?? null,
             display_name: $data['display_name'] ?? null,
             share_count: max(1, (int) ($data['share_count'] ?? 1)),
+            is_variable: filter_var($data['is_variable'] ?? false, FILTER_VALIDATE_BOOL),
         );
     }
 
@@ -32,6 +35,7 @@ final readonly class EconomicTransactionParticipantData
         public ?string $contact_id = null,
         public ?string $display_name = null,
         public int $share_count = 1,
+        public bool $is_variable = false,
     ) {}
 
     /**

@@ -397,6 +397,10 @@ return [
             'title' => 'view dashboard',
             'description' => 'View dashboard',
         ],
+        'economy.categories.index' => [
+            'title' => 'list economy categories',
+            'description' => 'List the economy category catalogue',
+        ],
         'economy.me.accounts.archive' => [
             'title' => 'personal economy accounts archive',
             'description' => 'User private accounts (archive)',
@@ -472,6 +476,10 @@ return [
         'economy.me.edit' => [
             'title' => 'edit personal economy',
             'description' => 'Edit private transaction',
+        ],
+        'economy.me.imports.allow-ai' => [
+            'title' => 'allow ai for personal economy imports',
+            'description' => 'Grant AI receipt consent and retry a private import',
         ],
         'economy.me.imports.confirm' => [
             'title' => 'personal economy api imports confirm',
@@ -573,6 +581,74 @@ return [
             'title' => 'update personal economy',
             'description' => 'Update private transaction',
         ],
+        'economy.me.reimbursements.paid' => [
+            'title' => 'mark personal reimbursement paid',
+            'description' => 'Mark a private external reimbursement as paid',
+        ],
+        'households.economy.accounts.archive' => [
+            'title' => 'household economy accounts archive',
+            'description' => 'Archive or restore household accounts',
+        ],
+        'households.economy.accounts.create' => [
+            'title' => 'household economy accounts create',
+            'description' => 'Create household accounts form',
+        ],
+        'households.economy.accounts.destroy' => [
+            'title' => 'household economy accounts destroy',
+            'description' => 'Delete household accounts',
+        ],
+        'households.economy.accounts.edit' => [
+            'title' => 'household economy accounts edit',
+            'description' => 'Edit household accounts form',
+        ],
+        'households.economy.accounts.index' => [
+            'title' => 'household economy accounts index',
+            'description' => 'View household accounts',
+        ],
+        'households.economy.accounts.show' => [
+            'title' => 'household economy accounts show',
+            'description' => 'View a household account',
+        ],
+        'households.economy.accounts.store' => [
+            'title' => 'household economy accounts store',
+            'description' => 'Create household accounts',
+        ],
+        'households.economy.accounts.update' => [
+            'title' => 'household economy accounts update',
+            'description' => 'Update household accounts',
+        ],
+        'households.economy.payment-methods.destroy' => [
+            'title' => 'household payment methods destroy',
+            'description' => 'Delete household-context payment methods',
+        ],
+        'households.economy.payment-methods.index' => [
+            'title' => 'household payment methods index',
+            'description' => 'View household-context payment methods',
+        ],
+        'households.economy.payment-methods.store' => [
+            'title' => 'household payment methods store',
+            'description' => 'Create household-context payment methods',
+        ],
+        'households.economy.payment-methods.update' => [
+            'title' => 'household payment methods update',
+            'description' => 'Update household-context payment methods',
+        ],
+        'households.economy.reimbursements.paid' => [
+            'title' => 'mark household reimbursement paid',
+            'description' => 'Mark a household private reimbursement as paid',
+        ],
+        'households.economy.settle.close' => [
+            'title' => 'close settlement cycle',
+            'description' => 'Close the open settlement cycle and start a new one',
+        ],
+        'households.economy.settle.index' => [
+            'title' => 'view settlement page',
+            'description' => 'View the household settlement page',
+        ],
+        'households.economy.settle.payments.paid' => [
+            'title' => 'mark settlement payment paid',
+            'description' => 'Mark a settlement payment as paid',
+        ],
         'households.economy.attachments.destroy' => [
             'title' => 'household economy attachments destroy',
             'description' => 'Household transaction attachments (destroy)',
@@ -616,6 +692,10 @@ return [
         'households.economy.edit' => [
             'title' => 'edit economy',
             'description' => 'Edit transaction',
+        ],
+        'households.economy.imports.allow-ai' => [
+            'title' => 'allow ai for household economy imports',
+            'description' => 'Grant AI receipt consent and retry a household import',
         ],
         'households.economy.imports.confirm' => [
             'title' => 'economy api imports confirm',

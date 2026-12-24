@@ -13,7 +13,7 @@ final class CalculateTransactionShares
      *
      * @param  int  $totalMinor  The transaction total expressed in minor currency units.
      * @param  EconomicTransactionParticipantData[]  $participants  The participant definitions to normalize.
-     * @return array<int, array{household_member_id: string|null, contact_id: string|null, display_name: string|null, share_count: int, split_type: SplitType, amount_minor: int, percentage: int|null}> The normalized participant shares whose amounts equal the transaction total.
+     * @return array<int, array{household_member_id: string|null, contact_id: string|null, display_name: string|null, share_count: int, is_variable: bool, split_type: SplitType, amount_minor: int, percentage: int|null}> The normalized participant shares whose amounts equal the transaction total.
      */
     public function execute(int $totalMinor, array $participants): array
     {
@@ -41,6 +41,7 @@ final class CalculateTransactionShares
                 $participants,
             ),
             SplitType::Percentage => $this->calculatePercentageSplit($totalMinor, $participants),
+            SplitType::Mixed => $this->calculateMixedSplit($totalMinor, $participants),
         };
 
         if (array_sum($amounts) !== $totalMinor) {
@@ -55,6 +56,7 @@ final class CalculateTransactionShares
                 'contact_id' => $participant->contact_id,
                 'display_name' => $participant->display_name,
                 'share_count' => $participant->share_count,
+                'is_variable' => $participant->split_type === SplitType::Mixed ? $participant->is_variable : false,
                 'split_type' => $participant->split_type,
                 'amount_minor' => $amount,
                 'percentage' => $participant->percentage,
@@ -110,6 +112,66 @@ final class CalculateTransactionShares
         }
 
         return $result;
+    }
+
+    /**
+     * Calculate a mixed split where fixed rows keep their amount and variable rows share the rest.
+     *
+     * Variable rows split the remainder equally with the same deterministic remainder-head rule
+     * used by equal splits (honouring each row's share_count).
+     *
+     * @param  int  $totalMinor  The transaction total expressed in minor currency units.
+     * @param  EconomicTransactionParticipantData[]  $participants  The mixed participants.
+     * @return int[] The calculated amount in minor units for each participant, in input order.
+     */
+    private function calculateMixedSplit(int $totalMinor, array $participants): array
+    {
+        $variableParticipants = [];
+        $variableIndexes = [];
+        $fixedTotal = 0;
+
+        foreach ($participants as $index => $participant) {
+            if ($participant->is_variable) {
+                $variableParticipants[] = $participant;
+                $variableIndexes[] = $index;
+
+                continue;
+            }
+
+            if ($participant->amount_minor < 0) {
+                throw ValidationException::withMessages([
+                    'participants' => __('app.validation.participant_split_total'),
+                ]);
+            }
+
+            $fixedTotal += $participant->amount_minor;
+        }
+
+        if ($variableParticipants === []) {
+            throw ValidationException::withMessages([
+                'participants' => __('app.validation.mixed_requires_variable'),
+            ]);
+        }
+
+        if ($fixedTotal > $totalMinor) {
+            throw ValidationException::withMessages([
+                'participants' => __('app.validation.mixed_fixed_exceeds_total'),
+            ]);
+        }
+
+        $remainder = $totalMinor - $fixedTotal;
+        $variableAmounts = array_column($this->calculateEqualSplit($remainder, $variableParticipants), 'amount_minor');
+
+        $amounts = array_map(
+            fn (EconomicTransactionParticipantData $participant): int => $participant->is_variable ? 0 : $participant->amount_minor,
+            $participants,
+        );
+
+        foreach ($variableIndexes as $position => $participantIndex) {
+            $amounts[$participantIndex] = $variableAmounts[$position];
+        }
+
+        return array_values($amounts);
     }
 
     /**

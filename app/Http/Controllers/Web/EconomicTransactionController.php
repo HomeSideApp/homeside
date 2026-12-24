@@ -2,16 +2,24 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Actions\Economy\ComputeSettlementBalances;
 use App\Actions\Economy\CreateEconomicTransaction;
 use App\Actions\Economy\DeleteEconomicTransaction;
 use App\Actions\Economy\GetEconomicTransaction;
 use App\Actions\Economy\GetEconomyStats;
+use App\Actions\Economy\GetPersonalEconomyOverview;
 use App\Actions\Economy\GetPersonalTotalsStats;
-use App\Actions\Economy\ListAvailableAccounts;
+use App\Actions\Economy\ListAssignableAccounts;
+use App\Actions\Economy\ListCategoryOptions;
+use App\Actions\Economy\ListDestinationOptions;
 use App\Actions\Economy\ListEconomicTransactions;
+use App\Actions\Economy\ListExternalReimbursements;
 use App\Actions\Economy\UpdateEconomicTransaction;
 use App\Data\Economy\CreateEconomicTransactionData;
 use App\Data\Economy\UpdateEconomicTransactionData;
+use App\Enums\ContactRelation;
+use App\Enums\ReimbursementStatus;
+use App\Enums\TransactionScope;
 use App\Enums\TransactionType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateEconomicTransactionFormRequest;
@@ -23,6 +31,7 @@ use App\Http\Requests\UpdateEconomicTransactionRequest;
 use App\Http\Requests\ViewEconomicTransactionRequest;
 use App\Http\Resources\Economy\EconomicTransactionResource;
 use App\Http\Resources\Households\HouseholdMemberResource;
+use App\Models\Category;
 use App\Models\EconomicTransaction;
 use App\Models\Household;
 use App\Models\User;
@@ -44,7 +53,8 @@ final class EconomicTransactionController extends Controller
     {
         $household = $this->resolveHousehold($request);
 
-        $transactions = $action->execute($household, $request->user(), [
+        $user = $this->authenticatedUser($request);
+        $transactions = $action->execute($household, $user, [
             'type' => $request->input('type'),
             'scope' => $request->input('scope'),
             'created_by' => $request->input('created_by'),
@@ -54,14 +64,30 @@ final class EconomicTransactionController extends Controller
             'perPage' => $request->input('perPage', 15),
         ]);
 
+        $personalOverview = (new GetPersonalEconomyOverview)->execute($user);
+        $personalTransactions = (new ListEconomicTransactions)->executePersonal($user, ['perPage' => 20]);
+        $hasLiquidable = $household !== null
+            ? (new ComputeSettlementBalances)->hasLiquidableExpenses($household)
+            : false;
+
         return Inertia::render('economy/Index', [
             'household' => $household,
             'transactions' => EconomicTransactionResource::collection($transactions),
             'filters' => $request->only(['type', 'scope', 'created_by', 'from', 'to', 'search', 'perPage']),
             'stats' => $household !== null
-                ? (new GetEconomyStats)->execute($household, $request->user(), $request->input('period'))
+                ? (new GetEconomyStats)->execute($household, $user, $request->input('period'))
                 : null,
-            'personalTotals' => (new GetPersonalTotalsStats)->execute($request->user()),
+            'personalTotals' => (new GetPersonalTotalsStats)->execute($user),
+            'personal' => [
+                'currency' => $personalOverview['currency'],
+                'totals' => $personalOverview['totals'],
+                'transactions' => EconomicTransactionResource::collection($personalTransactions->items())->resolve($request),
+                'external_reimbursements' => (new ListExternalReimbursements)->execute($user),
+            ],
+            'has_liquidable_settlement' => $hasLiquidable,
+            'settle_url' => $household !== null
+                ? route('households.economy.settle.index', $household)
+                : null,
             'members' => HouseholdMemberResource::collection($household?->members->load('user') ?? [])->resolve(),
             'summary' => $household !== null
                 ? $this->economySummary($household, $this->authenticatedUser($request))
@@ -86,17 +112,20 @@ final class EconomicTransactionController extends Controller
             ->where('household_id', $household->id)
             ->visibleToMember($user->id)
             ->effectiveOccurredBetween($start, $end)
-            ->get(['type', 'place', 'amount_minor', 'currency']);
+            ->get(['type', 'place', 'amount_minor', 'currency', 'category_id']);
 
         $expenses = $transactions->where('type', TransactionType::Expense);
         $expensesMinor = (int) $expenses->sum('amount_minor');
         $incomeMinor = (int) $transactions->where('type', TransactionType::Income)->sum('amount_minor');
         $categoryTotals = [];
+        $byCategoryTotals = [];
 
         foreach ($expenses as $transaction) {
             $place = trim((string) ($transaction->place ?? ''));
             $key = $place === '' ? '__uncategorized__' : 'place:'.$place;
             $categoryTotals[$key] = ($categoryTotals[$key] ?? 0) + (int) $transaction->amount_minor;
+            $categoryKey = $transaction->category_id ?? '__uncategorized__';
+            $byCategoryTotals[$categoryKey] = ($byCategoryTotals[$categoryKey] ?? 0) + (int) $transaction->amount_minor;
         }
 
         return [
@@ -105,6 +134,7 @@ final class EconomicTransactionController extends Controller
             'income_minor' => $incomeMinor,
             'balance_minor' => $incomeMinor - $expensesMinor,
             'categories' => $this->categoryDistribution($categoryTotals, $expensesMinor),
+            'by_category' => $this->byCategoryDistribution($byCategoryTotals, $expensesMinor),
         ];
     }
 
@@ -121,7 +151,41 @@ final class EconomicTransactionController extends Controller
             'income_minor' => 0,
             'balance_minor' => 0,
             'categories' => [],
+            'by_category' => [],
         ];
+    }
+
+    /**
+     * Turn category totals into the monthly distribution payload.
+     *
+     * @param  array<string, int>  $totals  The accumulated expense totals keyed by category id or token.
+     * @param  int  $expensesMinor  The total expenses used to compute each percentage.
+     * @return list<array{category_id: string|null, name: string|null, color: string|null, amount_minor: int, percentage: float}>
+     */
+    private function byCategoryDistribution(array $totals, int $expensesMinor): array
+    {
+        if ($expensesMinor <= 0) {
+            return [];
+        }
+
+        $categoryIds = array_values(array_filter(array_keys($totals), fn ($key): bool => $key !== '__uncategorized__'));
+        $categories = Category::query()->whereIn('id', $categoryIds)->get()->keyBy('id');
+        $rows = [];
+
+        foreach ($totals as $categoryId => $totalMinor) {
+            $category = $categoryId === '__uncategorized__' ? null : $categories->get($categoryId);
+            $rows[] = [
+                'category_id' => $categoryId === '__uncategorized__' ? null : (string) $categoryId,
+                'name' => $category?->localized('name'),
+                'color' => $category?->color,
+                'amount_minor' => (int) $totalMinor,
+                'percentage' => round((int) $totalMinor / $expensesMinor * 100, 1),
+            ];
+        }
+
+        usort($rows, fn (array $left, array $right): int => $right['amount_minor'] <=> $left['amount_minor']);
+
+        return $rows;
     }
 
     /**
@@ -161,13 +225,7 @@ final class EconomicTransactionController extends Controller
     {
         $household = $this->resolveHousehold($request);
 
-        return Inertia::render('economy/Create', [
-            'household' => $household,
-            'members' => HouseholdMemberResource::collection($household?->members->load('user') ?? [])->resolve(),
-            // The split default is stored per household.
-            'splitTypesByHousehold' => $this->splitTypesByHousehold($request),
-            'accounts' => $this->availableAccounts($request),
-        ]);
+        return Inertia::render('economy/Create', $this->transactionFormProps($request, $household));
     }
 
     /**
@@ -193,7 +251,7 @@ final class EconomicTransactionController extends Controller
                 $configured = ($economyModule?->settings ?? [])['default_split_type'] ?? null;
 
                 return [
-                    $household->id => in_array($configured, ['equal', 'fixed', 'percentage'], true)
+                    $household->id => in_array($configured, ['equal', 'fixed', 'percentage', 'mixed'], true)
                         ? $configured
                         : 'equal',
                 ];
@@ -231,9 +289,24 @@ final class EconomicTransactionController extends Controller
     {
         $household = $household?->exists ? $household : null;
 
+        $loaded = $action->execute($transaction);
+        $user = $this->authenticatedUser($request);
+        $isCreator = $loaded->created_by === $user->id;
+        $isAdmin = $household !== null && $household->isAdmin($user);
+        $isReadOnly = $loaded->isReadOnly();
+
         return Inertia::render('economy/Show', [
             'household' => $household,
-            'transaction' => (new EconomicTransactionResource($action->execute($transaction)))->resolve($request),
+            'transaction' => (new EconomicTransactionResource($loaded))->resolve($request),
+            'can_edit' => $user->can('update', $loaded) && ! $isReadOnly,
+            'can_delete' => $user->can('delete', $loaded) && ! $isReadOnly,
+            'can_change_payment_status' => $isCreator || $isAdmin,
+            'can_mark_reimbursement_paid' => $isCreator
+                && ! $isReadOnly
+                && $loaded->scope === TransactionScope::Personal
+                && $loaded->contact_relation === ContactRelation::Shared
+                && $loaded->reimbursement_status === ReimbursementStatus::Pending,
+            'categories' => (new ListCategoryOptions)->execute(),
         ]);
     }
 
@@ -248,15 +321,12 @@ final class EconomicTransactionController extends Controller
     {
         $household = $household?->exists ? $household : null;
 
-        return Inertia::render('economy/Edit', [
-            'household' => $household,
+        return Inertia::render('economy/Edit', array_merge($this->transactionFormProps($request, $household), [
             'transaction' => (new EconomicTransactionResource(
-                $transaction->load(['creator', 'items', 'taxes', 'participants.householdMember.user', 'sourceDocument', 'account.paymentMethods', 'attachments.uploader'])
+                $transaction->load(['creator', 'items', 'taxes', 'participants.householdMember.user', 'sourceDocument', 'account.paymentMethods', 'attachments.uploader', 'category', 'paymentMethod', 'paidByMember.user', 'settlementCycle'])
             ))->resolve($request),
-            'members' => HouseholdMemberResource::collection($household?->members->load('user') ?? [])->resolve(),
-            'splitTypesByHousehold' => $this->splitTypesByHousehold($request),
-            'accounts' => $this->availableAccounts($request),
-        ]);
+            'default_destination_id' => $household !== null ? $household->id : 'personal',
+        ]));
     }
 
     /**
@@ -272,7 +342,7 @@ final class EconomicTransactionController extends Controller
     {
         $household = $household?->exists ? $household : null;
         $data = UpdateEconomicTransactionData::fromArray($request->validated());
-        $action->execute($transaction, $data);
+        $action->execute($transaction, $data, $this->authenticatedUser($request));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('app.toast.transaction_updated')]);
 
@@ -305,16 +375,37 @@ final class EconomicTransactionController extends Controller
      * @return Household|null The routed household, or null for a private economy route.
      */
     /**
-     * Resolve the accounts the authenticated user may assign to a transaction.
+     * Build the props shared by the transaction create and edit forms.
      *
-     * Only the owner sees their accounts, which keeps the funding source private even when the
-     * transaction itself is shared with the household.
-     *
-     * @return array<int, array<string, mixed>> The serialized active accounts available to the user.
+     * @return array<string, mixed>
      */
-    private function availableAccounts(Request $request): array
+    private function transactionFormProps(Request $request, ?Household $household): array
     {
-        return (new ListAvailableAccounts)->execute($this->authenticatedUser($request), $request);
+        $user = $this->authenticatedUser($request);
+        $defaultSplitType = 'equal';
+
+        if ($household !== null) {
+            $economyModule = $household->modules()->where('module', 'economy')->first();
+            $settings = $economyModule !== null ? $economyModule->settings : [];
+            $configured = $settings['default_split_type'] ?? null;
+
+            if (in_array($configured, ['equal', 'fixed', 'percentage', 'mixed'], true)) {
+                $defaultSplitType = (string) $configured;
+            }
+        }
+
+        return [
+            'household' => $household,
+            'members' => HouseholdMemberResource::collection($household?->members->load('user') ?? [])->resolve(),
+            'destinations' => (new ListDestinationOptions)->execute($user, $household),
+            'default_destination_id' => $household !== null ? $household->id : 'personal',
+            'categories' => (new ListCategoryOptions)->execute(),
+            'split_types' => ['equal', 'fixed', 'percentage', 'mixed'],
+            'default_split_type' => $defaultSplitType,
+            // The split default is stored per household.
+            'splitTypesByHousehold' => $this->splitTypesByHousehold($request),
+            'accounts' => (new ListAssignableAccounts)->execute($user, $request, $household),
+        ];
     }
 
     /**

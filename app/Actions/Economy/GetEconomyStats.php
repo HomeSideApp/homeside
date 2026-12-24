@@ -4,6 +4,7 @@ namespace App\Actions\Economy;
 
 use App\Enums\TransactionScope;
 use App\Enums\TransactionType;
+use App\Models\Category;
 use App\Models\EconomicTransaction;
 use App\Models\Household;
 use App\Models\User;
@@ -80,9 +81,30 @@ final class GetEconomyStats
             ->map(fn ($rows): int => (int) $rows->sum('amount_minor'))
             ->all();
 
+        $expenseTransactions = $transactions->where('type', TransactionType::Expense);
+        $byCategoryTotals = $expenseTransactions
+            ->groupBy(fn (EconomicTransaction $transaction): string => $transaction->category_id ?? '__uncategorized__')
+            ->map(fn ($rows): int => (int) $rows->sum('amount_minor'));
+        $categoryIds = $byCategoryTotals->keys()->reject(fn (string $key): bool => $key === '__uncategorized__')->values();
+        $categories = $categoryIds->isNotEmpty()
+            ? Category::query()->whereIn('id', $categoryIds)->get()->keyBy('id')
+            : collect();
+        $totalExpensesMinor = (int) $totalExpenses;
+        $byCategory = $byCategoryTotals->map(function (int $amount, string $categoryId) use ($categories, $totalExpensesMinor): array {
+            $category = $categoryId === '__uncategorized__' ? null : $categories->get($categoryId);
+
+            return [
+                'category_id' => $categoryId === '__uncategorized__' ? null : $categoryId,
+                'name' => $category?->localized('name'),
+                'color' => $category?->color,
+                'amount_minor' => $amount,
+                'percentage' => $totalExpensesMinor > 0 ? round($amount / $totalExpensesMinor * 100, 1) : 0.0,
+            ];
+        })->sortByDesc('amount_minor')->values()->all();
+
         return [
             'period' => $period,
-            'expenses_minor' => (int) $totalExpenses,
+            'expenses_minor' => $totalExpensesMinor,
             'income_minor' => (int) $totalIncome,
             'balance_minor' => (int) ((int) $totalIncome - (int) $totalExpenses),
             'personal_expenses_minor' => (int) $personalExpenses,
@@ -90,6 +112,7 @@ final class GetEconomyStats
             'by_currency' => $byCurrency,
             'by_member' => $byMember,
             'by_place' => $byPlace,
+            'by_category' => $byCategory,
         ];
     }
 }

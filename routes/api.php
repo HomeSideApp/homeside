@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\V1\EconomicDocumentController;
 use App\Http\Controllers\Api\V1\EconomicImportController;
 use App\Http\Controllers\Api\V1\EconomicTransactionAttachmentController;
 use App\Http\Controllers\Api\V1\EconomicTransactionController;
+use App\Http\Controllers\Api\V1\EconomyCategoryController;
 use App\Http\Controllers\Api\V1\EconomyOverviewController;
 use App\Http\Controllers\Api\V1\ForkRecipeController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\Api\V1\HouseholdAiSettingsController;
 use App\Http\Controllers\Api\V1\HouseholdConfigurationController;
 use App\Http\Controllers\Api\V1\HouseholdController;
 use App\Http\Controllers\Api\V1\HouseholdDashboardController;
+use App\Http\Controllers\Api\V1\HouseholdEconomicAccountController;
 use App\Http\Controllers\Api\V1\HouseholdInvitationController;
 use App\Http\Controllers\Api\V1\HouseholdMemberPermissionController;
 use App\Http\Controllers\Api\V1\HouseholdOwnershipController;
@@ -46,6 +48,7 @@ use App\Http\Controllers\Api\V1\ListItemController;
 use App\Http\Controllers\Api\V1\MeAccountController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\MeGoogleIdentityController;
+use App\Http\Controllers\Api\V1\PaymentMethodController;
 use App\Http\Controllers\Api\V1\PersonalProductController;
 use App\Http\Controllers\Api\V1\PersonalShoppingListController;
 use App\Http\Controllers\Api\V1\ProductController;
@@ -57,6 +60,7 @@ use App\Http\Controllers\Api\V1\RecipeExportController;
 use App\Http\Controllers\Api\V1\RecipeImageController;
 use App\Http\Controllers\Api\V1\RecipeImportController;
 use App\Http\Controllers\Api\V1\RecipeShoppingListController;
+use App\Http\Controllers\Api\V1\SettlementController;
 use App\Http\Controllers\Api\V1\ShoppingListController;
 use App\Http\Controllers\Api\V1\StoreController;
 use App\Http\Controllers\Api\V1\SyncController;
@@ -405,9 +409,25 @@ Route::prefix('v1')->as('api.v1.')->middleware(['auth:sanctum', 'locale', 'api.p
 // === Economía: cuenta privada del usuario (fuera del contexto household) ===
 // Cada endpoint lleva un nombre de ruta ÚNICO cuyo route_name (sin prefijo
 // api.v1.) coincide con un Permission del seeder, como exige api.permission.
+Route::prefix('v1/economy')->as('api.v1.economy.')->middleware(['auth:sanctum', 'locale', 'api.permission'])->group(function () {
+    Route::get('categories', [EconomyCategoryController::class, 'index'])->name('categories.index');
+});
+
 Route::prefix('v1/economy/me')->as('api.v1.economy.me.')->middleware(['auth:sanctum', 'locale', 'api.permission'])->group(function () {
     Route::get('overview', [EconomyOverviewController::class, 'personal'])->name('overview');
     Route::get('accounts', [EconomicAccountController::class, 'index'])->name('accounts.index');
+    Route::post('accounts', [EconomicAccountController::class, 'store'])->name('accounts.store');
+    Route::get('accounts/{account}', [EconomicAccountController::class, 'show'])->name('accounts.show');
+    Route::match(['put', 'patch'], 'accounts/{account}', [EconomicAccountController::class, 'update'])->name('accounts.update');
+    Route::delete('accounts/{account}', [EconomicAccountController::class, 'destroy'])->name('accounts.destroy');
+    Route::post('accounts/{account}/archive', [EconomicAccountController::class, 'archive'])->name('accounts.archive');
+
+    Route::get('payment-methods', [PaymentMethodController::class, 'index'])->name('payment-methods.index');
+    Route::post('payment-methods', [PaymentMethodController::class, 'store'])->name('payment-methods.store');
+    Route::match(['put', 'patch'], 'payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update'])->name('payment-methods.update');
+    Route::delete('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'destroy'])->name('payment-methods.destroy');
+
+    Route::post('reimbursements/{transaction}/paid', [SettlementController::class, 'markPersonalReimbursementPaid'])->name('reimbursements.paid');
 
     Route::get('transactions', [EconomicTransactionController::class, 'personalIndex'])->name('transactions.index');
     Route::get('totals', [EconomicTransactionController::class, 'personalTotals'])->name('totals');
@@ -428,12 +448,26 @@ Route::prefix('v1/economy/me')->as('api.v1.economy.me.')->middleware(['auth:sanc
     Route::get('imports/{import}', [EconomicImportController::class, 'show'])->name('imports.show');
     Route::post('imports/{import}/confirm', [EconomicImportController::class, 'confirm'])->middleware('idempotency')->name('imports.confirm');
     Route::post('imports/{import}/retry', [EconomicImportController::class, 'retry'])->middleware('idempotency')->name('imports.retry');
+    Route::post('imports/{import}/reprocess', [EconomicImportController::class, 'reprocess'])->name('imports.reprocess');
+    Route::post('imports/{import}/allow-ai', [EconomicImportController::class, 'allowAi'])->name('imports.allow-ai');
     Route::delete('imports/{import}', [EconomicImportController::class, 'discard'])->name('imports.destroy');
 });
 
 // === Economía de casa ===
 Route::prefix('v1/households/{household}/economy')->as('api.v1.households.economy.')->middleware(['auth:sanctum', 'locale', 'api.permission', 'module:economy'])->group(function () {
     Route::get('overview', [EconomyOverviewController::class, 'household'])->name('overview');
+
+    Route::get('accounts', [HouseholdEconomicAccountController::class, 'index'])->name('accounts.index');
+    Route::post('accounts', [HouseholdEconomicAccountController::class, 'store'])->name('accounts.store');
+    Route::get('accounts/{account}', [HouseholdEconomicAccountController::class, 'show'])->name('accounts.show');
+    Route::match(['put', 'patch'], 'accounts/{account}', [HouseholdEconomicAccountController::class, 'update'])->name('accounts.update');
+    Route::delete('accounts/{account}', [HouseholdEconomicAccountController::class, 'destroy'])->name('accounts.destroy');
+    Route::post('accounts/{account}/archive', [HouseholdEconomicAccountController::class, 'archive'])->name('accounts.archive');
+
+    Route::get('settle', [SettlementController::class, 'index'])->name('settle.index');
+    Route::post('settle/close', [SettlementController::class, 'close'])->name('settle.close');
+    Route::post('settle/payments/{payment}/paid', [SettlementController::class, 'markPaymentPaid'])->name('settle.payments.paid');
+    Route::post('reimbursements/{transaction}/paid', [SettlementController::class, 'markReimbursementPaid'])->name('reimbursements.paid');
     Route::get('transactions', [EconomicTransactionController::class, 'index'])->name('transactions.index');
     Route::get('totals', [EconomicTransactionController::class, 'totals'])->name('totals');
     Route::post('transactions', [EconomicTransactionController::class, 'store'])->middleware('idempotency')->name('transactions.store');
@@ -453,6 +487,8 @@ Route::prefix('v1/households/{household}/economy')->as('api.v1.households.econom
     Route::get('imports/{import}', [EconomicImportController::class, 'show'])->name('imports.show');
     Route::post('imports/{import}/confirm', [EconomicImportController::class, 'confirm'])->middleware('idempotency')->name('imports.confirm');
     Route::post('imports/{import}/retry', [EconomicImportController::class, 'retry'])->middleware('idempotency')->name('imports.retry');
+    Route::post('imports/{import}/reprocess', [EconomicImportController::class, 'reprocess'])->name('imports.reprocess');
+    Route::post('imports/{import}/allow-ai', [EconomicImportController::class, 'allowAi'])->name('imports.allow-ai');
     Route::delete('imports/{import}', [EconomicImportController::class, 'discard'])->name('imports.destroy');
 });
 

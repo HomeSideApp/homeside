@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\ContactRelation;
 use App\Enums\RecurrenceFrequency;
+use App\Enums\ReimbursementStatus;
+use App\Enums\TransactionPaymentStatus;
 use App\Models\Household;
 use App\Support\HouseholdAccess;
 use Illuminate\Foundation\Http\FormRequest;
@@ -92,7 +95,25 @@ class StoreEconomicTransactionRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'currency' => ['required', 'string', 'regex:/^[A-Za-z0-9]{2,10}$/'],
-            'account_id' => ['nullable', 'uuid', Rule::exists('economic_accounts', 'id')->where('user_id', $userId)],
+            'account_id' => ['nullable', 'uuid', Rule::exists('economic_accounts', 'id')->where(
+                fn ($query) => $query->where(function ($scopeQuery) use ($userId, $householdId): void {
+                    $scopeQuery->where(function ($personal) use ($userId): void {
+                        $personal->whereNull('household_id')->where('user_id', $userId);
+                    });
+
+                    if ($householdId !== null) {
+                        $scopeQuery->orWhere('household_id', $householdId);
+                    }
+                })
+            )],
+            'category_id' => ['nullable', 'uuid', Rule::exists('categories', 'id')],
+            'payment_method_id' => ['nullable', 'uuid', Rule::exists('payment_methods', 'id')],
+            'paid_by_member_id' => ['nullable', 'uuid', Rule::exists('household_members', 'id')->where('household_id', $householdId)],
+            'payment_status' => ['nullable', Rule::enum(TransactionPaymentStatus::class)],
+            'contact_relation' => ['nullable', Rule::enum(ContactRelation::class)],
+            'reimbursable_amount_minor' => ['nullable', 'integer', 'min:0'],
+            'reimbursable_amount' => ['nullable', 'numeric', 'min:0'],
+            'reimbursement_status' => ['nullable', Rule::enum(ReimbursementStatus::class)],
             'place' => ['nullable', 'string', 'max:255'],
             'occurred_at' => ['nullable', 'date'],
             'recurrence_frequency' => ['nullable', Rule::enum(RecurrenceFrequency::class)],
@@ -139,7 +160,8 @@ class StoreEconomicTransactionRequest extends FormRequest
             // so the name cannot be required outright: the after() hook rejects a second one.
             'participants.*.display_name' => ['nullable', 'string', 'max:120', 'distinct:ignore_case'],
             'participants.*.share_count' => ['nullable', 'integer', 'min:1', 'max:20'],
-            'participants.*.split_type' => ['required_with:participants', 'string', 'in:equal,fixed,percentage'],
+            'participants.*.is_variable' => ['sometimes', 'boolean'],
+            'participants.*.split_type' => ['required_with:participants', 'string', 'in:equal,fixed,percentage,mixed'],
             'participants.*.amount' => ['required_if:participants.*.split_type,fixed', 'nullable', 'numeric', 'min:0'],
             'participants.*.percentage' => ['required_if:participants.*.split_type,percentage', 'nullable', 'numeric', 'min:0', 'max:100'],
         ];

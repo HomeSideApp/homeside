@@ -2,6 +2,7 @@
 
 namespace App\Actions\Households;
 
+use App\Actions\Economy\AutoCloseCycleForMemberExit;
 use App\Enums\HouseholdModule as HouseholdModuleEnum;
 use App\Enums\SplitType;
 use App\Models\Household;
@@ -23,6 +24,7 @@ final class GetHouseholdSettings
      *     features: array{available: array<string, string>, unavailable: array<string, string>},
      *     warnings: array<int, array<string, mixed>>,
      *     default_split_type: string,
+     *     has_open_settlement_expenses: bool,
      * }
      */
     public function execute(Household $household): array
@@ -80,6 +82,7 @@ final class GetHouseholdSettings
             'features' => $features,
             'warnings' => $warnings,
             'default_split_type' => $this->defaultSplitType($household),
+            'has_open_settlement_expenses' => app(AutoCloseCycleForMemberExit::class)->hasOpenSettlementExpenses($household),
         ];
     }
 

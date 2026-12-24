@@ -2,8 +2,10 @@
 
 namespace App\Http\Resources\Economy;
 
+use App\Enums\SettlementPaymentStatus;
 use App\Http\Resources\Economy\Concerns\FormatsMinorAmounts;
 use App\Models\EconomicTransactionParticipant;
+use App\Models\SettlementPayment;
 use App\Services\Contacts\ContactResolutionService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -29,6 +31,8 @@ final class EconomicTransactionParticipantResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $transaction = $this->resource->transaction ?? null;
+
         return [
             'id' => $this->id,
             'split_type' => $this->split_type->value,
@@ -38,6 +42,9 @@ final class EconomicTransactionParticipantResource extends JsonResource
             'display_name' => $this->display_name,
             'contact_id' => $this->contact_id,
             'share_count' => $this->share_count,
+            'is_variable' => (bool) $this->is_variable,
+            'settled' => $transaction?->settlement_cycle_id !== null,
+            'settlement_status' => $this->resolveSettlementStatus(),
             'household_member' => $this->householdMember === null ? null : [
                 'id' => $this->householdMember?->id,
                 'user' => [
@@ -47,6 +54,54 @@ final class EconomicTransactionParticipantResource extends JsonResource
                 'contact' => $this->resolvedContact($request),
             ],
         ];
+    }
+
+    /**
+     * Resolve the settlement payment state of this participant inside its closed cycle.
+     *
+     * @return string|null `paid`, `pending`, or null when the transaction is unsettled or unmatched.
+     */
+    private function resolveSettlementStatus(): ?string
+    {
+        $transaction = $this->resource->transaction ?? null;
+
+        if ($transaction === null || $transaction->settlement_cycle_id === null) {
+            return null;
+        }
+
+        $query = SettlementPayment::query()
+            ->where('settlement_cycle_id', $transaction->settlement_cycle_id);
+
+        if ($this->household_member_id !== null) {
+            $query->where(function ($nested): void {
+                $nested->where('from_member_id', $this->household_member_id)
+                    ->orWhere('to_member_id', $this->household_member_id);
+            });
+        } else {
+            $name = mb_strtolower(trim((string) $this->display_name));
+
+            if ($name === '') {
+                return null;
+            }
+
+            $query->where(function ($nested) use ($name): void {
+                $nested->where(function ($from) use ($name): void {
+                    $from->where('from_external', true)->whereRaw('LOWER(from_name) = ?', [$name]);
+                })->orWhere(function ($to) use ($name): void {
+                    $to->where('to_external', true)->whereRaw('LOWER(to_name) = ?', [$name]);
+                });
+            });
+        }
+
+        $payments = $query->get(['status']);
+
+        if ($payments->isEmpty()) {
+            return null;
+        }
+
+        $allPaid = $payments->every(fn (SettlementPayment $payment): bool => $payment->status === SettlementPaymentStatus::Paid);
+
+        return $allPaid ? 'paid' : 'pending';
     }
 
     /**

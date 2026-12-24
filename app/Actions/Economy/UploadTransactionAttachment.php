@@ -38,6 +38,7 @@ final class UploadTransactionAttachment
      */
     public function execute(EconomicTransaction $transaction, UploadedFile $file, User $user): EconomicTransactionAttachment
     {
+        $this->assertEditable($transaction);
         $this->assertAllowed($transaction, $file);
 
         $sha256 = hash_file('sha256', $file->getRealPath());
@@ -68,6 +69,21 @@ final class UploadTransactionAttachment
                 ->where('transaction_id', $transaction->id)
                 ->max('sort_order') + 1,
         ]);
+    }
+
+    /**
+     * Reject attachment changes on transactions stamped into a closed settlement cycle.
+     *
+     * @param  EconomicTransaction  $transaction  The transaction receiving the attachment.
+     * @return void This method does not return a value.
+     */
+    private function assertEditable(EconomicTransaction $transaction): void
+    {
+        if ($transaction->isReadOnly()) {
+            throw ValidationException::withMessages([
+                'transaction' => __('app.validation.transaction_closed_cycle'),
+            ]);
+        }
     }
 
     /**

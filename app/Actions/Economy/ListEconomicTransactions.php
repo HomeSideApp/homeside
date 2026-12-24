@@ -27,7 +27,11 @@ final class ListEconomicTransactions
     public function execute(Household $household, User $user, array $filters = []): LengthAwarePaginator
     {
         $query = EconomicTransaction::where('household_id', $household->id)
-            ->with(['creator']);
+            ->with([
+                'creator', 'category', 'paymentMethod', 'paidByMember.user',
+                'account.paymentMethods', 'settlementCycle', 'contacts',
+                'participants.householdMember.user', 'participants.contact',
+            ]);
 
         if (isset($filters['type'])) {
             $query->where('type', $filters['type']);
@@ -87,7 +91,11 @@ final class ListEconomicTransactions
         // own transactions there or outside any household, plus the shared ones they take part in.
         // Data from a household the user has left must not resurface through this list.
         $query = EconomicTransaction::query()
-            ->with(['creator', 'household'])
+            ->with([
+                'creator', 'household', 'category', 'paymentMethod', 'paidByMember.user',
+                'account.paymentMethods', 'settlementCycle', 'contacts',
+                'participants.householdMember.user', 'participants.contact',
+            ])
             ->where(function ($query) use ($user, $membershipIds, $householdIds): void {
                 $query->where(function ($ownedQuery) use ($user, $householdIds): void {
                     $ownedQuery->where('created_by', $user->id)

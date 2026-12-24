@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Actions\Economy\GetPersonalEconomyOverview;
 use App\Actions\Economy\GetPersonalTotalsStats;
 use App\Actions\Economy\ListEconomicTransactions;
+use App\Actions\Economy\ListExternalReimbursements;
 use App\Enums\TransactionScope;
 use App\Enums\TransactionType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Economy\EconomicTransactionResource;
+use App\Models\Category;
 use App\Models\EconomicTransaction;
 use App\Models\EconomicTransactionParticipant;
 use App\Models\User;
@@ -29,13 +32,18 @@ final class PersonalEconomyOverviewController extends Controller
      */
     public function index(Request $request, ListEconomicTransactions $list, GetPersonalTotalsStats $totals): Response
     {
+        $user = $this->authenticatedUser($request);
+        $overview = (new GetPersonalEconomyOverview)->execute($user);
+
         return Inertia::render('economy/PersonalIndex', [
             'transactions' => EconomicTransactionResource::collection(
-                $list->executePersonal($request->user(), $request->all())
+                $list->executePersonal($user, $request->all())
             ),
-            'totals' => $totals->execute($request->user(), $request->input('period')),
+            'totals' => $totals->execute($user, $request->input('period')),
             'filters' => $request->only(['type', 'from', 'to', 'search', 'perPage']),
             'summary' => $this->economySummary($this->authenticatedUser($request)),
+            'currency' => $overview['currency'],
+            'external_reimbursements' => (new ListExternalReimbursements)->execute($user),
         ]);
     }
 
@@ -64,7 +72,7 @@ final class PersonalEconomyOverviewController extends Controller
                     ->orWhereIn('household_id', $householdIds);
             })
             ->effectiveOccurredBetween($start, $end)
-            ->get(['type', 'place', 'amount_minor', 'currency']);
+            ->get(['type', 'place', 'amount_minor', 'currency', 'category_id']);
 
         $participations = EconomicTransactionParticipant::query()
             ->whereIn('household_member_id', $membershipIds)
@@ -75,7 +83,7 @@ final class PersonalEconomyOverviewController extends Controller
                     ->whereIn('household_id', $householdIds)
                     ->effectiveOccurredBetween($start, $end);
             })
-            ->with('transaction:id,place,amount_minor,currency')
+            ->with('transaction:id,place,amount_minor,currency,category_id')
             ->get(['transaction_id', 'amount_minor']);
 
         $ownExpenses = $ownTransactions->where('type', TransactionType::Expense);
@@ -83,17 +91,22 @@ final class PersonalEconomyOverviewController extends Controller
             + (int) $participations->sum('amount_minor');
         $incomeMinor = (int) $ownTransactions->where('type', TransactionType::Income)->sum('amount_minor');
         $categoryTotals = [];
+        $byCategoryTotals = [];
 
         foreach ($ownExpenses as $transaction) {
             $place = trim((string) ($transaction->place ?? ''));
             $key = $place === '' ? '__uncategorized__' : 'place:'.$place;
             $categoryTotals[$key] = ($categoryTotals[$key] ?? 0) + (int) $transaction->amount_minor;
+            $categoryKey = $transaction->category_id ?? '__uncategorized__';
+            $byCategoryTotals[$categoryKey] = ($byCategoryTotals[$categoryKey] ?? 0) + (int) $transaction->amount_minor;
         }
 
         foreach ($participations as $participation) {
             $place = trim((string) ($participation->transaction->place ?? ''));
             $key = $place === '' ? '__uncategorized__' : 'place:'.$place;
             $categoryTotals[$key] = ($categoryTotals[$key] ?? 0) + (int) $participation->amount_minor;
+            $categoryKey = $participation->transaction->category_id ?? '__uncategorized__';
+            $byCategoryTotals[$categoryKey] = ($byCategoryTotals[$categoryKey] ?? 0) + (int) $participation->amount_minor;
         }
 
         return [
@@ -102,6 +115,7 @@ final class PersonalEconomyOverviewController extends Controller
             'income_minor' => $incomeMinor,
             'balance_minor' => $incomeMinor - $expensesMinor,
             'categories' => $this->categoryDistribution($categoryTotals, $expensesMinor),
+            'by_category' => $this->byCategoryDistribution($byCategoryTotals, $expensesMinor),
         ];
     }
 
@@ -131,5 +145,38 @@ final class PersonalEconomyOverviewController extends Controller
         usort($categories, fn (array $left, array $right): int => $right['total_minor'] <=> $left['total_minor']);
 
         return $categories;
+    }
+
+    /**
+     * Turn category totals into the monthly distribution payload.
+     *
+     * @param  array<string, int>  $totals  The accumulated expense totals keyed by category id or token.
+     * @param  int  $expensesMinor  The total expenses used to compute each percentage.
+     * @return list<array{category_id: string|null, name: string|null, color: string|null, amount_minor: int, percentage: float}>
+     */
+    private function byCategoryDistribution(array $totals, int $expensesMinor): array
+    {
+        if ($expensesMinor <= 0) {
+            return [];
+        }
+
+        $categoryIds = array_values(array_filter(array_keys($totals), fn ($key): bool => $key !== '__uncategorized__'));
+        $categories = Category::query()->whereIn('id', $categoryIds)->get()->keyBy('id');
+        $rows = [];
+
+        foreach ($totals as $categoryId => $totalMinor) {
+            $category = $categoryId === '__uncategorized__' ? null : $categories->get($categoryId);
+            $rows[] = [
+                'category_id' => $categoryId === '__uncategorized__' ? null : (string) $categoryId,
+                'name' => $category?->localized('name'),
+                'color' => $category?->color,
+                'amount_minor' => (int) $totalMinor,
+                'percentage' => round((int) $totalMinor / $expensesMinor * 100, 1),
+            ];
+        }
+
+        usort($rows, fn (array $left, array $right): int => $right['amount_minor'] <=> $left['amount_minor']);
+
+        return $rows;
     }
 }

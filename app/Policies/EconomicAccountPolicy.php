@@ -21,7 +21,10 @@ final class EconomicAccountPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->getPermissionRouteNames()->contains('economy.me.accounts.index');
+        $permissions = $user->getPermissionRouteNames();
+
+        return $permissions->contains('economy.me.accounts.index')
+            || $permissions->contains('households.economy.accounts.index');
     }
 
     /**
@@ -44,7 +47,10 @@ final class EconomicAccountPolicy
      */
     public function create(User $user): bool
     {
-        return $user->getPermissionRouteNames()->contains('economy.me.accounts.store');
+        $permissions = $user->getPermissionRouteNames();
+
+        return $permissions->contains('economy.me.accounts.store')
+            || $permissions->contains('households.economy.accounts.store');
     }
 
     /**
@@ -56,8 +62,11 @@ final class EconomicAccountPolicy
      */
     public function update(User $user, EconomicAccount $account): bool
     {
-        return $account->user_id === $user->id
-            && $user->getPermissionRouteNames()->contains('economy.me.accounts.update');
+        $permissions = $user->getPermissionRouteNames();
+
+        return $account->canBeManagedBy($user)
+            && ($permissions->contains('economy.me.accounts.update')
+                || $permissions->contains('households.economy.accounts.update'));
     }
 
     /**
@@ -69,8 +78,11 @@ final class EconomicAccountPolicy
      */
     public function archive(User $user, EconomicAccount $account): bool
     {
-        return $account->user_id === $user->id
-            && $user->getPermissionRouteNames()->contains('economy.me.accounts.archive');
+        $permissions = $user->getPermissionRouteNames();
+
+        return $account->canBeManagedBy($user)
+            && ($permissions->contains('economy.me.accounts.archive')
+                || $permissions->contains('households.economy.accounts.archive'));
     }
 
     /**
@@ -82,7 +94,10 @@ final class EconomicAccountPolicy
      */
     public function delete(User $user, EconomicAccount $account): bool
     {
-        return $account->user_id === $user->id
-            && $user->getPermissionRouteNames()->contains('economy.me.accounts.destroy');
+        $permissions = $user->getPermissionRouteNames();
+
+        return $account->canBeManagedBy($user)
+            && ($permissions->contains('economy.me.accounts.destroy')
+                || $permissions->contains('households.economy.accounts.destroy'));
     }
 }

@@ -2,7 +2,10 @@
 
 namespace App\Data\Economy;
 
+use App\Enums\ContactRelation;
 use App\Enums\RecurrenceFrequency;
+use App\Enums\ReimbursementStatus;
+use App\Enums\TransactionPaymentStatus;
 use App\Enums\TransactionScope;
 use App\Enums\TransactionType;
 use Illuminate\Support\Carbon;
@@ -17,7 +20,7 @@ final readonly class CreateEconomicTransactionData
      * @param  string  $title  The user-facing transaction title.
      * @param  int  $amount_minor  The amount in minor currency units.
      * @param  string  $currency  The ISO currency code.
-     * @param  string|null  $account_id  The optional private account that funded the transaction.
+     * @param  string|null  $account_id  The optional account that funded the transaction.
      * @param  string|null  $place  The optional merchant or place.
      * @param  Carbon|null  $occurred_at  The optional transaction occurrence timestamp.
      * @param  string|null  $notes  The optional transaction notes.
@@ -31,6 +34,13 @@ final readonly class CreateEconomicTransactionData
      * @param  Carbon|null  $recurrence_ends_at  The optional inclusive final recurrence date.
      * @param  string|null  $contact_id  The optional contact linked to the transaction for context.
      * @param  string|null  $id  The client-supplied UUIDv7 identity, or null when the server assigns one.
+     * @param  string|null  $category_id  The optional transaction category.
+     * @param  string|null  $payment_method_id  The optional payment method of the funding account.
+     * @param  string|null  $paid_by_member_id  The membership of the member who paid a shared expense.
+     * @param  TransactionPaymentStatus|null  $payment_status  The requested payment state.
+     * @param  ContactRelation|null  $contact_relation  The relationship with the linked contact.
+     * @param  int|null  $reimbursable_amount_minor  The private reimbursement amount in minor units.
+     * @param  ReimbursementStatus|null  $reimbursement_status  The private reimbursement state.
      * @return void This constructor does not return a value.
      */
     public function __construct(
@@ -53,6 +63,13 @@ final readonly class CreateEconomicTransactionData
         public ?Carbon $recurrence_ends_at = null,
         public ?string $contact_id = null,
         public ?string $id = null,
+        public ?string $category_id = null,
+        public ?string $payment_method_id = null,
+        public ?string $paid_by_member_id = null,
+        public ?TransactionPaymentStatus $payment_status = null,
+        public ?ContactRelation $contact_relation = null,
+        public ?int $reimbursable_amount_minor = null,
+        public ?ReimbursementStatus $reimbursement_status = null,
     ) {}
 
     /**
@@ -64,6 +81,10 @@ final readonly class CreateEconomicTransactionData
      */
     public static function fromArray(array $data, ?string $id = null): self
     {
+        $reimbursableMinor = isset($data['reimbursable_amount_minor'])
+            ? (int) $data['reimbursable_amount_minor']
+            : (isset($data['reimbursable_amount']) ? (int) round(((float) $data['reimbursable_amount']) * 100) : null);
+
         return new self(
             type: TransactionType::from($data['type']),
             scope: TransactionScope::from($data['scope']),
@@ -102,6 +123,19 @@ final readonly class CreateEconomicTransactionData
                 : null,
             contact_id: $data['contact_id'] ?? null,
             id: $id,
+            category_id: $data['category_id'] ?? null,
+            payment_method_id: $data['payment_method_id'] ?? null,
+            paid_by_member_id: $data['paid_by_member_id'] ?? null,
+            payment_status: isset($data['payment_status'])
+                ? TransactionPaymentStatus::from($data['payment_status'])
+                : null,
+            contact_relation: isset($data['contact_relation'])
+                ? ContactRelation::from($data['contact_relation'])
+                : null,
+            reimbursable_amount_minor: $reimbursableMinor,
+            reimbursement_status: isset($data['reimbursement_status'])
+                ? ReimbursementStatus::from($data['reimbursement_status'])
+                : null,
         );
     }
 }

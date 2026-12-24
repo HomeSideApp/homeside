@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\ContactRelation;
 use App\Enums\RecurrenceFrequency;
+use App\Enums\ReimbursementStatus;
+use App\Enums\TransactionPaymentStatus;
 use App\Models\EconomicTransaction;
 use App\Models\Household;
 use App\Support\HouseholdAccess;
@@ -17,13 +20,17 @@ class UpdateEconomicTransactionRequest extends FormRequest
      *
      * @return EconomicTransaction The transaction being updated.
      */
-    private function resolveTransaction(): EconomicTransaction
+    private function resolveTransaction(): ?EconomicTransaction
     {
         $param = $this->route('transaction');
 
-        return $param instanceof EconomicTransaction
-            ? $param
-            : EconomicTransaction::query()->whereKey($param)->firstOrFail();
+        if ($param instanceof EconomicTransaction) {
+            return $param;
+        }
+
+        return is_string($param)
+            ? EconomicTransaction::query()->whereKey($param)->first()
+            : null;
     }
 
     /**
@@ -53,7 +60,8 @@ class UpdateEconomicTransactionRequest extends FormRequest
     {
         $transaction = $this->resolveTransaction();
 
-        return $transaction->household_id === $this->resolveHousehold()?->id
+        return $transaction !== null
+            && $transaction->household_id === $this->resolveHousehold()?->id
             && ($this->user()?->can('update', $transaction) ?? false);
     }
 
@@ -71,7 +79,7 @@ class UpdateEconomicTransactionRequest extends FormRequest
         }
 
         return is_string($household)
-            ? Household::query()->whereKey($household)->firstOrFail()
+            ? Household::query()->whereKey($household)->first()
             : null;
     }
 
@@ -84,6 +92,10 @@ class UpdateEconomicTransactionRequest extends FormRequest
     {
         return [function (Validator $validator): void {
             $transaction = $this->resolveTransaction();
+
+            if ($transaction === null) {
+                return;
+            }
 
             if ($this->input('scope') === 'shared' && $transaction->household_id === null) {
                 $validator->errors()->add('scope', __('app.validation.private_cannot_share'));
@@ -156,6 +168,9 @@ class UpdateEconomicTransactionRequest extends FormRequest
     public function rules(): array
     {
         $householdId = $this->resolveTransactionHouseholdId();
+        $userId = $this->user()?->id;
+        $transaction = $this->resolveTransaction();
+        $accountOwnerId = $transaction !== null ? $transaction->created_by : $userId;
 
         return [
             'type' => ['sometimes', 'string', 'in:expense,income'],
@@ -163,7 +178,25 @@ class UpdateEconomicTransactionRequest extends FormRequest
             'title' => ['sometimes', 'string', 'max:255'],
             'amount' => ['sometimes', 'numeric', 'min:0.01'],
             'currency' => ['sometimes', 'string', 'regex:/^[A-Za-z0-9]{2,10}$/'],
-            'account_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('economic_accounts', 'id')->where('user_id', $this->user()?->id)],
+            'account_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('economic_accounts', 'id')->where(
+                fn ($query) => $query->where(function ($scopeQuery) use ($accountOwnerId, $householdId): void {
+                    $scopeQuery->where(function ($personal) use ($accountOwnerId): void {
+                        $personal->whereNull('household_id')->where('user_id', $accountOwnerId);
+                    });
+
+                    if ($householdId !== null) {
+                        $scopeQuery->orWhere('household_id', $householdId);
+                    }
+                })
+            )],
+            'category_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('categories', 'id')],
+            'payment_method_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('payment_methods', 'id')],
+            'paid_by_member_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('household_members', 'id')->where('household_id', $householdId)],
+            'payment_status' => ['sometimes', Rule::enum(TransactionPaymentStatus::class)],
+            'contact_relation' => ['sometimes', 'nullable', Rule::enum(ContactRelation::class)],
+            'reimbursable_amount_minor' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'reimbursable_amount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'reimbursement_status' => ['sometimes', 'nullable', Rule::enum(ReimbursementStatus::class)],
             'place' => ['nullable', 'string', 'max:255'],
             'occurred_at' => ['nullable', 'date'],
             'recurrence_frequency' => ['nullable', Rule::enum(RecurrenceFrequency::class)],
@@ -200,7 +233,8 @@ class UpdateEconomicTransactionRequest extends FormRequest
             // so the name cannot be required outright: the after() hook rejects a second one.
             'participants.*.display_name' => ['nullable', 'string', 'max:120', 'distinct:ignore_case'],
             'participants.*.share_count' => ['nullable', 'integer', 'min:1', 'max:20'],
-            'participants.*.split_type' => ['required_with:participants', 'string', 'in:equal,fixed,percentage'],
+            'participants.*.is_variable' => ['sometimes', 'boolean'],
+            'participants.*.split_type' => ['required_with:participants', 'string', 'in:equal,fixed,percentage,mixed'],
             'participants.*.amount' => ['nullable', 'numeric', 'min:0'],
             'participants.*.percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ];

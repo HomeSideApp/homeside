@@ -397,6 +397,10 @@ return [
             'title' => 'Ver dashboard',
             'description' => 'Ver dashboard',
         ],
+        'economy.categories.index' => [
+            'title' => 'Listar categorías de economía',
+            'description' => 'Listar el catálogo de categorías de economía',
+        ],
         'economy.me.accounts.archive' => [
             'title' => 'Archivar cuentas privadas',
             'description' => 'Cuentas privadas del usuario (archive)',
@@ -472,6 +476,10 @@ return [
         'economy.me.edit' => [
             'title' => 'Editar transacción privada',
             'description' => 'Editar transacción privada',
+        ],
+        'economy.me.imports.allow-ai' => [
+            'title' => 'Permitir IA en importaciones privadas',
+            'description' => 'Dar permiso de IA para tickets y reintentar una importación privada',
         ],
         'economy.me.imports.confirm' => [
             'title' => 'Confirmar importación privada (API)',
@@ -573,6 +581,74 @@ return [
             'title' => 'Actualizar transacción privada',
             'description' => 'Actualizar transacción privada',
         ],
+        'economy.me.reimbursements.paid' => [
+            'title' => 'Marcar reembolso personal pagado',
+            'description' => 'Marcar como pagado un reembolso externo privado',
+        ],
+        'households.economy.accounts.archive' => [
+            'title' => 'Archivar cuentas del hogar',
+            'description' => 'Archivar o restaurar cuentas del hogar',
+        ],
+        'households.economy.accounts.create' => [
+            'title' => 'Formulario crear cuenta del hogar',
+            'description' => 'Formulario de creación de cuentas del hogar',
+        ],
+        'households.economy.accounts.destroy' => [
+            'title' => 'Eliminar cuentas del hogar',
+            'description' => 'Eliminar cuentas del hogar',
+        ],
+        'households.economy.accounts.edit' => [
+            'title' => 'Formulario editar cuenta del hogar',
+            'description' => 'Formulario de edición de cuentas del hogar',
+        ],
+        'households.economy.accounts.index' => [
+            'title' => 'Ver cuentas del hogar',
+            'description' => 'Ver cuentas del hogar',
+        ],
+        'households.economy.accounts.show' => [
+            'title' => 'Ver cuenta del hogar',
+            'description' => 'Ver una cuenta del hogar',
+        ],
+        'households.economy.accounts.store' => [
+            'title' => 'Crear cuentas del hogar',
+            'description' => 'Crear cuentas del hogar',
+        ],
+        'households.economy.accounts.update' => [
+            'title' => 'Actualizar cuentas del hogar',
+            'description' => 'Actualizar cuentas del hogar',
+        ],
+        'households.economy.payment-methods.destroy' => [
+            'title' => 'Eliminar métodos de pago del contexto del hogar',
+            'description' => 'Eliminar métodos de pago del contexto del hogar',
+        ],
+        'households.economy.payment-methods.index' => [
+            'title' => 'Ver métodos de pago del contexto del hogar',
+            'description' => 'Ver métodos de pago del contexto del hogar',
+        ],
+        'households.economy.payment-methods.store' => [
+            'title' => 'Crear métodos de pago del contexto del hogar',
+            'description' => 'Crear métodos de pago del contexto del hogar',
+        ],
+        'households.economy.payment-methods.update' => [
+            'title' => 'Actualizar métodos de pago del contexto del hogar',
+            'description' => 'Actualizar métodos de pago del contexto del hogar',
+        ],
+        'households.economy.reimbursements.paid' => [
+            'title' => 'Marcar reembolso del hogar pagado',
+            'description' => 'Marcar como pagado un reembolso privado del hogar',
+        ],
+        'households.economy.settle.close' => [
+            'title' => 'Cerrar ciclo de liquidación',
+            'description' => 'Cerrar el ciclo abierto de liquidación e iniciar uno nuevo',
+        ],
+        'households.economy.settle.index' => [
+            'title' => 'Ver página de liquidación',
+            'description' => 'Ver la página de liquidación del hogar',
+        ],
+        'households.economy.settle.payments.paid' => [
+            'title' => 'Marcar pago de liquidación pagado',
+            'description' => 'Marcar como pagado un pago de liquidación',
+        ],
         'households.economy.attachments.destroy' => [
             'title' => 'Eliminar adjuntos de transacciones del hogar',
             'description' => 'Adjuntos de transacciones de casa (destroy)',
@@ -616,6 +692,10 @@ return [
         'households.economy.edit' => [
             'title' => 'Editar transacción',
             'description' => 'Editar transacción',
+        ],
+        'households.economy.imports.allow-ai' => [
+            'title' => 'Permitir IA en importaciones del hogar',
+            'description' => 'Dar permiso de IA para tickets y reintentar una importación del hogar',
         ],
         'households.economy.imports.confirm' => [
             'title' => 'Confirmar importación del hogar (API)',

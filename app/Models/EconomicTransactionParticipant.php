@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $contact_id The optional address book contact linked to an external participant.
  * @property string|null $display_name The optional name of an external participant.
  * @property int $share_count The number of heads this participant represents in an equal split.
+ * @property bool $is_variable Whether a mixed-split row receives a variable remainder share.
  * @property SplitType $split_type The type of split for the participant.
  * @property int $amount_minor The amount assigned to the participant in minor currency units.
  * @property int|null $percentage The percentage assigned to the participant, if applicable.
@@ -42,7 +43,7 @@ class EconomicTransactionParticipant extends Model
 
     protected $fillable = [
         'transaction_id', 'household_member_id', 'contact_id', 'display_name',
-        'share_count', 'split_type', 'amount_minor', 'percentage',
+        'share_count', 'is_variable', 'split_type', 'amount_minor', 'percentage',
     ];
 
     /**
@@ -57,6 +58,7 @@ class EconomicTransactionParticipant extends Model
             'amount_minor' => 'integer',
             'percentage' => 'integer',
             'share_count' => 'integer',
+            'is_variable' => 'boolean',
         ];
     }
 

@@ -4,8 +4,12 @@ namespace Tests\Feature;
 
 use App\Actions\Households\LeaveHousehold;
 use App\Enums\HouseholdRole;
+use App\Enums\SettlementCloseReason;
+use App\Models\EconomicTransaction;
 use App\Models\Household;
 use App\Models\HouseholdMember;
+use App\Models\SettlementCycle;
+use App\Models\SettlementPayment;
 use App\Models\User;
 use App\Support\HouseholdAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -278,5 +282,94 @@ class HouseholdLeaveTest extends TestCase
 
         $this->assertNull($access->membership($member, $household));
         $this->assertFalse($access->allows($member, $household, 'shopping_lists'));
+    }
+
+    public function test_leaving_household_auto_closes_open_settlement_cycle(): void
+    {
+        $owner = User::factory()->create(['name' => 'Owner']);
+        $member = User::factory()->create(['name' => 'Leaving Member']);
+        $household = Household::factory()->create(['created_by' => $owner->id, 'owner_id' => $owner->id]);
+        $ownerMembership = HouseholdMember::create([
+            'household_id' => $household->id,
+            'user_id' => $owner->id,
+            'role' => HouseholdRole::Admin,
+            'joined_at' => now(),
+        ]);
+        $memberMembership = HouseholdMember::create([
+            'household_id' => $household->id,
+            'user_id' => $member->id,
+            'role' => HouseholdRole::Member,
+            'joined_at' => now(),
+        ]);
+        $expense = EconomicTransaction::factory()->forHousehold($household)->createdBy($owner)->shared()->create([
+            'amount_minor' => 1000,
+            'paid_by_member_id' => $ownerMembership->id,
+        ]);
+        $expense->participants()->create([
+            'household_member_id' => $ownerMembership->id,
+            'split_type' => 'fixed',
+            'amount_minor' => 500,
+        ]);
+        $expense->participants()->create([
+            'household_member_id' => $memberMembership->id,
+            'split_type' => 'fixed',
+            'amount_minor' => 500,
+        ]);
+
+        $this->actingAs($member)->post(route('households.leave', $household));
+
+        $cycle = SettlementCycle::query()->sole();
+        $this->assertSame(SettlementCloseReason::MemberLeft, $cycle->close_reason);
+        $this->assertSame('Leaving Member', $cycle->left_member_name);
+        $this->assertNull($cycle->closed_by);
+        $this->assertSame($cycle->id, $expense->fresh()->settlement_cycle_id);
+        $this->assertDatabaseMissing('household_members', ['id' => $memberMembership->id]);
+
+        $payment = SettlementPayment::query()->where('settlement_cycle_id', $cycle->id)->sole();
+        $this->assertSame('Leaving Member', $payment->from_name);
+        $this->assertNull($payment->from_member_id);
+    }
+
+    public function test_removing_member_auto_closes_open_settlement_cycle(): void
+    {
+        $owner = User::factory()->create(['name' => 'Owner']);
+        $member = User::factory()->create(['name' => 'Removed Member']);
+        $household = Household::factory()->create(['created_by' => $owner->id, 'owner_id' => $owner->id]);
+        $ownerMembership = HouseholdMember::create([
+            'household_id' => $household->id,
+            'user_id' => $owner->id,
+            'role' => HouseholdRole::Admin,
+            'joined_at' => now(),
+        ]);
+        $memberMembership = HouseholdMember::create([
+            'household_id' => $household->id,
+            'user_id' => $member->id,
+            'role' => HouseholdRole::Member,
+            'joined_at' => now(),
+        ]);
+        $expense = EconomicTransaction::factory()->forHousehold($household)->createdBy($owner)->shared()->create([
+            'amount_minor' => 1000,
+            'paid_by_member_id' => $ownerMembership->id,
+        ]);
+        $expense->participants()->create([
+            'household_member_id' => $ownerMembership->id,
+            'split_type' => 'fixed',
+            'amount_minor' => 500,
+        ]);
+        $expense->participants()->create([
+            'household_member_id' => $memberMembership->id,
+            'split_type' => 'fixed',
+            'amount_minor' => 500,
+        ]);
+
+        $response = $this->actingAs($owner)
+            ->delete(route('households.remove', [$household, $memberMembership]));
+
+        $response->assertRedirect();
+        $cycle = SettlementCycle::query()->sole();
+        $this->assertSame(SettlementCloseReason::MemberLeft, $cycle->close_reason);
+        $this->assertSame('Removed Member', $cycle->left_member_name);
+        $this->assertSame($cycle->id, $expense->fresh()->settlement_cycle_id);
+        $this->assertDatabaseMissing('household_members', ['id' => $memberMembership->id]);
     }
 }

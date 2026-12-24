@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\ContactRelation;
 use App\Enums\RecurrenceFrequency;
+use App\Enums\ReimbursementStatus;
+use App\Enums\TransactionPaymentStatus;
 use App\Enums\TransactionScope;
 use App\Enums\TransactionType;
 use Carbon\CarbonInterface;
@@ -36,7 +39,15 @@ use Illuminate\Support\Carbon;
  * @property string $currency The currency code of the transaction.
  * @property string|null $place The place where the transaction occurred, if any.
  * @property Carbon|null $occurred_at The timestamp when the transaction occurred, if any.
- * @property string|null $account_id The id of the private account that funded the transaction, if any.
+ * @property string|null $account_id The id of the account that funded the transaction, if any.
+ * @property string|null $category_id The id of the category the transaction belongs to, if any.
+ * @property string|null $payment_method_id The id of the payment method used for the transaction, if any.
+ * @property string|null $paid_by_member_id The membership of the member who paid a shared expense, if any.
+ * @property TransactionPaymentStatus|null $payment_status The payment state of the expense.
+ * @property ContactRelation|null $contact_relation The relation with a linked contact for private reimbursements.
+ * @property int|null $reimbursable_amount_minor The amount to reimburse to the creator, in minor units.
+ * @property ReimbursementStatus|null $reimbursement_status The external reimbursement state.
+ * @property string|null $settlement_cycle_id The cycle that settled the transaction, if any.
  * @property string|null $source_document_id The id of the document the transaction was created from, if any.
  * @property string|null $notes Additional notes of the transaction, if any.
  * @property string|null $recurrence_parent_id The source transaction id for a generated occurrence.
@@ -52,7 +63,11 @@ use Illuminate\Support\Carbon;
  * Relationships:
  * @property Household|null $household The household the transaction belongs to, if any.
  * @property User $creator The user who created the transaction.
- * @property EconomicAccount|null $account The private account that funded the transaction, if any.
+ * @property EconomicAccount|null $account The account that funded the transaction, if any.
+ * @property Category|null $category The category of the transaction, if any.
+ * @property PaymentMethod|null $paymentMethod The payment method used for the transaction, if any.
+ * @property HouseholdMember|null $paidByMember The membership of the member who paid the transaction, if any.
+ * @property SettlementCycle|null $settlementCycle The cycle that settled the transaction, if any.
  * @property Collection<int, EconomicTransactionAttachment> $attachments The images attached as evidence.
  * @property Collection<int, EconomicTransactionItem> $items The line items of the transaction.
  * @property Collection<int, EconomicTransactionTax> $taxes The tax breakdown of the transaction.
@@ -68,9 +83,17 @@ class EconomicTransaction extends Model
     /** @use HasFactory<EconomicTransactionFactory> */
     use HasFactory, HasUuids, SoftDeletes;
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'payment_status' => 'paid',
+    ];
+
     protected $fillable = [
         'household_id', 'created_by', 'type', 'scope', 'title',
-        'amount_minor', 'currency', 'account_id', 'place', 'occurred_at',
+        'amount_minor', 'currency', 'account_id', 'category_id',
+        'payment_method_id', 'paid_by_member_id', 'payment_status',
+        'contact_relation', 'reimbursable_amount_minor', 'reimbursement_status',
+        'settlement_cycle_id', 'place', 'occurred_at',
         'source_document_id', 'notes', 'recurrence_parent_id',
         'recurrence_frequency', 'recurrence_interval', 'recurrence_ends_at',
         'recurrence_weekdays', 'recurrence_next_at',
@@ -86,11 +109,15 @@ class EconomicTransaction extends Model
         return [
             'type' => TransactionType::class,
             'scope' => TransactionScope::class,
+            'payment_status' => TransactionPaymentStatus::class,
+            'contact_relation' => ContactRelation::class,
+            'reimbursement_status' => ReimbursementStatus::class,
             'recurrence_frequency' => RecurrenceFrequency::class,
             'occurred_at' => 'datetime',
             'recurrence_ends_at' => 'date',
             'recurrence_next_at' => 'datetime',
             'amount_minor' => 'integer',
+            'reimbursable_amount_minor' => 'integer',
             'recurrence_interval' => 'integer',
             'recurrence_weekdays' => 'array',
         ];
@@ -179,6 +206,46 @@ class EconomicTransaction extends Model
     }
 
     /**
+     * The category of the transaction, if any.
+     *
+     * @return BelongsTo<Category, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * The payment method used for the transaction, if any.
+     *
+     * @return BelongsTo<PaymentMethod, $this>
+     */
+    public function paymentMethod(): BelongsTo
+    {
+        return $this->belongsTo(PaymentMethod::class);
+    }
+
+    /**
+     * The membership of the member who paid a shared expense, if any.
+     *
+     * @return BelongsTo<HouseholdMember, $this>
+     */
+    public function paidByMember(): BelongsTo
+    {
+        return $this->belongsTo(HouseholdMember::class, 'paid_by_member_id');
+    }
+
+    /**
+     * The settlement cycle that stamped this transaction, if any.
+     *
+     * @return BelongsTo<SettlementCycle, $this>
+     */
+    public function settlementCycle(): BelongsTo
+    {
+        return $this->belongsTo(SettlementCycle::class, 'settlement_cycle_id');
+    }
+
+    /**
      * The source document the transaction was created from, if any.
      *
      * @return BelongsTo<EconomicDocument, $this>
@@ -186,6 +253,26 @@ class EconomicTransaction extends Model
     public function sourceDocument(): BelongsTo
     {
         return $this->belongsTo(EconomicDocument::class, 'source_document_id');
+    }
+
+    /**
+     * Determine whether the transaction was stamped into a closed settlement cycle.
+     *
+     * @return bool True when the transaction is read-only because of its cycle.
+     */
+    public function isReadOnly(): bool
+    {
+        return $this->settlement_cycle_id !== null;
+    }
+
+    /**
+     * Determine whether the transaction is funded through a household common account.
+     *
+     * @return bool True when the linked account belongs to a household.
+     */
+    public function usesHouseholdCommonAccount(): bool
+    {
+        return $this->account !== null && $this->account->household_id !== null;
     }
 
     /**
@@ -234,6 +321,37 @@ class EconomicTransaction extends Model
     public function scopePrivate(Builder $query): Builder
     {
         return $query->whereNull('household_id');
+    }
+
+    /**
+     * Scope the query to the transactions that can enter a settlement cycle.
+     *
+     * @param  Builder<self>  $query  The incoming query builder.
+     * @param  string  $householdId  The household identifier.
+     * @return Builder<self> The query scoped to unsettled liquidable shared expenses.
+     */
+    public function scopeLiquidableForSettlement(Builder $query, string $householdId): Builder
+    {
+        return $query->where('household_id', $householdId)
+            ->where('scope', TransactionScope::Shared)
+            ->where('type', TransactionType::Expense)
+            ->where('payment_status', TransactionPaymentStatus::Paid)
+            ->whereNull('settlement_cycle_id')
+            ->where(function (Builder $accountQuery): void {
+                $accountQuery->whereNull('account_id')
+                    ->orWhereHas('account', fn (Builder $account): Builder => $account->whereNull('household_id'));
+            });
+    }
+
+    /**
+     * Scope the query to the transactions that reference a household common account.
+     *
+     * @param  Builder<self>  $query  The incoming query builder.
+     * @return Builder<self> The query scoped to common-account funded transactions.
+     */
+    public function scopeFundedByCommonAccount(Builder $query): Builder
+    {
+        return $query->whereHas('account', fn (Builder $account): Builder => $account->whereNotNull('household_id'));
     }
 
     /**

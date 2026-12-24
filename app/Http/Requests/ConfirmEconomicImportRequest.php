@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\ContactRelation;
+use App\Enums\ReimbursementStatus;
+use App\Enums\TransactionPaymentStatus;
 use App\Models\EconomicImport;
 use App\Models\Household;
 use App\Support\HouseholdAccess;
@@ -125,7 +128,25 @@ class ConfirmEconomicImportRequest extends FormRequest
             'title' => ['sometimes', 'string', 'max:255'],
             'amount' => ['sometimes', 'numeric', 'min:0.01'],
             'currency' => ['sometimes', 'string', 'regex:/^[A-Za-z0-9]{2,10}$/'],
-            'account_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('economic_accounts', 'id')->where('user_id', $this->user()?->id)],
+            'account_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('economic_accounts', 'id')->where(
+                fn ($query) => $query->where(function ($scopeQuery) use ($householdId): void {
+                    $scopeQuery->where(function ($personal): void {
+                        $personal->whereNull('household_id')->where('user_id', $this->user()?->id);
+                    });
+
+                    if ($householdId !== null) {
+                        $scopeQuery->orWhere('household_id', $householdId);
+                    }
+                })
+            )],
+            'category_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('categories', 'id')],
+            'payment_method_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('payment_methods', 'id')],
+            'paid_by_member_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('household_members', 'id')->where('household_id', $householdId)],
+            'payment_status' => ['sometimes', Rule::enum(TransactionPaymentStatus::class)],
+            'contact_relation' => ['sometimes', 'nullable', Rule::enum(ContactRelation::class)],
+            'reimbursable_amount_minor' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'reimbursable_amount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'reimbursement_status' => ['sometimes', 'nullable', Rule::enum(ReimbursementStatus::class)],
             'contact_id' => ['nullable', 'uuid', Rule::exists('contacts', 'id')->where(
                 fn ($query) => $query
                     ->where('user_id', $this->user()?->id)
@@ -162,7 +183,8 @@ class ConfirmEconomicImportRequest extends FormRequest
             // so the name cannot be required outright: the after() hook rejects a second one.
             'participants.*.display_name' => ['nullable', 'string', 'max:120', 'distinct:ignore_case'],
             'participants.*.share_count' => ['nullable', 'integer', 'min:1', 'max:20'],
-            'participants.*.split_type' => ['required_with:participants', 'string', 'in:equal,fixed,percentage'],
+            'participants.*.is_variable' => ['sometimes', 'boolean'],
+            'participants.*.split_type' => ['required_with:participants', 'string', 'in:equal,fixed,percentage,mixed'],
             'participants.*.amount' => ['required_if:participants.*.split_type,fixed', 'nullable', 'numeric', 'min:0'],
             'participants.*.percentage' => ['required_if:participants.*.split_type,percentage', 'nullable', 'numeric', 'min:0', 'max:100'],
         ];
