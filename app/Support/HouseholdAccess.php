@@ -137,10 +137,11 @@ final class HouseholdAccess
             return $this->membership($user, $household) !== null;
         }
 
-        if ($actual === 'households.settings.edit') {
-            // Any member can open the settings screen in read-only mode; every
-            // settings write, invite, link, permission and delete route stays
-            // admin-only through the default branch below.
+        if (in_array($actual, ['households.settings.edit', 'households.settings.show', 'households.invite-links.index'], true)) {
+            // Any member can open the settings screen in read-only mode (and copy
+            // its active invite links); every settings write, invite, link,
+            // permission and delete route stays admin-only through the default
+            // branch below.
             return $this->membership($user, $household) !== null;
         }
 

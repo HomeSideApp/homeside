@@ -28,6 +28,8 @@ class ApiPermissionsMiddleware
         'products.quick-create' => 'households.products.quick-create',
         'households.image' => 'households.show',
         'households.settings.update' => 'households.update',
+        'households.settings.show' => 'households.show',
+        'households.invite-links.index' => 'households.show',
         'households.lists.items.image' => 'households.lists.show',
         'households.lists.items.quick-create' => 'households.lists.items.store',
         'lists.index' => 'households.lists.index',

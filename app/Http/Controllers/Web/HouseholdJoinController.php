@@ -2,14 +2,10 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Enums\HouseholdAccessProfile;
+use App\Actions\Households\JoinHouseholdByCode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JoinHouseholdByCodeRequest;
-use App\Models\Household;
-use App\Services\Contacts\ContactResolutionService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /**
@@ -17,7 +13,7 @@ use Inertia\Inertia;
  */
 final class HouseholdJoinController extends Controller
 {
-    public function __construct(private ContactResolutionService $contacts) {}
+    public function __construct(private JoinHouseholdByCode $joinHousehold) {}
 
     /**
      * Join the household matching the submitted invite code.
@@ -27,39 +23,10 @@ final class HouseholdJoinController extends Controller
      */
     public function store(JoinHouseholdByCodeRequest $request): RedirectResponse
     {
-        $user = $this->authenticatedUser($request);
-        $code = (string) $request->validated('code');
-
-        $household = DB::transaction(function () use ($code, $user): Household {
-            $household = Household::query()
-                ->where('invite_code', $code)
-                ->lockForUpdate()
-                ->first();
-
-            if ($household === null) {
-                throw ValidationException::withMessages([
-                    'code' => __('app.errors.invitation_invalid'),
-                ]);
-            }
-
-            if ($household->isMember($user)) {
-                return $household;
-            }
-
-            $household->members()->create([
-                'user_id' => $user->id,
-                'role' => HouseholdAccessProfile::Member->role(),
-                ...HouseholdAccessProfile::attributes(['access_profile' => HouseholdAccessProfile::Member->value]),
-                'joined_at' => now(),
-                'contact_id' => $this->contacts->findInMemberBooks($household, $user->email)?->id,
-            ]);
-
-            if (! $user->active_household_id) {
-                $user->update(['active_household_id' => $household->id]);
-            }
-
-            return $household;
-        });
+        $household = $this->joinHousehold->execute(
+            (string) $request->validated('code'),
+            $this->authenticatedUser($request),
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Te has unido al hogar correctamente.']);
 

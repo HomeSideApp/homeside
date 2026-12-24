@@ -10,8 +10,10 @@ use App\Actions\Households\CreateHouseholdInviteLink;
 use App\Actions\Households\DeleteHousehold;
 use App\Actions\Households\GetHousehold;
 use App\Actions\Households\GetHouseholdIndex;
+use App\Actions\Households\GetHouseholdSettings;
 use App\Actions\Households\InviteHouseholdMembers;
 use App\Actions\Households\InviteMember;
+use App\Actions\Households\JoinHouseholdByCode;
 use App\Actions\Households\LeaveHousehold;
 use App\Actions\Households\RemoveMember;
 use App\Actions\Households\ResendHouseholdInvitation;
@@ -27,6 +29,7 @@ use App\Http\Requests\AcceptHouseholdInvitationByTokenRequest;
 use App\Http\Requests\CreateHouseholdInviteLinkRequest;
 use App\Http\Requests\DeleteHouseholdRequest;
 use App\Http\Requests\InviteMemberRequest;
+use App\Http\Requests\JoinHouseholdByCodeRequest;
 use App\Http\Requests\LeaveHouseholdRequest;
 use App\Http\Requests\LinkHouseholdMemberContactRequest;
 use App\Http\Requests\RemoveHouseholdMemberRequest;
@@ -165,6 +168,58 @@ final class HouseholdController extends Controller
     /**
      * Invite a member to the given household.
      */
+    /**
+     * Join a household using its invite code.
+     *
+     * @param  JoinHouseholdByCodeRequest  $request  The validated invite code.
+     * @param  JoinHouseholdByCode  $action  The shared join action used by the web flow too.
+     * @param  GetHousehold  $detail  Loads members, creator and pending invitations.
+     * @return HouseholdResource The joined household.
+     */
+    public function join(JoinHouseholdByCodeRequest $request, JoinHouseholdByCode $action, GetHousehold $detail): HouseholdResource
+    {
+        $household = $action->execute(
+            (string) $request->validated('code'),
+            $this->authenticatedUser($request),
+        );
+
+        $household = $detail->execute($household);
+        $household->loadCount('members');
+
+        return new HouseholdResource($household);
+    }
+
+    /**
+     * Household settings payload (modules, tags, default split, warnings) used
+     * by the mobile settings screen; reuses the web settings action.
+     *
+     * @param  Household  $household  The household model instance.
+     * @param  GetHouseholdSettings  $action  The action responsible for the operation.
+     * @param  ViewHouseholdRequest  $request  The incoming HTTP request.
+     * @return JsonResponse The settings payload.
+     */
+    public function settings(Household $household, GetHouseholdSettings $action, ViewHouseholdRequest $request): JsonResponse
+    {
+        return response()->json(['data' => $action->execute($household)]);
+    }
+
+    /**
+     * List the reusable invite links of the household.
+     *
+     * @param  Household  $household  The household model instance.
+     * @param  ViewHouseholdRequest  $request  The incoming HTTP request.
+     * @return AnonymousResourceCollection The invite links collection.
+     */
+    public function inviteLinks(Household $household, ViewHouseholdRequest $request): AnonymousResourceCollection
+    {
+        return HouseholdInviteLinkResource::collection(
+            $household->inviteLinks()
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->get(),
+        );
+    }
+
     public function invite(InviteMemberRequest $request, Household $household, InviteMember $action): JsonResponse
     {
         $data = InviteMemberData::fromArray($request->validated());

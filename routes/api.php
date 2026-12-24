@@ -251,6 +251,7 @@ Route::prefix('v1')->as('api.v1.')->middleware(['auth:sanctum', 'locale'])->grou
     Route::get('households/invitations', [HouseholdInvitationController::class, 'index'])->name('households.invitations.index');
     Route::get('households/configuration', [HouseholdConfigurationController::class, 'show'])->name('households.configuration.show');
     Route::post('households/accept', [HouseholdController::class, 'acceptInvitation'])->name('households.accept');
+    Route::post('households/join', [HouseholdController::class, 'join'])->middleware('throttle:10,1')->name('households.join');
     Route::post('households/invitations/{invitation}/accept', [HouseholdController::class, 'acceptFromList'])->name('households.invitations.accept');
     Route::delete('households/invitations/{invitation}', [HouseholdController::class, 'cancelInvitation'])->name('households.invitations.cancel');
 });
@@ -343,6 +344,7 @@ Route::prefix('v1')->as('api.v1.')->middleware(['auth:sanctum', 'locale', 'api.p
     Route::get('households/{household}', [HouseholdController::class, 'show'])->name('households.show');
     Route::put('households/{household}', [HouseholdController::class, 'update'])->name('households.update');
     Route::put('households/{household}/settings', [HouseholdController::class, 'update'])->name('households.settings.update');
+    Route::get('households/{household}/settings', [HouseholdController::class, 'settings'])->name('households.settings.show');
     Route::delete('households/{household}', [HouseholdController::class, 'destroy'])->name('households.destroy');
     Route::post('households/{household}/leave', [HouseholdController::class, 'leave'])->name('households.leave');
     Route::post('households/{household}/invite', [HouseholdController::class, 'invite'])->name('households.invite');
@@ -351,6 +353,7 @@ Route::prefix('v1')->as('api.v1.')->middleware(['auth:sanctum', 'locale', 'api.p
     Route::post('households/{household}/ownership/transfer', HouseholdOwnershipController::class)->name('households.ownership.transfer');
     Route::delete('households/{household}/members/{member}', [HouseholdController::class, 'removeMember'])->name('households.remove');
     Route::post('households/{household}/members/{member}/link-contact', [HouseholdController::class, 'linkMemberContact'])->name('households.members.link-contact');
+    Route::get('households/{household}/invite-links', [HouseholdController::class, 'inviteLinks'])->name('households.invite-links.index');
     Route::post('households/{household}/invite-links', [HouseholdController::class, 'storeInviteLink'])->name('households.invite-links.store');
     Route::delete('households/{household}/invite-links/{link}', [HouseholdController::class, 'destroyInviteLink'])->name('households.invite-links.destroy');
     Route::post('households/switch/{household}', [HouseholdController::class, 'switchActive'])->name('households.switch');
