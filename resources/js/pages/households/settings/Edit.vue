@@ -9,6 +9,7 @@ import {
 } from '@inertiajs/vue3';
 import {
     AlertCircle,
+    AlertTriangle,
     ArrowLeft,
     Check,
     CheckCircle2,
@@ -35,6 +36,16 @@ import HouseholdTagsForm from '@/components/households/HouseholdTagsForm.vue';
 import { HOUSEHOLD_AREAS } from '@/components/households/memberAccess';
 import MemberList from '@/components/households/MemberList.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -145,7 +156,8 @@ const props = defineProps<{
         unavailable: Record<string, string>;
     };
     warnings: WarningData[];
-    default_split_type?: 'equal' | 'fixed' | 'percentage';
+    default_split_type?: 'equal' | 'fixed' | 'percentage' | 'mixed';
+    has_open_settlement_expenses?: boolean;
     invite_links?: InviteLink[];
     invitations?: HouseholdInvitation[];
     can_manage?: boolean;
@@ -186,6 +198,13 @@ const householdUsesOwnAi = computed(
 
 const page = usePage();
 const currentUserId = computed(() => (page.props.auth.user as any)?.id);
+const currentMemberName = computed(
+    () =>
+        members.value.find((member) => member.user.id === currentUserId.value)
+            ?.user.name ??
+        (page.props.auth.user as any)?.name ??
+        '',
+);
 const members = computed(() => props.household.members ?? []);
 const isAdminMember = computed(() =>
     members.value.some(
@@ -240,7 +259,7 @@ const form = useForm('post', `/households/${props.household.id}/settings`, {
     ) as Record<string, boolean>,
     default_split_type:
         props.default_split_type ??
-        ('equal' as 'equal' | 'fixed' | 'percentage'),
+        ('equal' as 'equal' | 'fixed' | 'percentage' | 'mixed'),
 });
 
 const imagePreview = ref<string | null>(props.household.image_url);
@@ -380,6 +399,10 @@ function invitationStatusLabel(status: string): string {
 }
 
 function splitTypeLabel(value: string): string {
+    if (value === 'mixed') {
+        return t('economy.ui.splitMixed');
+    }
+
     if (value === 'percentage') {
         return t('economy.ui.splitPercentage');
     }
@@ -686,6 +709,9 @@ const leaveDescription = computed(() =>
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectGroup>
+                                            <SelectItem value="mixed">
+                                                {{ t('economy.ui.splitMixed') }}
+                                            </SelectItem>
                                             <SelectItem value="equal">
                                                 {{ t('economy.ui.splitEqual') }}
                                             </SelectItem>
@@ -838,6 +864,9 @@ const leaveDescription = computed(() =>
                                 :household-id="household.id"
                                 :is-admin="canManage"
                                 :owner-id="household.owner_id"
+                                :has-open-settlement-expenses="
+                                    has_open_settlement_expenses
+                                "
                             />
                         </CardContent>
                     </Card>
@@ -1518,15 +1547,62 @@ const leaveDescription = computed(() =>
         @confirm="confirmDelete"
     />
 
-    <ConfirmDialog
+    <AlertDialog
         :open="showLeaveDialog"
-        :title="leaveTitle"
-        :description="leaveDescription"
-        :confirm-label="t('households.settings.leaveConfirm')"
-        :processing="leaving"
-        :hide-confirm="isSoleAdminWithOthers"
-        :error="leaveError"
         @update:open="showLeaveDialog = $event"
-        @confirm="confirmLeave"
-    />
+    >
+        <AlertDialogContent class="gap-4 p-6">
+            <AlertDialogHeader class="gap-1">
+                <AlertDialogTitle>{{ leaveTitle }}</AlertDialogTitle>
+                <AlertDialogDescription>
+                    {{ leaveDescription }}
+                </AlertDialogDescription>
+                <div
+                    v-if="
+                        has_open_settlement_expenses && !isSoleAdminWithOthers
+                    "
+                    role="note"
+                    class="mt-2 flex items-start gap-2.5 rounded-md border border-warning/40 bg-secondary p-3 text-left"
+                >
+                    <AlertTriangle
+                        class="mt-0.5 size-4 shrink-0 text-warning-foreground"
+                        aria-hidden="true"
+                    />
+                    <p
+                        class="font-caption text-caption text-pretty text-foreground"
+                    >
+                        {{
+                            t('households.settings.openSettlementWarning', {
+                                name: currentMemberName,
+                            })
+                        }}
+                    </p>
+                </div>
+                <p
+                    v-if="leaveError"
+                    class="font-body text-body-sm text-destructive"
+                    role="alert"
+                >
+                    {{ leaveError }}
+                </p>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel
+                    variant="outline"
+                    class="h-10 px-4"
+                    :disabled="leaving"
+                >
+                    {{ t('common.actions.cancel') }}
+                </AlertDialogCancel>
+                <AlertDialogAction
+                    v-if="!isSoleAdminWithOthers"
+                    class="h-10 bg-destructive px-4 text-destructive-foreground hover:bg-destructive hover:opacity-90"
+                    :disabled="leaving"
+                    @click="confirmLeave"
+                >
+                    {{ t('households.settings.leaveConfirm') }}
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
 </template>

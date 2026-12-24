@@ -24,7 +24,7 @@ const label = computed(
 );
 const { start, stop } = usePoll(
     2000,
-    { only: ['importData'] },
+    { only: ['importData', 'suggested_category_id'] },
     { autoStart: false },
 );
 

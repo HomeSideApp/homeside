@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
-import { SlidersHorizontal, UserMinus } from '@lucide/vue';
+import { AlertTriangle, SlidersHorizontal, UserMinus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import {
     HOUSEHOLD_AREAS,
     HOUSEHOLD_ACCESS_LEVELS,
@@ -72,6 +71,7 @@ const props = defineProps<{
     householdId: string;
     isAdmin: boolean;
     ownerId?: string;
+    hasOpenSettlementExpenses?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -478,16 +478,58 @@ function profileLabel(member: Member): string {
         </li>
     </ul>
 
-    <ConfirmDialog
+    <AlertDialog
         :open="showRemoveDialog"
-        :title="t('households.members.deleteTitle')"
-        :description="
-            t('households.members.deleteDescription', {
-                name: memberToRemove?.user.name,
-            })
-        "
-        :processing="removing"
         @update:open="showRemoveDialog = $event"
-        @confirm="confirmRemove"
-    />
+    >
+        <AlertDialogContent class="gap-4 p-6">
+            <AlertDialogHeader class="gap-1">
+                <AlertDialogTitle>
+                    {{ t('households.members.deleteTitle') }}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                    {{
+                        t('households.members.deleteDescription', {
+                            name: memberToRemove?.user.name,
+                        })
+                    }}
+                </AlertDialogDescription>
+                <div
+                    v-if="hasOpenSettlementExpenses && memberToRemove"
+                    role="note"
+                    class="mt-2 flex items-start gap-2.5 rounded-md border border-warning/40 bg-secondary p-3 text-left"
+                >
+                    <AlertTriangle
+                        class="mt-0.5 size-4 shrink-0 text-warning-foreground"
+                        aria-hidden="true"
+                    />
+                    <p
+                        class="font-caption text-caption text-pretty text-foreground"
+                    >
+                        {{
+                            t('households.members.openSettlementWarning', {
+                                name: memberToRemove.user.name,
+                            })
+                        }}
+                    </p>
+                </div>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel
+                    variant="outline"
+                    class="h-10 px-4"
+                    :disabled="removing"
+                >
+                    {{ t('common.actions.cancel') }}
+                </AlertDialogCancel>
+                <AlertDialogAction
+                    class="h-10 bg-destructive px-4 text-destructive-foreground hover:bg-destructive hover:opacity-90"
+                    :disabled="removing"
+                    @click="confirmRemove"
+                >
+                    {{ t('households.members.removeConfirm') }}
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
 </template>

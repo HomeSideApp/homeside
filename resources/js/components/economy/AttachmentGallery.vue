@@ -81,7 +81,26 @@ function confirmDelete(): void {
 
 <template>
     <div class="flex flex-col gap-3">
-        <p class="text-sm font-medium">{{ t('economy.attachments.title') }}</p>
+        <div class="flex items-start justify-between gap-2">
+            <div>
+                <p class="font-title text-title-md text-foreground">
+                    {{ t('economy.attachments.title') }}
+                </p>
+                <p class="font-caption text-caption text-muted-foreground">
+                    {{ t('economy.transaction.ticketsHint') }}
+                </p>
+            </div>
+            <span
+                v-if="attachments.length"
+                class="shrink-0 rounded-full bg-secondary px-2 py-0.5 font-caption text-caption text-secondary-foreground"
+            >
+                {{
+                    t('economy.detail.attachmentsCount', {
+                        count: attachments.length,
+                    })
+                }}
+            </span>
+        </div>
         <div class="flex flex-wrap gap-3">
             <div
                 v-for="attachment in attachments"

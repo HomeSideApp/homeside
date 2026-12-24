@@ -1,34 +1,47 @@
 <script setup lang="ts">
-import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
+import { Head, setLayoutProps, useForm } from '@inertiajs/vue3';
 import {
-    Archive,
-    ArchiveRestore,
+    Coins,
+    Landmark,
     Pencil,
+    PiggyBank,
     Plus,
-    Search,
+    Trash2,
     Wallet,
-    X,
 } from '@lucide/vue';
+import type { Component } from 'vue';
 import { computed, ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { formatAccountAmount } from '@/components/dashboard/chartUtils';
-import EconomySummaryCards from '@/components/economy/EconomySummaryCards.vue';
+import {
+    currencyLabel,
+    formatCurrencyAmount,
+} from '@/components/economy/format';
 import type {
     EconomicAccount,
     PaymentMethod,
 } from '@/components/economy/types';
-import Heading from '@/components/Heading.vue';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import {
-    Field,
-    FieldDescription,
-    FieldGroup,
-    FieldLabel,
-} from '@/components/ui/field';
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { MultiSelect } from '@/components/ui/multi-select';
+import type { MultiSelectOption } from '@/components/ui/multi-select';
 import {
     Select,
     SelectContent,
@@ -37,386 +50,764 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipProvider,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { vCan } from '@/directives/can';
-import {
-    archive as accountsArchive,
-    create as accountsCreate,
-    edit as accountsEdit,
-    index as accountsIndex,
-    show as accountsShow,
-} from '@/routes/economy/me/accounts';
-import { index as paymentMethodsIndex } from '@/routes/economy/me/payment-methods';
+import { useAuthorization } from '@/composables/useAuthorization';
 
-const { t } = useI18n();
+type AccountScope = 'personal' | 'common';
+
+const { t, locale } = useI18n();
+const { can } = useAuthorization();
 
 const props = defineProps<{
+    household: { id: string; name: string } | null;
     accounts: EconomicAccount[];
-    filters: {
-        search?: string;
-        currency?: string;
-        payment_method_id?: string;
-        include_archived?: string;
-    };
-    paymentMethods: PaymentMethod[];
+    payment_methods?: PaymentMethod[];
+    paymentMethods?: PaymentMethod[];
+    can_manage_household: boolean;
     totals: {
         balance_minor: number;
         accounts_count: number;
     };
 }>();
 
-watchEffect(() => {
-    setLayoutProps({
-        breadcrumbs: [
-            { title: 'economy.accounts.title', href: accountsIndex.url() },
-        ],
-    });
-});
-
-const filtersOpen = ref(
-    Boolean(
-        props.filters.search ||
-        props.filters.currency ||
-        props.filters.payment_method_id ||
-        props.filters.include_archived === '1',
-    ),
-);
-const search = ref(props.filters.search ?? '');
-const currency = ref(props.filters.currency ?? '');
-const paymentMethodId = ref(props.filters.payment_method_id ?? '');
-const includeArchived = ref(props.filters.include_archived === '1');
-/**
- * Reka UI forbids an empty `SelectItem` value, so "all payment methods" travels as a sentinel.
- */
-const NO_PAYMENT_METHOD = '__none__';
-const paymentMethodSelectValue = computed<string>({
-    get: () => paymentMethodId.value || NO_PAYMENT_METHOD,
-    set: (value) => {
-        paymentMethodId.value = value === NO_PAYMENT_METHOD ? '' : value;
-    },
-});
-
-const hasActiveFilters = computed(
-    () =>
-        search.value !== '' ||
-        currency.value !== '' ||
-        paymentMethodId.value !== '',
+const paymentMethods = computed<PaymentMethod[]>(
+    () => props.payment_methods ?? props.paymentMethods ?? [],
 );
 
-const cards = computed(() => [
-    {
-        label: t('economy.accounts.totalBalance'),
-        value: formatAccountAmount(props.totals.balance_minor, 'EUR', 2),
-    },
-    {
-        label: t('economy.accounts.accountsCount'),
-        value: String(props.totals.accounts_count),
-    },
-]);
+const isHouseholdContext = computed(() => props.household !== null);
 
-function applyFilters(): void {
-    router.get(
-        accountsIndex.url(),
-        {
-            search: search.value || undefined,
-            currency: currency.value || undefined,
-            payment_method_id: paymentMethodId.value || undefined,
-            include_archived: includeArchived.value ? '1' : undefined,
-        },
-        { preserveState: true, replace: true },
+const storeUrl = computed(() =>
+    props.household
+        ? `/households/${props.household.id}/economy/accounts`
+        : '/economy/me/accounts',
+);
+
+const updateUrl = (accountId: string): string =>
+    props.household
+        ? `/households/${props.household.id}/economy/accounts/${accountId}`
+        : `/economy/me/accounts/${accountId}`;
+
+const destroyUrl = (accountId: string): string => updateUrl(accountId);
+
+const storePermission = computed(() =>
+    props.household
+        ? 'households.economy.accounts.store'
+        : 'economy.me.accounts.store',
+);
+const updatePermission = computed(() =>
+    props.household
+        ? 'households.economy.accounts.update'
+        : 'economy.me.accounts.update',
+);
+const destroyPermission = computed(() =>
+    props.household
+        ? 'households.economy.accounts.destroy'
+        : 'economy.me.accounts.destroy',
+);
+
+const canCreate = computed(() => can(storePermission.value));
+
+const supportedCurrencies = ['EUR', 'USD', 'GBP'];
+
+function isCommonAccount(account: EconomicAccount): boolean {
+    return (
+        Boolean(account.is_household_common) ||
+        account.scope === 'common' ||
+        account.scope === 'household' ||
+        Boolean(account.household_id)
     );
 }
 
-function closeFilters(): void {
-    filtersOpen.value = false;
-    search.value = '';
-    currency.value = '';
-    paymentMethodId.value = '';
-    includeArchived.value = false;
-    applyFilters();
+function canManageAccount(account: EconomicAccount): boolean {
+    if (!can(updatePermission.value)) {
+        return false;
+    }
+
+    return isCommonAccount(account) ? props.can_manage_household : true;
 }
 
-function toggleArchive(account: EconomicAccount): void {
-    router.post(accountsArchive.url({ account: account.id }), {
-        archived: !account.is_archived,
+function canDeleteAccount(account: EconomicAccount): boolean {
+    if (!can(destroyPermission.value)) {
+        return false;
+    }
+
+    return isCommonAccount(account) ? props.can_manage_household : true;
+}
+
+function accountIcon(account: EconomicAccount): Component {
+    if (account.crypto_asset_id) {
+        return Coins;
+    }
+
+    if (account.icon === 'piggy-bank') {
+        return PiggyBank;
+    }
+
+    if (account.icon === 'wallet') {
+        return Wallet;
+    }
+
+    return isCommonAccount(account) ? Landmark : Wallet;
+}
+
+function accountScopeLabel(account: EconomicAccount): string {
+    if (isCommonAccount(account)) {
+        return t('economy.accounts.scopeCommonLabel', {
+            household: props.household?.name ?? '',
+        });
+    }
+
+    return t('economy.accounts.scopePersonalLabel');
+}
+
+function formatBalance(account: EconomicAccount): string {
+    return formatCurrencyAmount(
+        account.balance_minor ?? 0,
+        account.currency,
+        String(locale.value),
+        account.decimal_places ?? 2,
+    );
+}
+
+watchEffect(() => {
+    setLayoutProps({
+        breadcrumbs: props.household
+            ? [
+                  {
+                      title: 'economy.title',
+                      href: `/households/${props.household.id}/economy`,
+                  },
+                  {
+                      title: 'economy.accounts.pageTitle',
+                      href: `/households/${props.household.id}/economy/accounts`,
+                  },
+              ]
+            : [
+                  {
+                      title: 'economy.myEconomy',
+                      href: '/economy/me',
+                  },
+                  {
+                      title: 'economy.accounts.pageTitle',
+                      href: '/economy/me/accounts',
+                  },
+              ],
+    });
+});
+
+const methodOptions = computed<MultiSelectOption[]>(() => {
+    const options = paymentMethods.value.map((method): MultiSelectOption => {
+        const personal = method.origin === 'personal' || !method.is_global;
+
+        return {
+            value: method.id,
+            label: method.name,
+            description:
+                method.kind_label ??
+                t(`economy.paymentMethods.kinds.${method.kind}`),
+            group: personal
+                ? t('economy.paymentMethods.originPersonal')
+                : t('economy.paymentMethods.originGlobal'),
+        };
+    });
+
+    return [...options].sort((left, right) => {
+        const leftPersonal =
+            left.group === t('economy.paymentMethods.originPersonal');
+        const rightPersonal =
+            right.group === t('economy.paymentMethods.originPersonal');
+
+        if (leftPersonal === rightPersonal) {
+            return 0;
+        }
+
+        return leftPersonal ? -1 : 1;
+    });
+});
+
+const modalOpen = ref(false);
+const editingAccount = ref<EconomicAccount | null>(null);
+
+const form = useForm({
+    name: '',
+    scope: 'personal' as AccountScope,
+    currency: 'EUR',
+    initial_balance: '0.00',
+    decimal_places: '2',
+    crypto_asset_id: '',
+    initial_balance_at: '',
+    icon: '',
+    color: '#6366F1',
+    last_four_digits: '',
+    include_in_totals: true,
+    payment_method_ids: [] as string[],
+});
+
+const currencyOptions = computed<string[]>(() =>
+    supportedCurrencies.includes(form.currency)
+        ? supportedCurrencies
+        : [...supportedCurrencies, form.currency],
+);
+
+const isEditing = computed(() => editingAccount.value !== null);
+
+const isEditingCommon = computed(() =>
+    editingAccount.value ? isCommonAccount(editingAccount.value) : false,
+);
+
+function minorToDecimal(minor: number, decimalPlaces: number): string {
+    return (minor / 10 ** decimalPlaces).toFixed(decimalPlaces);
+}
+
+function defaultScope(): AccountScope {
+    if (!props.household) {
+        return 'personal';
+    }
+
+    return props.can_manage_household ? 'common' : 'personal';
+}
+
+function openCreateModal(): void {
+    editingAccount.value = null;
+    form.clearErrors();
+    form.name = '';
+    form.scope = defaultScope();
+    form.currency = 'EUR';
+    form.initial_balance = '0.00';
+    form.decimal_places = '2';
+    form.crypto_asset_id = '';
+    form.initial_balance_at = '';
+    form.icon = '';
+    form.color = '#6366F1';
+    form.last_four_digits = '';
+    form.include_in_totals = true;
+    form.payment_method_ids = [];
+    modalOpen.value = true;
+}
+
+function openEditModal(account: EconomicAccount): void {
+    editingAccount.value = account;
+    form.clearErrors();
+    form.name = account.name;
+    form.scope = isCommonAccount(account) ? 'common' : 'personal';
+    form.currency = account.currency;
+    form.initial_balance = minorToDecimal(
+        account.initial_balance_minor ?? 0,
+        account.decimal_places ?? 2,
+    );
+    form.decimal_places = String(account.decimal_places ?? 2);
+    form.crypto_asset_id = account.crypto_asset_id ?? '';
+    form.initial_balance_at = account.initial_balance_at ?? '';
+    form.icon = account.icon ?? '';
+    form.color = account.color ?? '#6366F1';
+    form.last_four_digits = account.last_four_digits ?? '';
+    form.include_in_totals = account.include_in_totals ?? true;
+    form.payment_method_ids = (account.payment_methods ?? []).map(
+        (method) => method.id,
+    );
+    modalOpen.value = true;
+}
+
+function closeModal(): void {
+    modalOpen.value = false;
+}
+
+function submitForm(): void {
+    const options = {
+        preserveScroll: true,
+        onSuccess: () => {
+            modalOpen.value = false;
+            editingAccount.value = null;
+            form.reset();
+        },
+    };
+
+    if (editingAccount.value) {
+        form.put(updateUrl(editingAccount.value.id), options);
+
+        return;
+    }
+
+    form.post(storeUrl.value, options);
+}
+
+const deleteDialogOpen = ref(false);
+const deletingAccount = ref<EconomicAccount | null>(null);
+const deleting = ref(false);
+
+function openDeleteModal(account: EconomicAccount): void {
+    deletingAccount.value = account;
+    deleteDialogOpen.value = true;
+}
+
+function confirmDelete(): void {
+    if (!deletingAccount.value) {
+        return;
+    }
+
+    deleting.value = true;
+
+    form.delete(destroyUrl(deletingAccount.value.id), {
+        preserveScroll: true,
+        onFinish: () => {
+            deleting.value = false;
+            deleteDialogOpen.value = false;
+            deletingAccount.value = null;
+        },
     });
 }
+
+const scopeHint = computed(() =>
+    form.scope === 'common'
+        ? t('economy.accounts.scopeCommonHint')
+        : t('economy.accounts.scopePersonalHint'),
+);
 </script>
 
 <template>
-    <Head :title="t('economy.accounts.title')" />
+    <Head :title="t('economy.accounts.pageTitle')" />
 
-    <div class="flex flex-col gap-6 px-8 py-6">
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+    <div class="flex flex-col">
+        <header
+            class="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-card px-4 py-5 sm:px-8"
         >
-            <Heading
-                variant="small"
-                :title="t('economy.accounts.title')"
-                :description="t('economy.accounts.description')"
-            />
-            <TooltipProvider>
-                <div class="flex shrink-0 items-center gap-2">
-                    <Tooltip>
-                        <TooltipTrigger as-child>
-                            <Button
-                                variant="outline"
-                                size="icon-sm"
-                                :aria-expanded="filtersOpen"
-                                aria-controls="accounts-filters"
-                                :aria-label="
-                                    t('economy.accounts.toggleFilters')
-                                "
-                                @click="filtersOpen = !filtersOpen"
-                            >
-                                <Search aria-hidden="true" />
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>{{
-                            t('economy.accounts.toggleFilters')
-                        }}</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                        <TooltipTrigger as-child>
-                            <Button
-                                v-can="'economy.me.payment-methods.index'"
-                                variant="outline"
-                                size="icon-sm"
-                                as-child
-                            >
-                                <Link
-                                    :href="paymentMethodsIndex.url()"
-                                    :aria-label="
-                                        t('economy.paymentMethods.title')
-                                    "
-                                >
-                                    <Wallet aria-hidden="true" />
-                                </Link>
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>{{
-                            t('economy.paymentMethods.title')
-                        }}</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                        <TooltipTrigger as-child>
-                            <Button
-                                v-can="'economy.me.accounts.store'"
-                                size="icon-sm"
-                                as-child
-                            >
-                                <Link
-                                    :href="accountsCreate.url()"
-                                    :aria-label="t('economy.accounts.create')"
-                                >
-                                    <Plus aria-hidden="true" />
-                                </Link>
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>{{
-                            t('economy.accounts.create')
-                        }}</TooltipContent>
-                    </Tooltip>
+            <div class="flex min-w-0 flex-col gap-1">
+                <div class="flex flex-wrap items-center gap-3">
+                    <h1 class="font-headline text-headline-lg text-foreground">
+                        {{ t('economy.accounts.pageTitle') }}
+                    </h1>
+                    <span
+                        class="inline-flex shrink-0 items-center rounded-full bg-secondary px-2.5 py-0.5 font-caption text-caption text-secondary-foreground tabular-nums"
+                    >
+                        {{
+                            t('economy.accounts.accountsCountLabel', {
+                                count: totals.accounts_count,
+                            })
+                        }}
+                    </span>
                 </div>
-            </TooltipProvider>
-        </div>
+                <p
+                    class="font-body text-body-sm text-pretty text-muted-foreground"
+                >
+                    {{ t('economy.accounts.pageDescription') }}
+                </p>
+            </div>
+            <Button
+                v-if="canCreate"
+                type="button"
+                class="shrink-0"
+                @click="openCreateModal"
+            >
+                <Plus aria-hidden="true" />
+                {{ t('economy.accounts.create') }}
+            </Button>
+        </header>
 
-        <EconomySummaryCards :cards="cards" />
+        <main
+            class="mx-auto flex w-full max-w-content-max flex-col gap-5 px-4 py-6 sm:px-8"
+        >
+            <section
+                v-if="accounts.length > 0"
+                class="flex flex-col overflow-hidden rounded-lg border border-border bg-card"
+            >
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-left">
+                        <thead>
+                            <tr
+                                class="border-b border-border bg-secondary text-muted-foreground"
+                            >
+                                <th class="px-5 py-3 font-label text-label-md">
+                                    {{ t('economy.accounts.columns.account') }}
+                                </th>
+                                <th class="px-5 py-3 font-label text-label-md">
+                                    {{ t('economy.accounts.columns.scope') }}
+                                </th>
+                                <th class="px-5 py-3 font-label text-label-md">
+                                    {{ t('economy.accounts.columns.currency') }}
+                                </th>
+                                <th class="px-5 py-3 font-label text-label-md">
+                                    {{ t('economy.accounts.columns.methods') }}
+                                </th>
+                                <th
+                                    class="px-5 py-3 text-right font-label text-label-md"
+                                >
+                                    {{ t('economy.accounts.columns.balance') }}
+                                </th>
+                                <th
+                                    class="px-5 py-3 text-right font-label text-label-md"
+                                >
+                                    {{ t('economy.accounts.columns.actions') }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-border">
+                            <tr
+                                v-for="account in accounts"
+                                :key="account.id"
+                                class="transition-colors hover:bg-secondary/50"
+                            >
+                                <td class="px-5 py-3.5">
+                                    <div class="flex items-center gap-3">
+                                        <span
+                                            class="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-secondary text-primary"
+                                        >
+                                            <component
+                                                :is="accountIcon(account)"
+                                                class="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <div
+                                            class="flex flex-wrap items-center gap-2"
+                                        >
+                                            <span
+                                                class="font-label text-label-md text-foreground"
+                                            >
+                                                {{ account.name }}
+                                            </span>
+                                            <span
+                                                v-if="account.crypto_asset_id"
+                                                class="rounded-full bg-secondary px-2 py-0.5 font-caption text-caption text-secondary-foreground"
+                                            >
+                                                {{
+                                                    t(
+                                                        'economy.accounts.cryptoBadge',
+                                                    )
+                                                }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-5 py-3.5">
+                                    <span
+                                        class="inline-flex items-center rounded-full px-2.5 py-0.5 font-caption text-caption whitespace-nowrap"
+                                        :class="
+                                            isCommonAccount(account)
+                                                ? 'bg-secondary text-secondary-foreground'
+                                                : 'bg-accent text-accent-foreground'
+                                        "
+                                    >
+                                        {{ accountScopeLabel(account) }}
+                                    </span>
+                                </td>
+                                <td class="px-5 py-3.5">
+                                    <span
+                                        class="font-code text-code text-muted-foreground"
+                                    >
+                                        {{ account.currency }}
+                                    </span>
+                                </td>
+                                <td class="px-5 py-3.5">
+                                    <div
+                                        class="flex flex-wrap items-center gap-1.5"
+                                    >
+                                        <span
+                                            v-for="method in account.payment_methods ??
+                                            []"
+                                            :key="method.id"
+                                            class="rounded-md bg-secondary px-2 py-0.5 font-caption text-caption text-secondary-foreground"
+                                        >
+                                            {{ method.name }}
+                                        </span>
+                                        <span
+                                            v-if="
+                                                (account.payment_methods ?? [])
+                                                    .length === 0
+                                            "
+                                            class="font-caption text-caption text-muted-foreground"
+                                        >
+                                            —
+                                        </span>
+                                    </div>
+                                </td>
+                                <td
+                                    class="px-5 py-3.5 text-right whitespace-nowrap"
+                                >
+                                    <span
+                                        class="font-code text-label-md text-foreground tabular-nums"
+                                    >
+                                        {{ formatBalance(account) }}
+                                    </span>
+                                </td>
+                                <td class="px-5 py-3.5">
+                                    <div
+                                        class="flex items-center justify-end gap-1"
+                                    >
+                                        <Button
+                                            v-if="canManageAccount(account)"
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            :title="t('economy.ui.edit')"
+                                            :aria-label="`${t('economy.ui.edit')} ${account.name}`"
+                                            @click="openEditModal(account)"
+                                        >
+                                            <Pencil aria-hidden="true" />
+                                        </Button>
+                                        <Button
+                                            v-if="canDeleteAccount(account)"
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            :title="t('economy.ui.delete')"
+                                            :aria-label="`${t('economy.ui.delete')} ${account.name}`"
+                                            @click="openDeleteModal(account)"
+                                        >
+                                            <Trash2 aria-hidden="true" />
+                                        </Button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
-        <Card v-if="filtersOpen" id="accounts-filters">
-            <CardContent class="pt-6">
-                <FieldGroup class="grid gap-4 md:grid-cols-3">
-                    <Field>
-                        <FieldLabel for="accounts-search">{{
-                            t('economy.ui.search')
-                        }}</FieldLabel>
-                        <Input
-                            id="accounts-search"
-                            v-model="search"
-                            @blur="applyFilters"
-                            @keyup.enter="applyFilters"
-                        />
-                    </Field>
-                    <Field>
-                        <FieldLabel for="accounts-currency">{{
-                            t('economy.account.currency')
-                        }}</FieldLabel>
-                        <Input
-                            id="accounts-currency"
-                            v-model="currency"
-                            maxlength="10"
-                            @blur="applyFilters"
-                            @keyup.enter="applyFilters"
-                        />
-                    </Field>
-                    <Field>
-                        <FieldLabel for="accounts-method">{{
-                            t('economy.account.paymentMethod')
-                        }}</FieldLabel>
-                        <Select
-                            v-model="paymentMethodSelectValue"
-                            @update:model-value="applyFilters"
+            <section
+                v-else
+                class="flex flex-col items-center justify-center gap-4 rounded-lg border border-border bg-card p-12 text-center"
+            >
+                <div
+                    class="flex size-12 items-center justify-center rounded-full bg-secondary text-primary"
+                >
+                    <Landmark class="size-6" aria-hidden="true" />
+                </div>
+                <div class="flex max-w-md flex-col gap-1">
+                    <h2 class="font-title text-title-md text-foreground">
+                        {{ t('economy.accounts.emptyStateTitle') }}
+                    </h2>
+                    <p
+                        class="font-body text-body-sm text-pretty text-muted-foreground"
+                    >
+                        {{ t('economy.accounts.emptyStateDescription') }}
+                    </p>
+                </div>
+                <Button v-if="canCreate" type="button" @click="openCreateModal">
+                    <Plus aria-hidden="true" />
+                    {{ t('economy.accounts.create') }}
+                </Button>
+            </section>
+        </main>
+    </div>
+
+    <Dialog v-model:open="modalOpen">
+        <DialogContent class="sm:max-w-lg">
+            <DialogHeader>
+                <DialogTitle>
+                    {{
+                        isEditing
+                            ? t('economy.accounts.editTitle')
+                            : t('economy.accounts.createTitle')
+                    }}
+                </DialogTitle>
+            </DialogHeader>
+
+            <form class="flex flex-col gap-4" @submit.prevent="submitForm">
+                <div
+                    v-if="form.hasErrors"
+                    class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 font-caption text-caption text-destructive"
+                    role="alert"
+                >
+                    <ul class="list-disc pl-4">
+                        <li
+                            v-for="(message, field) in form.errors"
+                            :key="field"
                         >
-                            <SelectTrigger id="accounts-method">
-                                <SelectValue
-                                    :placeholder="t('economy.ui.all')"
-                                />
+                            {{ message }}
+                        </li>
+                    </ul>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <Label for="account-name">
+                        {{ t('economy.accounts.form.nameLabel') }}
+                    </Label>
+                    <Input
+                        id="account-name"
+                        v-model="form.name"
+                        required
+                        :placeholder="
+                            t('economy.accounts.form.namePlaceholder')
+                        "
+                        :aria-invalid="Boolean(form.errors.name)"
+                    />
+                    <p
+                        v-if="form.errors.name"
+                        class="font-caption text-caption text-destructive"
+                    >
+                        {{ form.errors.name }}
+                    </p>
+                </div>
+
+                <div
+                    class="grid gap-4"
+                    :class="isHouseholdContext ? 'sm:grid-cols-2' : ''"
+                >
+                    <div
+                        v-if="isHouseholdContext"
+                        class="flex flex-col gap-1.5"
+                    >
+                        <Label for="account-scope">
+                            {{ t('economy.accounts.form.scopeLabel') }}
+                        </Label>
+                        <Select
+                            v-model="form.scope"
+                            :disabled="isEditingCommon && !can_manage_household"
+                        >
+                            <SelectTrigger id="account-scope">
+                                <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectGroup>
-                                    <SelectItem :value="NO_PAYMENT_METHOD">
-                                        {{ t('economy.ui.all') }}
-                                    </SelectItem>
                                     <SelectItem
-                                        v-for="method in paymentMethods"
-                                        :key="method.id"
-                                        :value="method.id"
+                                        value="common"
+                                        :disabled="!can_manage_household"
                                     >
-                                        {{ method.name }}
+                                        {{
+                                            t(
+                                                'economy.accounts.form.scopeCommonOption',
+                                                {
+                                                    household:
+                                                        household?.name ?? '',
+                                                },
+                                            )
+                                        }}
+                                    </SelectItem>
+                                    <SelectItem value="personal">
+                                        {{
+                                            t(
+                                                'economy.accounts.form.scopePersonalOption',
+                                            )
+                                        }}
                                     </SelectItem>
                                 </SelectGroup>
                             </SelectContent>
                         </Select>
-                    </Field>
-                </FieldGroup>
-                <div
-                    class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-                >
-                    <div class="flex items-center gap-2">
-                        <Checkbox
-                            id="accounts-archived"
-                            :model-value="includeArchived"
-                            @update:model-value="
-                                (value) => {
-                                    includeArchived = Boolean(value);
-                                    applyFilters();
-                                }
-                            "
-                        />
-                        <FieldLabel for="accounts-archived">{{
-                            t('economy.accounts.includeArchived')
-                        }}</FieldLabel>
+                        <p
+                            class="font-caption text-caption text-muted-foreground"
+                        >
+                            {{ scopeHint }}
+                        </p>
+                        <p
+                            v-if="form.errors.scope"
+                            class="font-caption text-caption text-destructive"
+                        >
+                            {{ form.errors.scope }}
+                        </p>
                     </div>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        @click="closeFilters"
-                    >
-                        <X data-icon="inline-start" aria-hidden="true" />
-                        {{ t('economy.ui.close') }}
-                    </Button>
+
+                    <div class="flex flex-col gap-1.5">
+                        <Label for="account-currency">
+                            {{ t('economy.accounts.form.currencyLabel') }}
+                        </Label>
+                        <Select v-model="form.currency">
+                            <SelectTrigger id="account-currency">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    <SelectItem
+                                        v-for="code in currencyOptions"
+                                        :key="code"
+                                        :value="code"
+                                    >
+                                        {{ currencyLabel(code) }}
+                                    </SelectItem>
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                        <p
+                            v-if="form.errors.currency"
+                            class="font-caption text-caption text-destructive"
+                        >
+                            {{ form.errors.currency }}
+                        </p>
+                    </div>
                 </div>
-                <FieldDescription v-if="hasActiveFilters" class="mt-2">
-                    {{ t('economy.accounts.filtersActive') }}
-                </FieldDescription>
-            </CardContent>
-        </Card>
 
-        <Empty v-if="accounts.length === 0">
-            <EmptyHeader>
-                <EmptyTitle>{{ t('economy.accounts.empty') }}</EmptyTitle>
-            </EmptyHeader>
-        </Empty>
-
-        <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Card v-for="account in accounts" :key="account.id">
-                <CardContent class="flex flex-col gap-3 pt-6">
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <span
-                                class="size-3 rounded-full"
-                                :style="{ backgroundColor: account.color }"
-                                aria-hidden="true"
-                            />
-                            <div>
-                                <Link
-                                    :href="accountsShow.url(account.id)"
-                                    class="font-medium hover:underline"
-                                >
-                                    {{ account.name }}
-                                </Link>
-                                <p class="text-xs text-muted-foreground">
-                                    {{
-                                        (account.payment_methods ?? [])
-                                            .map((method) => method.name)
-                                            .join(', ') || '—'
-                                    }}
-                                    · {{ account.currency }}
-                                </p>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-1">
-                            <Tooltip>
-                                <TooltipTrigger as-child>
-                                    <Button
-                                        v-can="'economy.me.accounts.update'"
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        as-child
-                                    >
-                                        <Link
-                                            :href="accountsEdit.url(account.id)"
-                                            :aria-label="t('economy.ui.edit')"
-                                        >
-                                            <Pencil aria-hidden="true" />
-                                        </Link>
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>{{
-                                    t('economy.ui.edit')
-                                }}</TooltipContent>
-                            </Tooltip>
-                            <Tooltip>
-                                <TooltipTrigger as-child>
-                                    <Button
-                                        v-can="'economy.me.accounts.archive'"
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        :aria-label="
-                                            account.is_archived
-                                                ? t('economy.accounts.restore')
-                                                : t('economy.accounts.archive')
-                                        "
-                                        @click="toggleArchive(account)"
-                                    >
-                                        <ArchiveRestore
-                                            v-if="account.is_archived"
-                                            aria-hidden="true"
-                                        />
-                                        <Archive v-else aria-hidden="true" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>{{
-                                    account.is_archived
-                                        ? t('economy.accounts.restore')
-                                        : t('economy.accounts.archive')
-                                }}</TooltipContent>
-                            </Tooltip>
-                        </div>
-                    </div>
-                    <p class="text-2xl font-semibold">
-                        {{
-                            formatAccountAmount(
-                                account.balance_minor ?? 0,
-                                account.currency,
-                                account.decimal_places,
-                            )
-                        }}
+                <div class="flex flex-col gap-1.5">
+                    <Label for="account-initial-balance">
+                        {{ t('economy.accounts.form.initialBalanceLabel') }}
+                    </Label>
+                    <Input
+                        id="account-initial-balance"
+                        v-model="form.initial_balance"
+                        type="number"
+                        step="0.01"
+                        class="font-code tabular-nums"
+                        :aria-invalid="Boolean(form.errors.initial_balance)"
+                    />
+                    <p class="font-caption text-caption text-muted-foreground">
+                        {{ t('economy.accounts.form.initialBalanceHelp') }}
                     </p>
                     <p
-                        v-if="account.is_archived"
-                        class="text-xs text-muted-foreground"
+                        v-if="form.errors.initial_balance"
+                        class="font-caption text-caption text-destructive"
                     >
-                        {{ t('economy.accounts.archived') }}
+                        {{ form.errors.initial_balance }}
                     </p>
-                </CardContent>
-            </Card>
-        </div>
-    </div>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                    <Label for="account-methods">
+                        {{ t('economy.accounts.form.methodsLabel') }}
+                    </Label>
+                    <MultiSelect
+                        id="account-methods"
+                        v-model="form.payment_method_ids"
+                        :options="methodOptions"
+                        :placeholder="
+                            t('economy.accounts.form.methodsPlaceholder')
+                        "
+                        :search-placeholder="
+                            t('economy.accounts.form.methodsSearch')
+                        "
+                        :empty-text="t('economy.accounts.form.methodsEmpty')"
+                        :invalid="Boolean(form.errors.payment_method_ids)"
+                    />
+                    <p
+                        v-if="form.errors.payment_method_ids"
+                        class="font-caption text-caption text-destructive"
+                    >
+                        {{ form.errors.payment_method_ids }}
+                    </p>
+                </div>
+
+                <DialogFooter class="gap-2 border-t border-border pt-3">
+                    <Button type="button" variant="outline" @click="closeModal">
+                        {{ t('common.actions.cancel') }}
+                    </Button>
+                    <Button type="submit" :disabled="form.processing">
+                        {{ t('common.actions.save') }}
+                    </Button>
+                </DialogFooter>
+            </form>
+        </DialogContent>
+    </Dialog>
+
+    <AlertDialog
+        :open="deleteDialogOpen"
+        @update:open="deleteDialogOpen = $event"
+    >
+        <AlertDialogContent class="gap-4 p-6">
+            <AlertDialogHeader class="gap-1">
+                <AlertDialogTitle>
+                    {{ t('economy.accounts.deleteTitle') }}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                    {{ t('economy.accounts.deleteDetail') }}
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter class="gap-2">
+                <AlertDialogCancel variant="outline" :disabled="deleting">
+                    {{ t('common.actions.cancel') }}
+                </AlertDialogCancel>
+                <AlertDialogAction
+                    class="bg-primary text-primary-foreground hover:bg-primary-hover"
+                    :disabled="deleting"
+                    @click.prevent="confirmDelete"
+                >
+                    {{ t('economy.accounts.deleteConfirm') }}
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
 </template>

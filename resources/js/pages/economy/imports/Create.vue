@@ -1,21 +1,16 @@
 <script setup lang="ts">
-import { Head, setLayoutProps, useForm } from '@inertiajs/vue3';
-import { Sliders } from '@lucide/vue';
+import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { ArrowLeft, Cpu, Sliders, Sparkles } from '@lucide/vue';
 import { computed, onUnmounted, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import DocumentUpload from '@/components/economy/DocumentUpload.vue';
 import ImageProcessingDialog from '@/components/economy/ImageProcessingDialog.vue';
-import type { ImageProcessingPayload } from '@/components/economy/types';
-import Heading from '@/components/Heading.vue';
-import { Badge } from '@/components/ui/badge';
+import type {
+    EconomyDestinationOption,
+    ImageProcessingPayload,
+} from '@/components/economy/types';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Field,
@@ -27,19 +22,21 @@ import {
 import {
     Select,
     SelectContent,
+    SelectGroup,
     SelectItem,
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { useEconomyDestinations } from '@/composables/useEconomyDestinations';
-import { index as privateEconomyIndex } from '@/routes/economy/me';
-import { store as privateImportStore } from '@/routes/economy/me/imports';
-import { index as householdEconomyIndex } from '@/routes/households/economy';
-import { store as householdImportStore } from '@/routes/households/economy/imports';
 
 const { t } = useI18n();
-const props = defineProps<{ household: { id: string; name: string } | null }>();
+
+const props = defineProps<{
+    household: { id: string; name: string } | null;
+    destinations: EconomyDestinationOption[];
+    default_destination_id: string;
+}>();
+
 const sections = [
     { key: 'place', label: t('economy.ui.place') },
     { key: 'date', label: t('economy.ui.date') },
@@ -47,31 +44,56 @@ const sections = [
     { key: 'taxes', label: t('economy.transaction.taxes') },
 ] as const;
 
-/**
- * In a context route the destination is fixed by the URL; otherwise it defaults to the user's
- * preferred destination, matching the dashboard selector.
- */
-const { destinations, defaultDestinationId } = useEconomyDestinations();
-const PRIVATE_VALUE = '__private__';
-const destinationLocked = computed(() => props.household !== null);
+const economyUrl = computed(() =>
+    props.household
+        ? `/households/${props.household.id}/economy`
+        : '/economy/me',
+);
+
+const destinationLocked = computed(
+    () => props.household !== null || props.destinations.length <= 1,
+);
+
 const selectedDestination = ref<string>(
-    props.household?.id ??
-        (defaultDestinationId.value === null
-            ? PRIVATE_VALUE
-            : defaultDestinationId.value),
+    props.default_destination_id || props.destinations[0]?.id || 'personal',
+);
+
+const selectedDestinationOption = computed<EconomyDestinationOption | null>(
+    () =>
+        props.destinations.find(
+            (destination) => destination.id === selectedDestination.value,
+        ) ??
+        props.destinations[0] ??
+        null,
 );
 
 const submitUrl = computed(() => {
-    const householdId = destinationLocked.value
-        ? props.household!.id
-        : selectedDestination.value === PRIVATE_VALUE
-          ? null
-          : selectedDestination.value;
+    if (props.household) {
+        return `/households/${props.household.id}/economy/imports`;
+    }
 
-    return householdId
-        ? householdImportStore.url(householdId)
-        : privateImportStore.url();
+    if (selectedDestinationOption.value?.type === 'household') {
+        return `/households/${selectedDestinationOption.value.id}/economy/imports`;
+    }
+
+    return '/economy/me/imports';
 });
+
+const pageTitle = computed(() =>
+    props.household
+        ? t('economy.import.householdTitle', { name: props.household.name })
+        : t('economy.import.privateTitle'),
+);
+
+function destinationLabel(destination: EconomyDestinationOption): string {
+    if (destination.type === 'personal') {
+        return t('economy.import.destinationPersonal');
+    }
+
+    return t('economy.import.destinationHousehold', {
+        name: destination.name,
+    });
+}
 
 const form = useForm('post', submitUrl.value, {
     file: null as File | null,
@@ -131,9 +153,7 @@ watchEffect(() => {
         breadcrumbs: [
             {
                 title: props.household ? 'economy.title' : 'economy.myEconomy',
-                href: props.household
-                    ? householdEconomyIndex.url(props.household.id)
-                    : privateEconomyIndex.url(),
+                href: economyUrl.value,
             },
             { title: 'economy.importTicket' },
         ],
@@ -143,58 +163,108 @@ watchEffect(() => {
 
 <template>
     <Head :title="t('economy.importTicket')" />
-    <div class="flex flex-col gap-6 px-8 py-6">
-        <Heading
-            variant="small"
-            :title="
-                household
-                    ? t('economy.importTicket')
-                    : t('economy.importPrivate')
-            "
-            :description="t('economy.importTicketDescription')"
-        />
-        <Alert v-if="form.hasErrors" variant="destructive">
-            <AlertTitle>{{ t('economy.ui.validationErrors') }}</AlertTitle>
-            <AlertDescription>
-                <ul class="list-disc pl-4">
-                    <li v-for="(message, field) in form.errors" :key="field">
-                        {{ message }}
-                    </li>
-                </ul>
-            </AlertDescription>
-        </Alert>
-        <Card class="max-w-2xl">
-            <CardHeader
-                ><CardTitle class="text-base">{{
-                    t('economy.import.uploadTitle')
-                }}</CardTitle></CardHeader
+
+    <div class="flex flex-col">
+        <header
+            class="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-background px-4 py-5 sm:px-8"
+        >
+            <div class="flex min-w-0 items-center gap-4">
+                <Button variant="outline" size="icon" as-child class="shrink-0">
+                    <Link
+                        :href="economyUrl"
+                        :aria-label="t('economy.settle.backToExpenses')"
+                    >
+                        <ArrowLeft aria-hidden="true" />
+                    </Link>
+                </Button>
+                <div class="flex min-w-0 flex-col gap-0.5">
+                    <nav
+                        class="flex items-center gap-1.5 text-muted-foreground"
+                        :aria-label="t('economy.detail.breadcrumb')"
+                    >
+                        <Link
+                            :href="economyUrl"
+                            class="font-caption text-caption hover:text-foreground"
+                        >
+                            {{ t('economy.index.title') }}
+                        </Link>
+                        <span
+                            class="font-caption text-caption"
+                            aria-hidden="true"
+                            >›</span
+                        >
+                        <span class="font-caption text-caption text-foreground">
+                            {{ t('economy.importTicket') }}
+                        </span>
+                    </nav>
+                    <h1 class="font-headline text-headline-lg text-foreground">
+                        {{ pageTitle }}
+                    </h1>
+                    <p class="font-body text-body-sm text-muted-foreground">
+                        {{ t('economy.import.pageDescription') }}
+                    </p>
+                </div>
+            </div>
+        </header>
+
+        <main
+            class="mx-auto flex w-full max-w-content-max flex-col gap-8 px-4 py-8 sm:px-8"
+        >
+            <section
+                class="mx-auto flex w-full max-w-3xl flex-col gap-6 rounded-lg border border-border bg-card p-6"
             >
-            <CardContent class="flex flex-col gap-6">
-                <Field
-                    ><FieldLabel>{{
-                        t('economy.destination.label')
-                    }}</FieldLabel
-                    ><Select
+                <div
+                    class="flex items-center justify-between gap-4 border-b border-border pb-4"
+                >
+                    <div class="flex flex-col gap-0.5">
+                        <h2 class="font-title text-title-md text-foreground">
+                            {{ t('economy.import.uploadTitle') }}
+                        </h2>
+                        <p
+                            class="font-caption text-caption text-muted-foreground"
+                        >
+                            {{ t('economy.import.uploadSubtitle') }}
+                        </p>
+                    </div>
+                </div>
+
+                <Alert v-if="form.hasErrors" variant="destructive">
+                    <AlertTitle>{{
+                        t('economy.ui.validationErrors')
+                    }}</AlertTitle>
+                    <AlertDescription>
+                        <ul class="list-disc pl-4">
+                            <li
+                                v-for="(message, field) in form.errors"
+                                :key="field"
+                            >
+                                {{ message }}
+                            </li>
+                        </ul>
+                    </AlertDescription>
+                </Alert>
+
+                <Field>
+                    <FieldLabel for="import-destination">
+                        {{ t('economy.destination.label') }}
+                    </FieldLabel>
+                    <Select
                         v-model="selectedDestination"
                         :disabled="destinationLocked"
                     >
-                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectTrigger id="import-destination">
+                            <SelectValue />
+                        </SelectTrigger>
                         <SelectContent>
-                            <SelectItem
-                                v-if="household === null"
-                                :value="PRIVATE_VALUE"
-                            >
-                                {{ t('economy.destination.private') }}
-                            </SelectItem>
-                            <SelectItem
-                                v-for="destination in destinations.filter(
-                                    (item) => item.id !== null,
-                                )"
-                                :key="destination.id as string"
-                                :value="destination.id as string"
-                            >
-                                {{ destination.label }}
-                            </SelectItem>
+                            <SelectGroup>
+                                <SelectItem
+                                    v-for="destination in destinations"
+                                    :key="destination.id"
+                                    :value="destination.id"
+                                >
+                                    {{ destinationLabel(destination) }}
+                                </SelectItem>
+                            </SelectGroup>
                         </SelectContent>
                     </Select>
                 </Field>
@@ -203,89 +273,95 @@ watchEffect(() => {
                     v-model="form.file"
                     :error="form.errors.file"
                     :disabled="form.processing"
+                    :preview-url="previewUrl"
+                    :adjusted="Boolean(form.image_processing)"
                     :validate="validateDocument"
-                />
-
-                <div
-                    v-if="previewUrl"
-                    class="flex flex-col gap-3 rounded-lg border p-3"
                 >
-                    <img
-                        :src="previewUrl"
-                        :alt="t('economy.import.processing.preview')"
-                        class="max-h-64 w-full rounded object-contain"
-                    />
-                    <div class="flex flex-wrap items-center gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            @click="processingOpen = true"
+                    <template #action>
+                        <div
+                            v-if="previewUrl"
+                            class="flex flex-wrap items-center gap-2"
                         >
-                            <Sliders
-                                data-icon="inline-start"
-                                aria-hidden="true"
-                            />
-                            {{ t('economy.import.processing.adjust') }}
-                        </Button>
-                        <Badge v-if="form.image_processing" variant="secondary">
-                            {{ t('economy.import.processing.applied') }}
-                        </Badge>
-                        <Button
-                            v-if="form.image_processing"
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            @click="clearProcessing"
-                        >
-                            {{ t('economy.import.processing.clear') }}
-                        </Button>
-                    </div>
-                </div>
-                <FieldSet
-                    ><FieldLegend>{{
-                        t('economy.ui.dataToExtract')
-                    }}</FieldLegend>
-                    <div class="grid gap-3 sm:grid-cols-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="default"
+                                @click="processingOpen = true"
+                            >
+                                <Sliders aria-hidden="true" />
+                                {{ t('economy.import.processing.adjust') }}
+                            </Button>
+                            <Button
+                                v-if="form.image_processing"
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                @click="clearProcessing"
+                            >
+                                {{ t('economy.import.processing.clear') }}
+                            </Button>
+                        </div>
+                    </template>
+                </DocumentUpload>
+
+                <FieldSet>
+                    <FieldLegend>
+                        {{ t('economy.ui.dataToExtract') }}
+                    </FieldLegend>
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <Field
                             v-for="section in sections"
                             :key="section.key"
                             orientation="horizontal"
-                            ><Checkbox
-                                v-model="form.sections[section.key]"
-                            /><FieldContent
-                                ><FieldLabel>{{
-                                    section.label
-                                }}</FieldLabel></FieldContent
-                            ></Field
+                            class="cursor-pointer rounded-md border border-border bg-background px-3.5 py-2.5 transition-colors hover:bg-secondary/40"
                         >
-                    </div></FieldSet
-                >
-                <div class="flex flex-col items-start gap-2">
-                    <Badge variant="outline">{{
-                        t('economy.import.providerNote')
-                    }}</Badge>
-                    <p class="text-xs text-muted-foreground">
-                        {{ t('economy.import.autoResolution') }}
-                    </p>
-                </div>
-            </CardContent>
-            <CardFooter class="justify-end"
-                ><Button :disabled="form.processing" @click="submit"
-                    ><Spinner
-                        v-if="form.processing"
-                        data-icon="inline-start"
-                    />{{ t('economy.ui.analyze') }}</Button
-                ></CardFooter
-            >
-        </Card>
+                            <Checkbox v-model="form.sections[section.key]" />
+                            <FieldContent>
+                                <FieldLabel>{{ section.label }}</FieldLabel>
+                            </FieldContent>
+                        </Field>
+                    </div>
+                </FieldSet>
 
-        <ImageProcessingDialog
-            v-if="previewUrl"
-            v-model:open="processingOpen"
-            :image-url="previewUrl"
-            :initial="form.image_processing"
-            @apply="applyProcessing"
-        />
+                <div class="flex flex-col gap-1.5">
+                    <div
+                        class="flex items-center gap-2.5 rounded-md border border-border bg-secondary/70 px-4 py-2.5 text-secondary-foreground"
+                    >
+                        <Cpu
+                            class="size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                        />
+                        <span class="font-label text-label-md text-foreground">
+                            {{ t('economy.import.providerNote') }}
+                        </span>
+                    </div>
+                    <span
+                        class="font-caption text-caption text-muted-foreground"
+                    >
+                        {{ t('economy.import.autoResolution') }}
+                    </span>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-1">
+                    <Button
+                        type="button"
+                        :disabled="form.processing"
+                        @click="submit"
+                    >
+                        <Spinner v-if="form.processing" aria-hidden="true" />
+                        <Sparkles v-else aria-hidden="true" />
+                        {{ t('economy.ui.analyze') }}
+                    </Button>
+                </div>
+            </section>
+        </main>
     </div>
+
+    <ImageProcessingDialog
+        v-if="previewUrl"
+        v-model:open="processingOpen"
+        :image-url="previewUrl"
+        :initial="form.image_processing"
+        @apply="applyProcessing"
+    />
 </template>

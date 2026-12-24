@@ -1,20 +1,19 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps, usePage } from '@inertiajs/vue3';
-import { Plus } from '@lucide/vue';
+import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Lock, Plus } from '@lucide/vue';
 import { computed, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { formatMoney } from '@/components/dashboard/chartUtils';
-import TransactionTable from '@/components/economy/TransactionTable.vue';
-import type { EconomyTransaction } from '@/components/economy/types';
+import MovementsTable from '@/components/economy/MovementsTable.vue';
+import ReimbursementsCard from '@/components/economy/ReimbursementsCard.vue';
+import type {
+    EconomyExternalReimbursement,
+    EconomyPersonalTotals,
+    EconomyTransaction,
+} from '@/components/economy/types';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty';
-import { StatusBadge } from '@/components/ui/status-badge';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useHousehold } from '@/composables/useHousehold';
 import { vCan } from '@/directives/can';
 import { create as meCreate, index as meIndex } from '@/routes/economy/me';
-import { index as householdEconomyIndex } from '@/routes/households/economy';
 import type { PaginationMeta } from '@/types';
 
 interface EconomySummary {
@@ -30,31 +29,17 @@ interface EconomySummary {
 }
 
 const { t, locale } = useI18n();
-const page = usePage();
-const { activeHousehold } = useHousehold();
 const props = defineProps<{
     transactions: {
         data: EconomyTransaction[];
         meta?: PaginationMeta;
     } & Partial<PaginationMeta>;
-    totals: {
-        own_total_minor: number;
-        shared_participation_minor: number;
-        personal_total_minor: number;
-        without_house_minor: number;
-        by_currency: Record<string, number>;
-    };
+    totals: EconomyPersonalTotals;
+    currency?: string;
+    external_reimbursements?: EconomyExternalReimbursement[];
     filters: Record<string, string | number | undefined>;
-    summary: EconomySummary;
+    summary?: EconomySummary;
 }>();
-
-const categoryColors = [
-    'bg-primary',
-    'bg-brand-seaglass',
-    'bg-brand-sage',
-    'bg-brand-moss',
-    'bg-accent',
-] as const;
 
 const pagination = computed<PaginationMeta>(
     () =>
@@ -69,15 +54,31 @@ const pagination = computed<PaginationMeta>(
             to: props.transactions.to ?? props.transactions.data.length,
         },
 );
-const canViewHousehold = computed(
-    () =>
-        Boolean(activeHousehold.value?.id) &&
-        (page.props.auth.permissions ?? []).includes(
-            'households.economy.index',
-        ),
+
+const currency = computed(() => props.currency ?? 'EUR');
+const personalTotalMinor = computed(
+    () => props.totals.personal_total_minor ?? 0,
 );
+const reimbursements = computed(() =>
+    (props.external_reimbursements ?? []).map((item) => {
+        const transaction = props.transactions.data.find(
+            (candidate) => candidate.id === item.transaction_id,
+        );
+
+        return transaction
+            ? { ...item, household_id: transaction.household_id }
+            : item;
+    }),
+);
+
 const monthLabel = computed(() => {
-    const [year, month] = props.summary.period.split('-').map(Number);
+    const period = props.summary?.period;
+
+    if (!period) {
+        return '';
+    }
+
+    const [year, month] = period.split('-').map(Number);
     const label = new Intl.DateTimeFormat(String(locale.value), {
         month: 'long',
         year: 'numeric',
@@ -85,10 +86,12 @@ const monthLabel = computed(() => {
 
     return label.charAt(0).toUpperCase() + label.slice(1);
 });
-const headerSubtitle = computed(
-    () => `${monthLabel.value} · ${t('economy.index.personalAccount')}`,
+
+const headerSubtitle = computed(() =>
+    monthLabel.value
+        ? `${monthLabel.value} · ${t('economy.index.personalAccount')}`
+        : t('economy.index.personalAccount'),
 );
-const balanceInFavor = computed(() => props.summary.balance_minor >= 0);
 
 watchEffect(() => {
     setLayoutProps({
@@ -123,158 +126,38 @@ watchEffect(() => {
             </Button>
         </header>
 
-        <Tabs :model-value="'personal'" class="w-fit">
-            <TabsList class="w-80">
-                <TabsTrigger
-                    value="household"
-                    :disabled="!canViewHousehold"
-                    as-child
+        <article
+            class="flex items-center justify-between gap-4 rounded-lg border border-border bg-card p-5"
+        >
+            <div class="flex flex-col gap-1">
+                <span class="font-caption text-caption text-muted-foreground">
+                    {{ t('economy.index.personalTotalTitle') }}
+                </span>
+                <p
+                    class="font-headline text-headline-lg text-foreground tabular-nums"
                 >
-                    <Link
-                        v-if="canViewHousehold && activeHousehold"
-                        :href="householdEconomyIndex.url(activeHousehold.id)"
-                    >
-                        {{ t('economy.index.tabs.household') }}
-                    </Link>
-                    <span v-else>
-                        {{ t('economy.index.tabs.household') }}
-                    </span>
-                </TabsTrigger>
-                <TabsTrigger value="personal" as-child>
-                    <Link :href="meIndex.url()">
-                        {{ t('economy.index.tabs.personal') }}
-                    </Link>
-                </TabsTrigger>
-            </TabsList>
-        </Tabs>
+                    {{ formatMoney(personalTotalMinor, currency) }}
+                </p>
+                <p class="font-body text-body-sm text-muted-foreground">
+                    {{ t('economy.index.personalTotalDescription') }}
+                </p>
+            </div>
+            <span
+                class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-secondary px-3 py-1 font-caption text-caption text-secondary-foreground"
+            >
+                <Lock class="size-3.5" aria-hidden="true" />
+                {{ t('economy.index.personalView') }}
+            </span>
+        </article>
 
-        <section class="grid grid-cols-12 items-stretch gap-6">
-            <Card class="col-span-12 justify-between gap-3 p-5 lg:col-span-5">
-                <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                        <p
-                            class="font-caption text-caption text-muted-foreground"
-                        >
-                            {{ t('economy.index.balancePersonal') }}
-                        </p>
-                        <p
-                            class="font-headline text-headline-lg text-foreground tabular-nums"
-                        >
-                            {{ formatMoney(summary.balance_minor, 'EUR') }}
-                        </p>
-                    </div>
-                    <StatusBadge
-                        :tone="balanceInFavor ? 'success' : 'pending'"
-                        class="shrink-0"
-                    >
-                        {{
-                            balanceInFavor
-                                ? t('economy.index.inFavor', {
-                                      amount: formatMoney(
-                                          Math.abs(summary.balance_minor),
-                                          'EUR',
-                                      ),
-                                  })
-                                : t('economy.index.toCover', {
-                                      amount: formatMoney(
-                                          Math.abs(summary.balance_minor),
-                                          'EUR',
-                                      ),
-                                  })
-                        }}
-                    </StatusBadge>
-                </div>
-                <div class="flex flex-wrap items-center gap-4">
-                    <span
-                        class="font-caption text-caption text-foreground tabular-nums"
-                    >
-                        {{ t('economy.stats.expenses') }}:
-                        {{ formatMoney(summary.expenses_minor, 'EUR') }}
-                    </span>
-                    <span
-                        class="font-caption text-caption text-primary tabular-nums"
-                    >
-                        {{ t('economy.stats.income') }}: +{{
-                            formatMoney(summary.income_minor, 'EUR')
-                        }}
-                    </span>
-                </div>
-            </Card>
-
-            <Card class="col-span-12 justify-between gap-4 p-5 lg:col-span-7">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="font-title text-title-md text-foreground">
-                        {{ t('economy.index.categoryDistribution') }}
-                    </h2>
-                    <div class="flex items-center gap-2">
-                        <StatusBadge tone="neutral">
-                            {{ t('economy.index.comingSoon') }}
-                        </StatusBadge>
-                        <Button variant="link" size="xs" disabled>
-                            {{ t('economy.index.settleMonth') }}
-                        </Button>
-                    </div>
-                </div>
-
-                <div
-                    v-if="summary.categories.length"
-                    class="flex flex-col gap-3"
-                >
-                    <div
-                        class="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
-                        aria-hidden="true"
-                    >
-                        <div
-                            v-for="(category, index) in summary.categories"
-                            :key="category.name ?? `uncategorized-${index}`"
-                            class="h-full"
-                            :class="
-                                categoryColors[index % categoryColors.length]
-                            "
-                            :style="{ width: `${category.percentage}%` }"
-                        />
-                    </div>
-                    <div
-                        class="flex flex-wrap items-center gap-x-6 gap-y-2 text-muted-foreground"
-                    >
-                        <span
-                            v-for="(category, index) in summary.categories"
-                            :key="category.name ?? `legend-${index}`"
-                            class="inline-flex items-center gap-1.5 font-caption text-caption"
-                        >
-                            <span
-                                class="size-2.5 rounded-full"
-                                :class="
-                                    categoryColors[
-                                        index % categoryColors.length
-                                    ]
-                                "
-                            />
-                            {{
-                                category.name ??
-                                t('economy.index.uncategorized')
-                            }}
-                            {{ Math.round(category.percentage) }}%
-                        </span>
-                    </div>
-                </div>
-
-                <Empty v-else variant="dashed">
-                    <EmptyHeader>
-                        <EmptyDescription>
-                            {{ t('economy.index.noCategories') }}
-                        </EmptyDescription>
-                    </EmptyHeader>
-                </Empty>
-            </Card>
-        </section>
-
-        <TransactionTable
-            mode="recent"
+        <MovementsTable
             :transactions="transactions.data"
+            variant="personal"
             :pagination="pagination"
             :filters="filters"
-            show-origin
+            :index-url="meIndex.url()"
         />
+
+        <ReimbursementsCard :items="reimbursements" />
     </div>
 </template>

@@ -22,9 +22,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import type { EconomyMember, EconomyParticipant } from './types';
-
-type SplitType = 'equal' | 'fixed' | 'percentage';
+import type { EconomyMember, EconomyParticipant, SplitType } from './types';
 
 const participants = defineModel<EconomyParticipant[]>({ required: true });
 const { t } = useI18n();
@@ -48,14 +46,35 @@ const splitChoice = ref<SplitType>(props.defaultSplitType);
 
 const splitType = computed<SplitType>({
     get: () => participants.value[0]?.split_type ?? splitChoice.value,
-    set: (value: SplitType) => {
-        splitChoice.value = value;
-        participants.value.forEach((participant) => {
-            participant.split_type = value;
-        });
-        props.validate?.('participants');
-    },
+    set: (value: SplitType) => applySplitType(value),
 });
+
+function applySplitType(value: SplitType): void {
+    const previous = splitType.value;
+    splitChoice.value = value;
+    participants.value.forEach((participant) => {
+        participant.split_type = value;
+    });
+
+    if (value === 'mixed' && previous !== 'mixed') {
+        participants.value.forEach((participant) => {
+            participant.is_variable = true;
+        });
+
+        if (participants.value.length > 1) {
+            participants.value.forEach((participant, index) => {
+                if (
+                    index < participants.value.length - 1 &&
+                    Number(participant.amount) > 0
+                ) {
+                    participant.is_variable = false;
+                }
+            });
+        }
+    }
+
+    props.validate?.('participants');
+}
 
 watch(
     () => props.defaultSplitType,
@@ -83,8 +102,97 @@ const amountBalanced = computed(
     () => Math.abs(allocatedAmount.value - totalAmount.value) < 0.005,
 );
 
+const totalMinor = computed(() => Math.round(totalAmount.value * 100));
+
+const mixedFixedMinor = computed(() =>
+    participants.value.reduce((total, participant) => {
+        if (participant.is_variable) {
+            return total;
+        }
+
+        return total + Math.round((Number(participant.amount) || 0) * 100);
+    }, 0),
+);
+
+const mixedVariableParticipants = computed(() =>
+    participants.value.filter((participant) => participant.is_variable),
+);
+
+const mixedRemainderMinor = computed(() =>
+    Math.max(0, totalMinor.value - mixedFixedMinor.value),
+);
+
+const mixedShares = computed<number[]>(() => {
+    const shares = participants.value.map((participant) =>
+        participant.is_variable
+            ? 0
+            : Math.round((Number(participant.amount) || 0) * 100),
+    );
+    const variables = mixedVariableParticipants.value;
+
+    if (variables.length === 0) {
+        return shares;
+    }
+
+    const heads = variables.map((participant) =>
+        Math.max(1, participant.share_count ?? 1),
+    );
+    const headCount = heads.reduce((sum, value) => sum + value, 0);
+    const base = Math.floor(mixedRemainderMinor.value / headCount);
+    const remainderHeads = mixedRemainderMinor.value - base * headCount;
+    let headIndex = 0;
+
+    participants.value.forEach((participant, index) => {
+        if (!participant.is_variable) {
+            return;
+        }
+
+        const variableIndex = variables.indexOf(participant);
+        const ownedHeads = heads[variableIndex] ?? 1;
+        let amount = 0;
+
+        for (let owned = 0; owned < ownedHeads; owned++) {
+            amount += base;
+
+            if (headIndex < remainderHeads) {
+                amount += 1;
+            }
+
+            headIndex++;
+        }
+
+        shares[index] = amount;
+    });
+
+    return shares;
+});
+
+const mixedDistributedMinor = computed(() =>
+    mixedShares.value.reduce((total, amount) => total + amount, 0),
+);
+
+function formatMinor(minor: number): string {
+    return (minor / 100).toFixed(2);
+}
+
+function participantAmountMinor(participant: EconomyParticipant): number {
+    const index = participants.value.indexOf(participant);
+
+    if (index >= 0 && mixedShares.value[index] !== undefined) {
+        return mixedShares.value[index];
+    }
+
+    return Math.round((Number(participant.amount) || 0) * 100);
+}
+
 function selected(memberId: string): boolean {
     return participants.value.some(
+        (participant) => participant.household_member_id === memberId,
+    );
+}
+
+function memberParticipant(memberId: string): EconomyParticipant | undefined {
+    return participants.value.find(
         (participant) => participant.household_member_id === memberId,
     );
 }
@@ -96,6 +204,7 @@ function toggle(memberId: string, checked: boolean): void {
             split_type: splitType.value,
             amount: '',
             percentage: null,
+            is_variable: splitType.value === 'mixed',
         });
         props.validate?.('participants');
 
@@ -109,9 +218,7 @@ function toggle(memberId: string, checked: boolean): void {
 }
 
 function updateFixedAmount(memberId: string, value: string | number): void {
-    const participant = participants.value.find(
-        (item) => item.household_member_id === memberId,
-    );
+    const participant = memberParticipant(memberId);
 
     if (participant) {
         participant.amount = String(value);
@@ -120,14 +227,25 @@ function updateFixedAmount(memberId: string, value: string | number): void {
 }
 
 function updatePercentage(memberId: string, value: string | number): void {
-    const participant = participants.value.find(
-        (item) => item.household_member_id === memberId,
-    );
+    const participant = memberParticipant(memberId);
 
     if (participant) {
         participant.percentage = value === '' ? null : Number(value);
         props.validate?.('participants');
     }
+}
+
+function setRowVariable(
+    participant: EconomyParticipant,
+    variable: boolean,
+): void {
+    participant.is_variable = variable;
+
+    if (variable) {
+        participant.amount = '';
+    }
+
+    props.validate?.('participants');
 }
 
 /**
@@ -165,6 +283,7 @@ function addExternalParticipant(): void {
         split_type: splitType.value,
         amount: '',
         percentage: null,
+        is_variable: splitType.value === 'mixed',
     });
     props.validate?.('participants');
 }
@@ -178,6 +297,7 @@ function addAnonymousShare(): void {
         split_type: splitType.value,
         amount: '',
         percentage: null,
+        is_variable: splitType.value === 'mixed',
     });
     props.validate?.('participants');
 }
@@ -231,26 +351,29 @@ function updateParticipantPercentage(
             }}</label>
             <Select v-model="splitType">
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent
-                    ><SelectGroup
-                        ><SelectItem value="equal">{{
+                <SelectContent>
+                    <SelectGroup>
+                        <SelectItem value="mixed">{{
+                            t('economy.ui.splitMixed')
+                        }}</SelectItem>
+                        <SelectItem value="equal">{{
                             t('economy.ui.splitEqual')
-                        }}</SelectItem
-                        ><SelectItem value="fixed">{{
+                        }}</SelectItem>
+                        <SelectItem value="fixed">{{
                             t('economy.ui.splitFixed')
-                        }}</SelectItem
-                        ><SelectItem value="percentage">{{
+                        }}</SelectItem>
+                        <SelectItem value="percentage">{{
                             t('economy.ui.splitPercentage')
-                        }}</SelectItem></SelectGroup
-                    ></SelectContent
-                >
+                        }}</SelectItem>
+                    </SelectGroup>
+                </SelectContent>
             </Select>
         </div>
         <div class="flex flex-col gap-3">
             <div
                 v-for="member in props.members"
                 :key="member.id"
-                class="flex items-center gap-3"
+                class="flex flex-wrap items-center gap-3"
             >
                 <Checkbox
                     :model-value="selected(member.id)"
@@ -287,16 +410,96 @@ function updateParticipantPercentage(
                         </span>
                     </div>
                 </div>
+                <template v-if="selected(member.id) && splitType === 'mixed'">
+                    <Select
+                        :model-value="
+                            memberParticipant(member.id)?.is_variable
+                                ? 'variable'
+                                : 'fixed'
+                        "
+                        @update:model-value="
+                            (value) =>
+                                memberParticipant(member.id) &&
+                                setRowVariable(
+                                    memberParticipant(member.id)!,
+                                    value === 'variable',
+                                )
+                        "
+                    >
+                        <SelectTrigger
+                            class="h-8 w-36"
+                            size="sm"
+                            :aria-label="t('economy.ui.splitRowMode')"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectGroup>
+                                <SelectItem value="fixed">{{
+                                    t('economy.ui.splitFixed')
+                                }}</SelectItem>
+                                <SelectItem value="variable">{{
+                                    t('economy.ui.splitVariable')
+                                }}</SelectItem>
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+                    <div
+                        v-if="memberParticipant(member.id)?.is_variable"
+                        class="relative w-32 shrink-0"
+                    >
+                        <Input
+                            :model-value="
+                                formatMinor(
+                                    participantAmountMinor(
+                                        memberParticipant(member.id)!,
+                                    ),
+                                )
+                            "
+                            class="bg-muted text-right text-muted-foreground"
+                            readonly
+                            :aria-label="t('economy.ui.splitVariable')"
+                        />
+                        <span
+                            v-if="props.currency"
+                            class="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground"
+                            aria-hidden="true"
+                            >{{ props.currency }}</span
+                        >
+                    </div>
+                    <div v-else class="relative w-32 shrink-0">
+                        <Input
+                            :model-value="
+                                memberParticipant(member.id)?.amount ?? ''
+                            "
+                            class="pr-10 text-right"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            :placeholder="
+                                t('economy.ui.fixedAmountPlaceholder')
+                            "
+                            :aria-label="t('economy.ui.fixedAmount')"
+                            @update:model-value="
+                                updateFixedAmount(member.id, $event)
+                            "
+                            @blur="props.validate?.('participants')"
+                        />
+                        <span
+                            v-if="props.currency"
+                            class="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground"
+                            aria-hidden="true"
+                            >{{ props.currency }}</span
+                        >
+                    </div>
+                </template>
                 <div
-                    v-if="selected(member.id) && splitType === 'fixed'"
+                    v-else-if="selected(member.id) && splitType === 'fixed'"
                     class="relative w-32 shrink-0"
                 >
                     <Input
                         :model-value="
-                            participants.find(
-                                (item) =>
-                                    item.household_member_id === member.id,
-                            )?.amount ?? ''
+                            memberParticipant(member.id)?.amount ?? ''
                         "
                         class="pr-10 text-right"
                         type="number"
@@ -324,10 +527,7 @@ function updateParticipantPercentage(
                 >
                     <Input
                         :model-value="
-                            participants.find(
-                                (item) =>
-                                    item.household_member_id === member.id,
-                            )?.percentage ?? ''
+                            memberParticipant(member.id)?.percentage ?? ''
                         "
                         class="pr-6 text-right"
                         type="number"
@@ -395,7 +595,96 @@ function updateParticipantPercentage(
                         @blur="props.validate?.('participants')"
                     />
                 </Field>
-                <Field v-if="splitType === 'fixed'" class="w-32 shrink-0">
+                <template v-if="splitType === 'mixed'">
+                    <Field class="w-36 shrink-0">
+                        <FieldLabel :for="`participant-mode-${index}`">{{
+                            t('economy.ui.splitRowMode')
+                        }}</FieldLabel>
+                        <Select
+                            :model-value="
+                                participant.is_variable ? 'variable' : 'fixed'
+                            "
+                            @update:model-value="
+                                (value) =>
+                                    setRowVariable(
+                                        participant,
+                                        value === 'variable',
+                                    )
+                            "
+                        >
+                            <SelectTrigger
+                                :id="`participant-mode-${index}`"
+                                size="sm"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    <SelectItem value="fixed">{{
+                                        t('economy.ui.splitFixed')
+                                    }}</SelectItem>
+                                    <SelectItem value="variable">{{
+                                        t('economy.ui.splitVariable')
+                                    }}</SelectItem>
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    </Field>
+                    <Field v-if="participant.is_variable" class="w-32 shrink-0">
+                        <FieldLabel :for="`participant-amount-${index}`">{{
+                            t('economy.ui.splitVariable')
+                        }}</FieldLabel>
+                        <div class="relative">
+                            <Input
+                                :id="`participant-amount-${index}`"
+                                :model-value="
+                                    formatMinor(
+                                        participantAmountMinor(participant),
+                                    )
+                                "
+                                class="bg-muted pr-10 text-right text-muted-foreground"
+                                readonly
+                                :aria-invalid="Boolean(props.error)"
+                            />
+                            <span
+                                v-if="props.currency"
+                                class="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground"
+                                aria-hidden="true"
+                                >{{ props.currency }}</span
+                            >
+                        </div>
+                    </Field>
+                    <Field v-else class="w-32 shrink-0">
+                        <FieldLabel :for="`participant-amount-${index}`">{{
+                            t('economy.ui.fixedAmount')
+                        }}</FieldLabel>
+                        <div class="relative">
+                            <Input
+                                :id="`participant-amount-${index}`"
+                                :model-value="participant.amount"
+                                class="pr-10 text-right"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                :placeholder="
+                                    t('economy.ui.fixedAmountPlaceholder')
+                                "
+                                :aria-invalid="Boolean(props.error)"
+                                @update:model-value="
+                                    updateAmount(participant, $event)
+                                "
+                                @blur="props.validate?.('participants')"
+                            />
+                            <span
+                                v-if="props.currency"
+                                class="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground"
+                                aria-hidden="true"
+                                >{{ props.currency }}</span
+                            >
+                        </div>
+                    </Field>
+                </template>
+                <Field v-else-if="splitType === 'fixed'" class="w-32 shrink-0">
                     <FieldLabel :for="`participant-amount-${index}`">{{
                         t('economy.ui.fixedAmount')
                     }}</FieldLabel>
@@ -488,8 +777,38 @@ function updateParticipantPercentage(
                 }}
             </Button>
         </div>
+        <template v-if="splitType === 'mixed' && participants.length > 0">
+            <p
+                v-if="mixedVariableParticipants.length === 0"
+                class="text-xs text-destructive"
+            >
+                {{ t('economy.ui.splitMixedRequiresVariable') }}
+            </p>
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-2"
+            >
+                <span class="text-xs text-muted-foreground tabular-nums">
+                    {{
+                        t('economy.ui.splitMixedSummary', {
+                            fixed: formatMinor(mixedFixedMinor),
+                            variable: formatMinor(mixedRemainderMinor),
+                            currency: props.currency,
+                        })
+                    }}
+                </span>
+                <span class="text-xs text-primary tabular-nums">
+                    {{
+                        t('economy.ui.splitMixedDistributed', {
+                            allocated: formatMinor(mixedDistributedMinor),
+                            total: formatMinor(totalMinor),
+                            currency: props.currency,
+                        })
+                    }}
+                </span>
+            </div>
+        </template>
         <p
-            v-if="splitType === 'percentage' && participants.length > 0"
+            v-else-if="splitType === 'percentage' && participants.length > 0"
             class="text-xs"
             :class="
                 allocatedPercentage === 100

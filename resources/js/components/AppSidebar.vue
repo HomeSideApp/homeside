@@ -288,6 +288,13 @@ const mainNavItems = computed<NavItem[]>(() => [
                 permission: ['economy.me.payment-methods.index'],
                 feature: 'economy',
             },
+            {
+                title: t('sidebar.importTicket'),
+                href: '/economy/me/imports/create',
+                icon: FileText,
+                permission: ['economy.me.create'],
+                feature: 'economy',
+            },
             ...(activeHousehold.value
                 ? [
                       {
@@ -297,6 +304,33 @@ const mainNavItems = computed<NavItem[]>(() => [
                           permission: [
                               'households.economy.index',
                               'households.economy.show',
+                          ],
+                          module: 'economy',
+                          feature: 'economy' as const,
+                      },
+                      {
+                          title: t('sidebar.householdAccounts'),
+                          href: `/households/${activeHousehold.value.id}/economy/accounts`,
+                          icon: Landmark,
+                          permission: ['households.economy.accounts.index'],
+                          module: 'economy',
+                          feature: 'economy' as const,
+                      },
+                      {
+                          title: t('sidebar.householdSettle'),
+                          href: `/households/${activeHousehold.value.id}/economy/settle`,
+                          icon: ClipboardList,
+                          permission: ['households.economy.settle.index'],
+                          module: 'economy',
+                          feature: 'economy' as const,
+                      },
+                      {
+                          title: t('sidebar.importTicket'),
+                          href: `/households/${activeHousehold.value.id}/economy/imports/create`,
+                          icon: FileText,
+                          permission: [
+                              'economy.create',
+                              'households.economy.imports.store',
                           ],
                           module: 'economy',
                           feature: 'economy' as const,

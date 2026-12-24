@@ -1,5 +1,13 @@
 export default {
     common: {
+        multiSelect: {
+            placeholder: 'Select options…',
+            searchPlaceholder: 'Search option…',
+            empty: 'No results.',
+            clear: 'Clear',
+            remove: 'Remove {label}',
+            selectedCount: '{count} selected | {count} selected',
+        },
         actions: {
             title: 'Actions',
             filters: 'Search and filter',
@@ -474,6 +482,8 @@ export default {
                 'You are the only administrator of {name}. Make another member an administrator or delete the household from the danger zone.',
             leaveConfirm: 'Yes, leave',
             leaveFailed: 'The household could not be left.',
+            openSettlementWarning:
+                'There are open accounts to settle: the cycle will close automatically before {name} leaves.',
         },
         form: {
             basicInfo: 'Basic information',
@@ -555,6 +565,9 @@ export default {
             closePanel: 'Close',
             permissionChip: '{area}: {level}',
             fullAccess: 'Full control in all modules',
+            openSettlementWarning:
+                'There are open accounts to settle: the cycle will close automatically before {name} leaves.',
+            removeConfirm: 'Yes, remove',
         },
         invite: {
             trigger: 'Invite member',
@@ -701,7 +714,6 @@ export default {
                 'Link Google to use it as a sign-in method.',
             linkGoogle: 'Link Google',
             unlinkGoogle: 'Unlink',
-            comingSoon: 'Coming soon',
             facebookDescription: 'Available in future versions',
             unavailable: 'Unavailable',
             name: 'Name',
@@ -770,6 +782,45 @@ export default {
         createDescription:
             'Expense or income · Personal or shared in a household',
         show: 'Detail',
+        detail: {
+            back: 'Back to expenses',
+            breadcrumb: 'Breadcrumb',
+            amountTotal: 'Total amount',
+            settledOn: 'Settled on {date}',
+            settledCycle: 'Settled',
+            closedCycleDescription:
+                'This movement belongs to a closed cycle and cannot be edited or deleted.',
+            readOnly: 'Read-only',
+            summaryTitle: 'Movement details',
+            destinationHousehold: 'Household · {name}',
+            destinationPersonal: 'Personal',
+            paidBy: 'Who paid',
+            you: 'You',
+            contactBadgeShared: 'Shared · {status}',
+            contactBadgeInvitation: 'Invitation',
+            reimbursementOutside: 'Reimbursement outside the household balance',
+            reimbursementPaid: 'Paid',
+            reimbursementPending: 'Pending',
+            attachmentsCount: '{count} attachment | {count} attachments',
+            recurrenceSubtitle: 'Repeats automatically every {frequency}',
+            recurrenceActive: 'Active',
+            recurrenceEnded: 'Ended',
+            recurrenceFrequencyValue: '{frequency} (every {interval})',
+            recurrenceNext: 'Next date',
+            recurrenceEnds: 'Ends',
+            recurrenceWeekdays: 'Repeat days',
+            participantsSubtitle:
+                'Mode: {mode} · {count} participant | Mode: {mode} · {count} participants',
+            participantPaid: 'Paid',
+            participantPending: 'Pending',
+            participantPaidStatus: 'Paid',
+            itemsConcept: 'Concept',
+            unitShort: 'Qty',
+            unitPrice: 'Unit price',
+            taxPercent: '%',
+            taxBase: 'Base',
+            taxAmountShort: 'Amount',
+        },
         importTicket: 'Import receipt',
         importTicketDescription:
             'Upload a receipt photo and the AI will extract the data',
@@ -789,7 +840,6 @@ export default {
             inFavor: '{amount} in your favor',
             toCover: '{amount} to cover',
             categoryDistribution: 'Category breakdown',
-            settleMonth: 'Settle month',
             comingSoon: 'Coming soon',
             uncategorized: 'Uncategorized',
             noCategories: 'No expenses this month',
@@ -798,6 +848,45 @@ export default {
             movement: 'Movement',
             placeAccount: 'Place / Account',
             splitContact: 'Split / Contact',
+            settleAccounts: 'Settle accounts',
+            personalTotalTitle: 'Your personal spending this month',
+            personalTotalDescription:
+                'Includes your private expenses (personal and in-household) plus your share of shared household expenses.',
+            personalView: 'Personal view',
+            personalMovements: 'Personal movements',
+            personalMovementsSubtitle:
+                'Private expenses and your shared portion',
+            movementTypeContact: 'Type / Contact',
+            yourAmount: 'Your amount',
+            action: 'Action',
+            reimbursementsTitle: 'Reimbursements with contacts',
+            reimbursementsSubtitle:
+                'Pending from private expenses marked as “Shared” (outside the household balance)',
+            reimbursementsPending: '{amount} pending',
+            reimbursementsEmpty: 'You have no reimbursements with contacts.',
+            markPaid: 'Mark as paid',
+            markedPaid: 'Paid',
+            pending: 'Pending',
+            visibleOnlyYou: 'Only visible to you',
+            splitEqualCount: 'Equal shares ({count})',
+            splitFixedShort: 'Fixed amount',
+            splitMixedShort: 'Mixed (fixed + remainder)',
+            chips: {
+                sharedHousehold: 'Shared household',
+                privateHousehold: 'Private in household',
+                private: 'Private',
+                income: 'Income',
+                commonAccount: 'Common account · outside settlement',
+                paid: 'Paid',
+                paymentPending: 'Pending payment',
+                settled: 'Settled · {date}',
+                recurring: 'Recurring',
+                inSettlement: '(enters settlement)',
+                householdSuffix: 'Shared household · {household}',
+                privateHouseholdSuffix: 'Private in household · {household}',
+                contactShared: '{name} · Shared · {status}',
+                contactInvitation: '{name} · Invitation',
+            },
             joint: 'Shared',
         },
         accounts: {
@@ -821,6 +910,46 @@ export default {
             filtersActive: 'Filters are active',
             empty: 'You have no accounts yet.',
             saveChanges: 'Save changes',
+            pageTitle: 'Accounts',
+            pageDescription:
+                'Personal (private) accounts and household common accounts, linked to their payment methods.',
+            accountsCountLabel: '{count} account | {count} accounts',
+            cryptoBadge: 'Crypto assets',
+            scopeCommonLabel: 'Common · Household {household}',
+            scopePersonalLabel: 'Personal · Private',
+            scopeCommonHint:
+                'Visible to the whole household. Only used in Shared household expenses (outside settlement).',
+            scopePersonalHint: 'Private account: only visible to you.',
+            columns: {
+                account: 'Account',
+                scope: 'Scope',
+                currency: 'Currency',
+                methods: 'Payment methods',
+                balance: 'Balance',
+                actions: 'Actions',
+            },
+            emptyStateTitle: 'No economic accounts yet',
+            emptyStateDescription:
+                'Add a bank account, cash or wallet and link the payment methods it operates with.',
+            deleteTitle: 'Delete account?',
+            deleteDetail:
+                'This action will delete the account and unlink its associated payment methods.',
+            deleteConfirm: 'Yes, delete',
+            form: {
+                nameLabel: 'Account name *',
+                namePlaceholder: 'E.g. Joint account Home',
+                scopeLabel: 'Scope *',
+                scopeCommonOption: 'Common · Household {household}',
+                scopePersonalOption: 'Personal · Private',
+                currencyLabel: 'Currency *',
+                initialBalanceLabel: 'Opening balance',
+                initialBalanceHelp:
+                    'The current balance is calculated automatically from the movements paid with this account.',
+                methodsLabel: 'Linked payment methods *',
+                methodsPlaceholder: 'Select payment methods…',
+                methodsSearch: 'Search payment method…',
+                methodsEmpty: 'No matching methods.',
+            },
             cryptoNotice:
                 'Crypto accounts use the asset decimals (for example 8 for BTC).',
             portfolio: {
@@ -877,6 +1006,36 @@ export default {
             deleteTitle: 'Delete payment method?',
             deleteDetail:
                 'This will delete “{name}”. You cannot delete it while an account uses it.',
+            deleteModalDetail:
+                'This action will permanently delete this personal method.',
+            count: '{count} method | {count} methods',
+            pageDescription:
+                'Global catalogue and personal methods that can be linked to your accounts.',
+            createTitleModal: 'New payment method',
+            editTitle: 'Edit payment method',
+            namePlaceholder: 'E.g. Revolut travel card',
+            kindLabel: 'Type (kind) *',
+            cryptoHint:
+                'Accounts linked to a Crypto type method enable the crypto assets flow.',
+            cryptoBadge: 'Crypto assets',
+            originGlobal: 'Global',
+            originPersonal: 'Personal',
+            system: 'System',
+            unused: 'Unused',
+            accountsUsage: '{count} account | {count} accounts',
+            inUseTitle:
+                'In use in {count} account | In use in {count} accounts',
+            emptyStateTitle: 'No personal payment methods yet',
+            emptyStateDescription:
+                'Create your own payment methods to link them to your bank accounts, cards or crypto wallets.',
+            columns: {
+                name: 'Name',
+                kind: 'Type',
+                slug: 'Slug',
+                origin: 'Origin',
+                accounts: 'Accounts',
+                actions: 'Actions',
+            },
             kinds: {
                 cash: 'Cash',
                 card: 'Card',
@@ -918,6 +1077,50 @@ export default {
             formTitle: 'Movement data',
             items: 'Items',
             taxes: 'Taxes',
+            destination: 'Destination',
+            destinationLocked:
+                'Destination is locked because the form was opened inside a household.',
+            destinationLockedEdit: 'Destination is locked while editing.',
+            scopeShared: 'Shared',
+            scopePrivate: 'Private',
+            scopePersonalLockedHint:
+                'With a Personal destination the scope is always Private.',
+            accountsMine: 'My accounts',
+            accountsHousehold: 'Household accounts',
+            accountNoticeLiquidable:
+                'This expense enters Settle household accounts',
+            accountNoticeCommon:
+                'Paid with a common account: it does not enter Settle household accounts',
+            paymentMethod: 'Payment method',
+            category: 'Category',
+            categoryNone: 'No category',
+            contactOptional: 'Optional',
+            contactRelation: 'Relationship with contact',
+            contactRelationShared: 'Shared',
+            contactRelationInvitation: 'Invitation',
+            contactRelationSharedHelp:
+                'What corresponds to this person stays as a pending reimbursement outside the household balance.',
+            contactRelationInvitationHelp:
+                'No debt: it only records that it was an invitation.',
+            reimbursableAmount: 'Amount to reimburse',
+            reimbursableHalf: 'Half',
+            reimbursableTotal: 'Total',
+            contactSearchPlaceholder: 'Search contact (min. 2 letters)...',
+            sharedPaymentStatus: 'Shared expense status',
+            sharedPaymentStatusNote:
+                'Only the creator and household admins can change it',
+            paymentStatusPaid: 'Paid',
+            paymentStatusPending: 'Pending payment',
+            recurrenceEnds: 'Ends',
+            recurrenceWeekdays: 'Weekdays (at least 1)',
+            ticketsHint:
+                'Tap a thumbnail to view the image or PDF at full size',
+            deleteDialogTitle: 'Delete this expense?',
+            deleteDialogDescription:
+                'This action will permanently delete “{title}” ({amount}) and recalculate the balance of the {household} household.',
+            deleteDialogDescriptionPersonal:
+                'This action will permanently delete “{title}” ({amount}) and recalculate your personal balance.',
+            deleteDialogConfirm: 'Yes, delete',
         },
         recurrence: {
             title: 'Recurrence',
@@ -948,6 +1151,80 @@ export default {
                 saturday: 'Saturday',
                 sunday: 'Sunday',
             },
+            weekdaysShort: {
+                monday: 'Mon',
+                tuesday: 'Tue',
+                wednesday: 'Wed',
+                thursday: 'Thu',
+                friday: 'Fri',
+                saturday: 'Sat',
+                sunday: 'Sun',
+            },
+        },
+        settle: {
+            title: 'Settle accounts',
+            backToExpenses: 'Back to expenses',
+            cycleBadge: 'Open cycle · Since {date}',
+            closeCycle: 'Close settlement and start new cycle',
+            notice: 'Private expenses, invitations and expenses paid with household common accounts are not part of the household balance.',
+            currencyTabsLabel: 'Settlement currency',
+            currencyTab: '{currency} · {count}',
+            closedBannerTitle: 'Settlement closed ({date})',
+            closedBannerBody:
+                'This cycle’s paid expenses are archived as settled. New expenses from today will count towards the next settlement.',
+            emptyTitle: 'No shared expenses pending settlement',
+            emptyBody:
+                'The new cycle is open since {date}. When you add shared expenses with a personal account or no account they will show up here.',
+            activeCaption: 'Open cycle · Household {household} · Since {date}',
+            liquidableCount: '{count} liquidable | {count} liquidables',
+            summaryDescription:
+                'Only shared household expenses paid with a personal account or no account are included.',
+            lastClosedAt: 'Last settlement closed on {date}.',
+            pendingNoticeOne:
+                '1 expense pending payment ({amount}) is not included in this close and will stay open until it is marked as paid.',
+            pendingNoticeMany:
+                '{count} expenses pending payment ({amount}) are not included in this close and will stay open until they are marked as paid.',
+            commonPaidTitle: 'Paid with common account',
+            commonPaidBadge: 'Common account · outside settlement',
+            commonAccountMeta: '{account} · {date}',
+            balanceTitle: 'Household balance',
+            balanceDescription:
+                'Calculated per currency over liquidable expenses (members and external participants)',
+            participantsCount: '{count} participant | {count} participants',
+            balancesEmpty: 'There are no liquidable expenses in this currency.',
+            external: 'External',
+            paidAndShare: 'Paid {paid} · Their share: {share}',
+            historyTitle: 'Previous settlements',
+            historyCount: '{count} closed | {count} closed',
+            historyEmpty: 'No settlements closed yet.',
+            historyRange: 'From {from} to {to}',
+            historyClosedOn: 'Closed on {date}',
+            historyAutoClosed: 'Automatically closed due to {name} leaving',
+            historyExpenses: '{count} expense | {count} expenses',
+            paymentsTitle: 'Payments to settle accounts',
+            paymentsHint:
+                'Only admins and the person who owes can mark as paid',
+            paymentsCount: '{count} payment | {count} payments',
+            paymentsEmpty: 'No payments pending for this currency.',
+            paymentDescription: 'To settle their share in {household}',
+            externalParticipantNote:
+                'External participant in a household expense',
+            expectedLabel: 'Pending preview · generated when closing the cycle',
+            expectedHint:
+                'They can only be marked as paid after closing the cycle',
+            reimbursementsTitle: 'Reimbursements with contacts (private)',
+            closeModalTitle: 'Close settlement and start a new cycle?',
+            closeModalExpensesOne: '1 liquidable expense',
+            closeModalExpensesMany: '{count} liquidable expenses',
+            closeModalTemplate:
+                'You are about to close {expenses} totalling {totals} from the cycle open since {date}.',
+            closeExcluded:
+                'Excluded from this close: expenses paid with common accounts, private expenses and invitations.',
+            closeExcludedPendingOne:
+                'Excluded from this close: 1 expense pending payment ({amount}), expenses paid with common accounts, private expenses and invitations.',
+            closeExcludedPendingMany:
+                'Excluded from this close: {count} expenses pending payment ({amount}), expenses paid with common accounts, private expenses and invitations.',
+            confirmClose: 'Confirm close',
         },
         import: {
             reviewTitle: 'Review import',
@@ -957,6 +1234,7 @@ export default {
                     'Crop or enhance the photo so the AI recognises the receipt better. The original stays untouched.',
                 preview: 'Preview',
                 adjust: 'Adjust image',
+                adjusted: 'Adjusted',
                 applied: 'Adjustments applied',
                 clear: 'Clear adjustments',
                 cropHint:
@@ -990,6 +1268,28 @@ export default {
             extractedData: 'Extracted data',
             discard: 'Discard',
             saveMovement: 'Save movement',
+            pageDescription:
+                'Upload a photo or PDF of the document and the AI will extract the data to create the expense.',
+            privateTitle: 'Import receipt (private account)',
+            householdTitle: 'Import receipt (household · {name})',
+            uploadSubtitle:
+                'Compatible with store receipts, invoices and PDF bills.',
+            destinationPersonal: 'Personal (Private)',
+            destinationHousehold: 'Household · {name}',
+            fileTypeImage: 'Image {format}',
+            fileMeta: '{type} · {size} MB · Ready to analyze',
+            changeFile: 'Change file',
+            removeFile: 'Remove',
+            processingStateTitle: 'Extracting data with OCR and AI...',
+            processingStateDescription:
+                'Reading merchant, date, receipt lines and taxes.',
+            extractedWithAi: 'Data extracted with AI',
+            confidence: 'Confidence {confidence}% · OCR + AI',
+            ocrAndAi: 'OCR + AI',
+            detectedTotal: 'Detected total',
+            suggestedCategory: 'Suggested category',
+            taxBreakdownTitle: 'Detected tax breakdown',
+            createExpense: 'Create expense with this data',
             errors: {
                 incomplete_response:
                     'The AI response was incomplete or invalid.',
@@ -1034,6 +1334,15 @@ export default {
             splitEqual: 'Equal shares',
             splitFixed: 'Fixed amount',
             splitPercentage: 'Percentage',
+            splitMixed: 'Mixed (fixed + remainder)',
+            splitVariable: 'Variable remainder',
+            splitRowMode: 'Split mode',
+            splitMixedSummary:
+                'Fixed: {fixed} {currency} · Variable remainder: {variable} {currency}',
+            splitMixedDistributed:
+                'Allocated: {allocated} {currency} of {total} {currency}',
+            splitMixedRequiresVariable:
+                'Mark at least one participant as “Variable remainder”.',
             fixedAmount: 'Fixed amount',
             fixedAmountPlaceholder: '0.00',
             splitPercentageTotal: 'Percentage total: {current}% / 100%',
@@ -1065,6 +1374,7 @@ export default {
             retry: 'Retry',
             download: 'Download',
             analyze: 'Analyze document',
+            allowCloudAi: 'Analyse receipts with AI outside this server',
             configureProvider: 'Configure AI provider',
             zoomIn: 'Zoom in',
             zoomOut: 'Zoom out',
@@ -1244,6 +1554,9 @@ export default {
         householdEconomy: 'Household economy',
         myAccounts: 'My accounts',
         paymentMethods: 'Payment methods',
+        householdAccounts: 'Household accounts',
+        householdSettle: 'Settle accounts',
+        importTicket: 'Import receipt',
         assistant: 'Assistant',
         aiConfig: 'AI Config',
         admin: 'Admin',
