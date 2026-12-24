@@ -142,6 +142,10 @@ function onDocumentPointerDown(event: PointerEvent): void {
 
 function onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape' && open.value) {
+        // Close only the dropdown: stop the event before it reaches the
+        // enclosing dialog's Escape listener (registered on window).
+        event.preventDefault();
+        event.stopPropagation();
         open.value = false;
         query.value = '';
     }
