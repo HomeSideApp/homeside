@@ -11,6 +11,7 @@ use App\Enums\TransactionPaymentStatus;
 use App\Enums\TransactionScope;
 use App\Models\Category;
 use App\Models\Contact;
+use App\Models\CryptoAsset;
 use App\Models\EconomicAccount;
 use App\Models\EconomicDocument;
 use App\Models\EconomicImport;
@@ -73,6 +74,7 @@ final class T2WebSettlementAndFormsTest extends TestCase
 
     public function test_household_and_personal_account_pages_expose_scope_and_payment_method_props(): void
     {
+        $cryptoAsset = CryptoAsset::factory()->create(['symbol' => 'BTC', 'name' => 'Bitcoin']);
         $global = PaymentMethod::factory()->global()->create(['name' => 'Cash']);
         $personalMethod = PaymentMethod::factory()->forUser($this->admin)->create(['name' => 'Mi Bizum']);
         $personal = EconomicAccount::factory()->forUser($this->admin)->create(['name' => 'Personal']);
@@ -90,6 +92,9 @@ final class T2WebSettlementAndFormsTest extends TestCase
                 ->where('can_manage_household', true)
                 ->has('accounts', 2)
                 ->has('payment_methods', 2)
+                ->has('crypto_assets', 1)
+                ->where('crypto_assets.0.id', $cryptoAsset->id)
+                ->where('cryptoAssets.0.symbol', 'BTC')
                 ->where('payment_methods', function ($methods): bool {
                     $methods = collect($methods);
 
@@ -113,6 +118,8 @@ final class T2WebSettlementAndFormsTest extends TestCase
                 ->has('accounts', 1)
                 ->where('accounts.0.id', $personal->id)
                 ->has('payment_methods', 2)
+                ->has('crypto_assets', 1)
+                ->where('cryptoAssets.0.id', $cryptoAsset->id)
             );
 
         $this->assetPaymentMethodExists($global, $personalMethod);

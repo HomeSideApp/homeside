@@ -10,13 +10,14 @@ import {
     Wallet,
 } from '@lucide/vue';
 import type { Component } from 'vue';
-import { computed, ref, watchEffect } from 'vue';
+import { computed, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
     currencyLabel,
     formatCurrencyAmount,
 } from '@/components/economy/format';
 import type {
+    CryptoAsset,
     EconomicAccount,
     PaymentMethod,
 } from '@/components/economy/types';
@@ -62,6 +63,8 @@ const props = defineProps<{
     accounts: EconomicAccount[];
     payment_methods?: PaymentMethod[];
     paymentMethods?: PaymentMethod[];
+    crypto_assets?: CryptoAsset[];
+    cryptoAssets?: CryptoAsset[];
     can_manage_household: boolean;
     totals: {
         balance_minor: number;
@@ -242,11 +245,45 @@ const form = useForm({
     payment_method_ids: [] as string[],
 });
 
+const availableCryptoAssets = computed<CryptoAsset[]>(
+    () => props.crypto_assets ?? props.cryptoAssets ?? [],
+);
+
+const isCrypto = computed(() =>
+    paymentMethods.value.some(
+        (method) =>
+            form.payment_method_ids.includes(method.id) &&
+            method.kind === 'crypto',
+    ),
+);
+
 const currencyOptions = computed<string[]>(() =>
     supportedCurrencies.includes(form.currency)
         ? supportedCurrencies
         : [...supportedCurrencies, form.currency],
 );
+
+function selectCryptoAsset(assetId: string): void {
+    form.crypto_asset_id = assetId;
+
+    const asset = availableCryptoAssets.value.find(
+        (candidate) => candidate.id === assetId,
+    );
+
+    if (asset) {
+        form.currency = asset.symbol;
+        form.decimal_places = String(asset.decimal_places);
+    }
+
+    form.clearErrors('crypto_asset_id', 'currency');
+}
+
+watch(isCrypto, (crypto) => {
+    if (!crypto) {
+        form.crypto_asset_id = '';
+        form.clearErrors('crypto_asset_id');
+    }
+});
 
 const isEditing = computed(() => editingAccount.value !== null);
 
@@ -768,6 +805,47 @@ const scopeHint = computed(() =>
                         class="font-caption text-caption text-destructive"
                     >
                         {{ form.errors.payment_method_ids }}
+                    </p>
+                </div>
+
+                <div v-if="isCrypto" class="flex flex-col gap-1.5">
+                    <Label for="account-crypto-asset">
+                        {{ t('economy.account.cryptoAsset') }}
+                    </Label>
+                    <Select
+                        :model-value="form.crypto_asset_id"
+                        @update:model-value="
+                            (value) => selectCryptoAsset(String(value))
+                        "
+                    >
+                        <SelectTrigger
+                            id="account-crypto-asset"
+                            :aria-invalid="Boolean(form.errors.crypto_asset_id)"
+                        >
+                            <SelectValue
+                                :placeholder="t('economy.account.selectAsset')"
+                            />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectGroup>
+                                <SelectItem
+                                    v-for="asset in availableCryptoAssets"
+                                    :key="asset.id"
+                                    :value="asset.id"
+                                >
+                                    {{ asset.symbol }} — {{ asset.name }}
+                                </SelectItem>
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+                    <p class="font-caption text-caption text-muted-foreground">
+                        {{ t('economy.accounts.cryptoNotice') }}
+                    </p>
+                    <p
+                        v-if="form.errors.crypto_asset_id"
+                        class="font-caption text-caption text-destructive"
+                    >
+                        {{ form.errors.crypto_asset_id }}
                     </p>
                 </div>
 

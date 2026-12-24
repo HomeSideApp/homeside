@@ -82,6 +82,8 @@ final class EconomicAccountController extends Controller
             'filters' => $request->only(['search', 'currency', 'payment_method_id', 'include_archived']),
             'payment_methods' => $paymentMethods,
             'paymentMethods' => $paymentMethods,
+            'crypto_assets' => $this->cryptoAssets(),
+            'cryptoAssets' => $this->cryptoAssets(),
             'can_manage_household' => false,
             'totals' => [
                 'balance_minor' => collect($resolvedBalances)->sum(),

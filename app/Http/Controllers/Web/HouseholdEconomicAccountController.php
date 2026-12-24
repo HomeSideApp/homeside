@@ -85,6 +85,8 @@ final class HouseholdEconomicAccountController extends Controller
             'filters' => $request->only(['search', 'currency', 'payment_method_id', 'include_archived']),
             'payment_methods' => $paymentMethods,
             'paymentMethods' => $paymentMethods,
+            'crypto_assets' => $this->cryptoAssets(),
+            'cryptoAssets' => $this->cryptoAssets(),
             'can_manage_household' => app(HouseholdAccess::class)->manages($user, $household),
             'totals' => [
                 'balance_minor' => collect($resolvedBalances)->sum(),
