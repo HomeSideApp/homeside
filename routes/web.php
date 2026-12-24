@@ -506,6 +506,7 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
                 Route::get('economy/imports/{import}', [EconomicImportController::class, 'show'])->middleware('permission:economy.show')->name('economy.imports.show');
                 Route::post('economy/imports/{import}/confirm', [EconomicImportController::class, 'confirm'])->middleware('permission:economy.store')->name('economy.imports.confirm');
                 Route::post('economy/imports/{import}/retry', [EconomicImportController::class, 'retry'])->middleware('permission:economy.create')->name('economy.imports.retry');
+                Route::post('economy/imports/{import}/allow-ai', [EconomicImportController::class, 'allowAi'])->middleware('permission:economy.create')->name('economy.imports.allow-ai');
                 Route::post('economy/imports/{import}/reprocess', [EconomicImportController::class, 'reprocess'])->middleware('permission:economy.create')->name('economy.imports.reprocess');
                 Route::post('economy/imports/{import}/discard', [EconomicImportController::class, 'discard'])->middleware('permission:economy.destroy')->name('economy.imports.discard');
             });

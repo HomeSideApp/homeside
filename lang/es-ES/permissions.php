@@ -401,6 +401,10 @@ return [
             'title' => 'Listar categorías de economía',
             'description' => 'Listar el catálogo de categorías de economía',
         ],
+        'economy.crypto-assets.index' => [
+            'title' => 'Listar activos cripto',
+            'description' => 'Listar el catálogo de activos cripto activos',
+        ],
         'economy.me.accounts.archive' => [
             'title' => 'Archivar cuentas privadas',
             'description' => 'Cuentas privadas del usuario (archive)',

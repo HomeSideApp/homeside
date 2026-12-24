@@ -415,7 +415,9 @@ function discard(): void {
 }
 
 function allowAiUrl(): string {
-    return `/economy/me/imports/${props.importData.id}/allow-ai`;
+    return props.household
+        ? `/households/${props.household.id}/economy/imports/${props.importData.id}/allow-ai`
+        : `/economy/me/imports/${props.importData.id}/allow-ai`;
 }
 
 watchEffect(() => {

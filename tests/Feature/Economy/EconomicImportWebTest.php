@@ -497,6 +497,35 @@ final class EconomicImportWebTest extends TestCase
      * @param  string  $role  The role slug that defines the user's route permissions.
      * @return User The user configured for an authenticated web request.
      */
+    /**
+     * Verify that a household import can grant cloud AI consent and restart analysis.
+     */
+    public function test_household_import_allow_ai_restarts_analysis(): void
+    {
+        Queue::fake();
+        $user = $this->authenticateUser();
+        $household = Household::factory()->create();
+        HouseholdMember::factory()->create([
+            'household_id' => $household->id,
+            'user_id' => $user->id,
+        ]);
+        $user->update(['active_household_id' => $household->id]);
+
+        $document = EconomicDocument::factory()->forHousehold($household)->uploadedBy($user)->create();
+        $import = EconomicImport::factory()->forHousehold($household)->createdBy($user)->create([
+            'document_id' => $document->id,
+            'status' => EconomicImportStatus::ConsentRequired,
+            'error_code' => 'ai_consent_required',
+            'error_message' => 'falta el permiso',
+        ]);
+
+        $response = $this->actingAs($user)->post(route('households.economy.imports.allow-ai', [$household, $import]));
+
+        $response->assertRedirect();
+        $this->assertNotNull($user->refresh()->ai_receipt_consent_at);
+        Queue::assertPushed(AnalyzeEconomicDocumentJob::class);
+    }
+
     private function authenticateUser(string $role = 'user'): User
     {
         $this->seed(RolesAndPermissionsSeeder::class);

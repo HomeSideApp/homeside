@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\CatalogController as ApiCatalogController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\ContactController;
 use App\Http\Controllers\Api\V1\ContactSourceController;
+use App\Http\Controllers\Api\V1\CryptoAssetController;
 use App\Http\Controllers\Api\V1\EconomicAccountController;
 use App\Http\Controllers\Api\V1\EconomicDocumentController;
 use App\Http\Controllers\Api\V1\EconomicImportController;
@@ -411,6 +412,7 @@ Route::prefix('v1')->as('api.v1.')->middleware(['auth:sanctum', 'locale', 'api.p
 // api.v1.) coincide con un Permission del seeder, como exige api.permission.
 Route::prefix('v1/economy')->as('api.v1.economy.')->middleware(['auth:sanctum', 'locale', 'api.permission'])->group(function () {
     Route::get('categories', [EconomyCategoryController::class, 'index'])->name('categories.index');
+    Route::get('crypto-assets', [CryptoAssetController::class, 'index'])->name('crypto-assets.index');
 });
 
 Route::prefix('v1/economy/me')->as('api.v1.economy.me.')->middleware(['auth:sanctum', 'locale', 'api.permission'])->group(function () {

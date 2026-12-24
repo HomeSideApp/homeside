@@ -174,6 +174,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'households.economy.imports.create',
                 // Economía — cuenta privada del usuario (rutas economy/me/*)
                 'economy.categories.index',
+                'economy.crypto-assets.index',
                 'economy.me.index',
                 'economy.me.create',
                 'economy.me.store',
@@ -335,6 +336,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'contacts.view',
             'dashboard',
             'economy.categories.index',
+            'economy.crypto-assets.index',
             'economy.me.accounts.archive',
             'economy.me.accounts.create',
             'economy.me.accounts.destroy',
