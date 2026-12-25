@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Actions\Contacts\DiscoverCardDavServerUrl;
 use App\Actions\Contacts\DiscoverContactCollections;
+use App\Actions\Contacts\PreviewCardDavCollections;
 use App\Actions\Contacts\SaveContactSource;
 use App\Actions\Contacts\SetContactCollectionEnabled;
 use App\Data\Contacts\ContactSourceData;
@@ -23,7 +25,6 @@ use App\Models\ContactCollection;
 use App\Models\ContactSource;
 use App\Models\HouseholdMember;
 use App\Services\Contacts\ContactProviderRegistry;
-use App\Services\Contacts\Providers\CardDavContactProvider;
 use App\Support\HouseholdAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -94,12 +95,12 @@ class ContactSourceController extends Controller
         return redirect()->route('contacts.sources.index');
     }
 
-    public function discoverServer(DiscoverContactServerRequest $request, CardDavContactProvider $provider): JsonResponse
+    public function discoverServer(DiscoverContactServerRequest $request, DiscoverCardDavServerUrl $discoverServer): JsonResponse
     {
         $validated = $request->validated();
 
         try {
-            $serverUrl = $provider->discoverServerUrl($validated['domain'], $validated['username'], $validated['app_password']);
+            $serverUrl = $discoverServer->execute($validated['domain'], $validated['username'], $validated['app_password']);
         } catch (\Exception $exception) {
             report($exception);
 
@@ -109,33 +110,20 @@ class ContactSourceController extends Controller
         return response()->json(['server_url' => $serverUrl]);
     }
 
-    public function preview(PreviewContactSourceRequest $request, ContactProviderRegistry $registry): JsonResponse
+    public function preview(PreviewContactSourceRequest $request, PreviewCardDavCollections $preview): JsonResponse
     {
         $validated = $request->validated();
-
         $credentials = $request->credentials();
 
-        $candidate = new ContactSource([
-            'provider' => $validated['provider'],
-            'provider_configuration' => ['server_url' => $validated['server_url']],
-            'encrypted_credentials' => $credentials,
-        ]);
-
         try {
-            $collections = $registry->for($candidate)->collections($candidate);
+            $collections = $preview->execute($validated['server_url'], $credentials['username'], $credentials['password']);
         } catch (\Exception $exception) {
             report($exception);
 
             return response()->json(['message' => 'No se pudieron descubrir las libretas CardDAV. Revisa la URL y las credenciales.'], 422);
         }
 
-        return response()->json([
-            'collections' => array_map(static fn ($collection): array => [
-                'remote_id' => $collection->remoteId,
-                'name' => $collection->name,
-                'read_only' => $collection->readOnly,
-            ], $collections),
-        ]);
+        return response()->json(['collections' => $collections]);
     }
 
     /**

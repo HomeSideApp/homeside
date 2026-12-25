@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\Auth\RegistrationCapabilitiesController;
 use App\Http\Controllers\Api\V1\CatalogController as ApiCatalogController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\ContactController;
+use App\Http\Controllers\Api\V1\ContactDuplicateController;
 use App\Http\Controllers\Api\V1\ContactSourceController;
 use App\Http\Controllers\Api\V1\CryptoAssetController;
 use App\Http\Controllers\Api\V1\EconomicAccountController;
@@ -82,6 +83,9 @@ Route::prefix('v1/invite-links')->name('api.v1.invite-links.')
 Route::prefix('v1/contact-sources')->name('api.v1.contact-sources.')->middleware(['auth:sanctum', 'locale'])->group(function () {
     Route::get('/', [ContactSourceController::class, 'index'])->middleware('api.permission:contacts.sources.view')->name('index');
     Route::post('/', [ContactSourceController::class, 'store'])->middleware('api.permission:contacts.sources.create')->name('store');
+    Route::post('test-connection', [ContactSourceController::class, 'testConnection'])->middleware(['api.permission:contacts.sources.create', 'throttle:6,1'])->name('test-connection');
+    Route::post('discover-server', [ContactSourceController::class, 'discoverServer'])->middleware(['api.permission:contacts.sources.create', 'throttle:6,1'])->name('discover-server');
+    Route::post('preview', [ContactSourceController::class, 'preview'])->middleware(['api.permission:contacts.sources.create', 'throttle:6,1'])->name('preview');
     Route::get('{source}', [ContactSourceController::class, 'show'])->middleware('api.permission:contacts.sources.view')->name('show');
     Route::put('{source}', [ContactSourceController::class, 'update'])->middleware('api.permission:contacts.sources.update')->name('update');
     Route::delete('{source}', [ContactSourceController::class, 'destroy'])->middleware('api.permission:contacts.sources.delete')->name('destroy');
@@ -98,6 +102,8 @@ Route::prefix('v1/contact-collections')->name('api.v1.contact-collections.')->mi
 Route::prefix('v1/contacts')->name('api.v1.contacts.')->middleware(['auth:sanctum', 'locale'])->group(function () {
     Route::get('/', [ContactController::class, 'index'])->middleware('api.permission:contacts.view')->name('index');
     Route::post('/', [ContactController::class, 'store'])->middleware('api.permission:contacts.create')->name('store');
+    Route::get('duplicates', [ContactDuplicateController::class, 'index'])->middleware('api.permission:contacts.view')->name('duplicates.index');
+    Route::post('duplicates', [ContactDuplicateController::class, 'store'])->middleware('api.permission:contacts.update')->name('duplicates.store');
     Route::get('{contact}', [ContactController::class, 'show'])->middleware('api.permission:contacts.view')->name('show');
     Route::put('{contact}', [ContactController::class, 'update'])->middleware('api.permission:contacts.update')->name('update');
     Route::patch('{contact}', [ContactController::class, 'update'])->middleware('api.permission:contacts.update')->name('patch');
