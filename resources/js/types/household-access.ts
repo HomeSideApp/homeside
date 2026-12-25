@@ -1,7 +1,7 @@
 export type HouseholdAccessProfile = 'admin' | 'member' | 'buyer' | 'reader';
 export type HouseholdAccessLevel = 'none' | 'read' | 'write';
 export type HouseholdArea =
-    'shopping_lists' | 'recipes' | 'economy' | 'contacts';
+    'shopping_lists' | 'recipes' | 'economy' | 'contacts' | 'inventory';
 export type HouseholdModuleAccess = Record<HouseholdArea, HouseholdAccessLevel>;
 export type HouseholdCapabilities = Record<
     HouseholdArea,

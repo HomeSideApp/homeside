@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { AlertCircle, ChefHat, Receipt, ShoppingCart } from '@lucide/vue';
+import {
+    AlertCircle,
+    Boxes,
+    ChefHat,
+    Receipt,
+    ShoppingCart,
+} from '@lucide/vue';
 import { computed, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -49,6 +55,7 @@ const moduleIconMap: Record<string, any> = {
     ShoppingCart,
     ChefHat,
     Receipt,
+    Boxes,
 };
 
 function getModuleIcon(icon: string) {
@@ -84,6 +91,16 @@ const currentWarnings = computed(() => {
             },
             recipes: {
                 warning: 'households.modules.missingRecipes',
+                severity: 'info',
+            },
+        },
+        inventory: {
+            shopping_lists: {
+                warning: 'households.modules.missingShoppingListsInventory',
+                severity: 'info',
+            },
+            economy: {
+                warning: 'households.modules.missingEconomyInventory',
                 severity: 'info',
             },
         },

@@ -1,5 +1,6 @@
 import type { AppLocale, Auth } from '@/types/auth';
 import type { HouseholdAccessDefaults } from '@/types/household-access';
+import type { AppNotificationsPayload } from '@/types/notifications';
 
 type Localization = {
     locale: AppLocale;
@@ -39,6 +40,7 @@ declare module '@inertiajs/core' {
             entitlement: {
                 features: Record<string, boolean> | null;
             };
+            notifications?: AppNotificationsPayload;
             [key: string]: unknown;
         };
     }

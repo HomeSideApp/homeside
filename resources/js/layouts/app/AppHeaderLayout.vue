@@ -2,6 +2,7 @@
 import AppContent from '@/components/AppContent.vue';
 import AppHeader from '@/components/AppHeader.vue';
 import AppShell from '@/components/AppShell.vue';
+import NotificationBell from '@/components/NotificationBell.vue';
 import { Toaster } from '@/components/ui/sonner';
 import type { BreadcrumbItem } from '@/types';
 
@@ -16,7 +17,12 @@ withDefaults(defineProps<Props>(), {
 
 <template>
     <AppShell variant="header">
-        <AppHeader :breadcrumbs="breadcrumbs" />
+        <div class="relative">
+            <AppHeader :breadcrumbs="breadcrumbs" />
+            <div class="absolute top-1/2 right-4 -translate-y-1/2">
+                <NotificationBell />
+            </div>
+        </div>
         <AppContent variant="header">
             <slot />
         </AppContent>

@@ -4,6 +4,7 @@ import {
     Activity,
     Bot,
     BookUser,
+    Boxes,
     ClipboardList,
     ContactRound,
     CookingPot,
@@ -23,6 +24,7 @@ import {
     Tags,
     Users,
     Wallet,
+    Warehouse,
 } from '@lucide/vue';
 import type { LucideIcon } from '@lucide/vue';
 import { computed } from 'vue';
@@ -341,6 +343,20 @@ const mainNavItems = computed<NavItem[]>(() => [
     },
     ...(activeHousehold.value
         ? [
+              {
+                  title: t('sidebar.inventory'),
+                  href: `/households/${activeHousehold.value.id}/inventory`,
+                  icon: Boxes,
+                  permission: 'households.inventory.index',
+                  module: 'inventory',
+              },
+              {
+                  title: t('sidebar.storage'),
+                  href: `/households/${activeHousehold.value.id}/inventory/storage`,
+                  icon: Warehouse,
+                  permission: 'households.inventory.storage.index',
+                  module: 'inventory',
+              },
               {
                   title: t('sidebar.assistant'),
                   href: '/assistant',
