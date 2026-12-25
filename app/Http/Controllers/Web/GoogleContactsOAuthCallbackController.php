@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\AbstractProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
 
 /**
@@ -47,7 +48,9 @@ final class GoogleContactsOAuthCallbackController extends Controller
         }
 
         try {
-            $google = Socialite::driver('google')
+            /** @var AbstractProvider $driver */
+            $driver = Socialite::driver('google');
+            $google = $driver
                 ->stateless()
                 ->redirectUrl(route('contacts.google.oauth.callback'))
                 ->user();

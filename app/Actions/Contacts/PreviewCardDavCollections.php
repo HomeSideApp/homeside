@@ -24,11 +24,11 @@ final class PreviewCardDavCollections
         $raw = $this->registry->for($this->draft($serverUrl, $username, $password))
             ->collections($this->draft($serverUrl, $username, $password));
 
-        return array_values(array_map(static fn ($collection): array => [
+        return array_map(static fn ($collection): array => [
             'remote_id' => $collection->remoteId,
             'name' => $collection->name,
             'read_only' => $collection->readOnly,
-        ], $raw));
+        ], $raw);
     }
 
     /**

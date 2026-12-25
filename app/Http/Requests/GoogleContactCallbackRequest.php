@@ -27,7 +27,9 @@ class GoogleContactCallbackRequest extends FormRequest
 
     public function authorizeReconnection(ContactSource $source, string $sub): void
     {
-        app(GoogleContactAccountGuard::class)->authorizeReconnection($this->user(), $source, $sub);
+        $user = $this->user();
+        abort_if(! $user instanceof \App\Models\User, 403);
+        app(GoogleContactAccountGuard::class)->authorizeReconnection($user, $source, $sub);
     }
 
     public function validateRefreshToken(?string $refreshToken): void
@@ -37,6 +39,8 @@ class GoogleContactCallbackRequest extends FormRequest
 
     public function authorizeNewConnection(string $sub): void
     {
-        app(GoogleContactAccountGuard::class)->authorizeNewConnection($this->user(), $sub);
+        $user = $this->user();
+        abort_if(! $user instanceof \App\Models\User, 403);
+        app(GoogleContactAccountGuard::class)->authorizeNewConnection($user, $sub);
     }
 }
