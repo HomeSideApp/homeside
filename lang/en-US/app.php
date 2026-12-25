@@ -236,6 +236,7 @@ return [
         'assigned_role_cannot_delete' => 'A role assigned to users cannot be deleted.',
         'proposal_expired' => 'The proposal has expired.',
         'proposal_not_pending' => 'Only pending proposals can be rejected.',
+        'google_handoff_invalid' => 'The Google connection link expired or is invalid. Try again.',
         'google_account_already_connected' => 'This Google account is already connected.',
         'google_connection_expired' => 'The Google connection has expired.',
         'contact_source_credentials_required' => 'Enter the username and application password.',
@@ -416,4 +417,8 @@ return [
             'prompt' => 'Analyze this receipt and extract: :fields.',
         ],
     ],
+    'contacts' => [
+        'default_favorite_label' => 'Favourites',
+    ],
+
 ];

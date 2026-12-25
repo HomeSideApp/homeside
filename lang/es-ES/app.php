@@ -236,6 +236,7 @@ return [
         'assigned_role_cannot_delete' => 'No se puede eliminar un rol asignado a usuarios.',
         'proposal_expired' => 'La propuesta ha caducado.',
         'proposal_not_pending' => 'Solo se pueden rechazar propuestas pendientes.',
+        'google_handoff_invalid' => 'El enlace de conexión de Google venció o no es válido. Probá de nuevo.',
         'google_account_already_connected' => 'Esta cuenta Google ya está conectada.',
         'google_connection_expired' => 'La conexión Google ha caducado.',
         'contact_source_credentials_required' => 'Introduce el usuario y la contraseña de aplicación.',
@@ -415,4 +416,8 @@ return [
             'prompt' => 'Analiza este ticket y extrae: :fields.',
         ],
     ],
+    'contacts' => [
+        'default_favorite_label' => 'Favoritos',
+    ],
+
 ];

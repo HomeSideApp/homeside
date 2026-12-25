@@ -31,6 +31,7 @@ use App\Http\Controllers\Web\EconomicImportController;
 use App\Http\Controllers\Web\EconomicTransactionAttachmentController;
 use App\Http\Controllers\Web\EconomicTransactionController;
 use App\Http\Controllers\Web\ForkRecipeController;
+use App\Http\Controllers\Web\GoogleContactsOAuthCallbackController;
 use App\Http\Controllers\Web\GoogleContactSourceController;
 use App\Http\Controllers\Web\HouseholdController;
 use App\Http\Controllers\Web\HouseholdEconomicAccountController;
@@ -84,6 +85,12 @@ Route::middleware(EnsureRegistrationInvitationsEnabled::class.':'.RegistrationCh
     Route::get('invite/{token}/google', [InviteLinkController::class, 'googleRedirect'])->middleware(['guest', 'throttle:10,1'])->name('invite-links.google.redirect');
     Route::get('invite/{token}/google/callback', [InviteLinkController::class, 'googleCallback'])->middleware('guest')->name('invite-links.google.callback');
 });
+
+// Google Contacts OAuth callback for the mobile handshake (stateless: the
+// one-time state in cache carries the user, there is no web session).
+Route::get('oauth/google/contacts/callback', [GoogleContactsOAuthCallbackController::class, 'callback'])
+    ->middleware(['throttle:10,1'])
+    ->name('contacts.google.oauth.callback');
 
 Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
 

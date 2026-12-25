@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Actions\Contacts\ConnectGoogleContactSource;
+use App\Actions\Contacts\ReconnectGoogleContactSource;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateContactSourceRequest;
 use App\Http\Requests\GoogleContactCallbackRequest;
@@ -14,7 +16,6 @@ use App\Services\Contacts\ContactProviderRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
@@ -55,14 +56,12 @@ class GoogleContactSourceController extends Controller
                 $oldTokens = $source->encrypted_tokens ?? [];
                 $refreshToken = $google->refreshToken ?: ($oldTokens['refresh_token'] ?? null);
                 $request->validateRefreshToken($refreshToken);
-                $source->update([
-                    'encrypted_tokens' => ['access_token' => $google->token, 'refresh_token' => $refreshToken],
-                    'token_expires_at' => now()->addSeconds(max(60, $google->expiresIn)),
-                    'sync_enabled' => true,
-                    'last_sync_status' => null,
-                    'last_sync_error' => null,
-                ]);
-                SyncContactSourceJob::dispatch($source->id);
+                app(ReconnectGoogleContactSource::class)->execute(
+                    $source,
+                    (string) $google->token,
+                    (string) $refreshToken,
+                    max(60, (int) $google->expiresIn),
+                );
 
                 return to_route('contacts.sources.index')->with('status', 'Google conectado de nuevo.');
             }
@@ -103,38 +102,22 @@ class GoogleContactSourceController extends Controller
         $key = $request->session()->get('google.contact_draft');
         $draft = $request->draft();
 
-        $source = DB::transaction(function () use ($draft, $validated): ContactSource {
-            $source = ContactSource::create([
-                'user_id' => $draft['user_id'],
-                'provider' => 'google',
-                'name' => $validated['name'],
-                'authentication_type' => 'oauth2',
-                'encrypted_tokens' => [
-                    'access_token' => $draft['access_token'],
-                    'refresh_token' => $draft['refresh_token'],
-                ],
-                'token_expires_at' => now()->addSeconds($draft['expires_in']),
-                'provider_configuration' => [
-                    'google_sub' => $draft['sub'],
-                    'google_email' => $draft['email'],
-                    'favorite_label' => trim($validated['favorite_label']),
-                ],
-                'enabled' => true,
-                'sync_enabled' => true,
-            ]);
-            $source->collections()->create([
-                'remote_id' => 'all',
-                'remote_href' => 'people/me/connections',
-                'name' => 'Todos los contactos',
-                'read_only' => true,
-                'enabled' => true,
-            ]);
+        $user = $this->authenticatedUser($request);
 
-            return $source;
-        });
+        app(ConnectGoogleContactSource::class)->execute(
+            $user,
+            [
+                'sub' => (string) $draft['sub'],
+                'email' => (string) $draft['email'],
+                'access_token' => (string) $draft['access_token'],
+                'refresh_token' => (string) $draft['refresh_token'],
+                'expires_in' => max(60, (int) $draft['expires_in']),
+            ],
+            (string) $validated['name'],
+            (string) $validated['favorite_label'],
+        );
         Cache::forget('google-contact-draft:'.$key);
         $request->session()->forget('google.contact_draft');
-        SyncContactSourceJob::dispatch($source->id);
 
         return to_route('contacts.sources.index');
     }

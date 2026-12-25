@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\V1\EconomicTransactionController;
 use App\Http\Controllers\Api\V1\EconomyCategoryController;
 use App\Http\Controllers\Api\V1\EconomyOverviewController;
 use App\Http\Controllers\Api\V1\ForkRecipeController;
+use App\Http\Controllers\Api\V1\GoogleContactSourceController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\HouseholdAiSettingsController;
 use App\Http\Controllers\Api\V1\HouseholdConfigurationController;
@@ -86,6 +87,8 @@ Route::prefix('v1/contact-sources')->name('api.v1.contact-sources.')->middleware
     Route::post('test-connection', [ContactSourceController::class, 'testConnection'])->middleware(['api.permission:contacts.sources.create', 'throttle:6,1'])->name('test-connection');
     Route::post('discover-server', [ContactSourceController::class, 'discoverServer'])->middleware(['api.permission:contacts.sources.create', 'throttle:6,1'])->name('discover-server');
     Route::post('preview', [ContactSourceController::class, 'preview'])->middleware(['api.permission:contacts.sources.create', 'throttle:6,1'])->name('preview');
+    Route::post('google/connect', [GoogleContactSourceController::class, 'connect'])->middleware(['api.permission:contacts.sources.create', 'throttle:10,1'])->name('google.connect');
+    Route::post('google/complete', [GoogleContactSourceController::class, 'complete'])->middleware('api.permission:contacts.sources.create')->name('google.complete');
     Route::get('{source}', [ContactSourceController::class, 'show'])->middleware('api.permission:contacts.sources.view')->name('show');
     Route::put('{source}', [ContactSourceController::class, 'update'])->middleware('api.permission:contacts.sources.update')->name('update');
     Route::delete('{source}', [ContactSourceController::class, 'destroy'])->middleware('api.permission:contacts.sources.delete')->name('destroy');

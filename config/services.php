@@ -50,6 +50,7 @@ return [
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI'),
         'mobile_client_ids' => array_filter(explode(',', (string) env('GOOGLE_MOBILE_CLIENT_IDS', ''))),
+        'mobile_deeplink_scheme' => env('MOBILE_DEEPLINK_SCHEME', 'homeshop'),
     ],
 
     'coingecko' => [
