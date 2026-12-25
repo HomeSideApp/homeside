@@ -45,6 +45,19 @@ use App\Http\Controllers\Api\V1\HouseholdMemberPermissionController;
 use App\Http\Controllers\Api\V1\HouseholdOwnershipController;
 use App\Http\Controllers\Api\V1\HouseholdRecipeController;
 use App\Http\Controllers\Api\V1\IconController;
+use App\Http\Controllers\Api\V1\Inventory\CategoryController as InventoryCategoryController;
+use App\Http\Controllers\Api\V1\Inventory\DocumentController as InventoryDocumentController;
+use App\Http\Controllers\Api\V1\Inventory\IncidentController as InventoryIncidentController;
+use App\Http\Controllers\Api\V1\Inventory\ItemController as InventoryItemController;
+use App\Http\Controllers\Api\V1\Inventory\LoanController as InventoryLoanController;
+use App\Http\Controllers\Api\V1\Inventory\LocationController as InventoryLocationController;
+use App\Http\Controllers\Api\V1\Inventory\MaintenanceTaskController as InventoryMaintenanceTaskController;
+use App\Http\Controllers\Api\V1\Inventory\PhotoController as InventoryPhotoController;
+use App\Http\Controllers\Api\V1\Inventory\RelationController as InventoryRelationController;
+use App\Http\Controllers\Api\V1\Inventory\RestockRuleController as InventoryRestockRuleController;
+use App\Http\Controllers\Api\V1\Inventory\ScanController as InventoryScanController;
+use App\Http\Controllers\Api\V1\Inventory\UnitController as InventoryUnitController;
+use App\Http\Controllers\Api\V1\Inventory\WarrantyController as InventoryWarrantyController;
 use App\Http\Controllers\Api\V1\InviteLinkController;
 use App\Http\Controllers\Api\V1\JobMonitoringController;
 use App\Http\Controllers\Api\V1\ListItemController;
@@ -504,6 +517,70 @@ Route::prefix('v1/households/{household}/economy')->as('api.v1.households.econom
     Route::post('imports/{import}/reprocess', [EconomicImportController::class, 'reprocess'])->name('imports.reprocess');
     Route::post('imports/{import}/allow-ai', [EconomicImportController::class, 'allowAi'])->name('imports.allow-ai');
     Route::delete('imports/{import}', [EconomicImportController::class, 'discard'])->name('imports.destroy');
+});
+
+// === Inventario y almacenamiento de casa ===
+Route::prefix('v1/households/{household}/inventory')->as('api.v1.households.inventory.')->middleware(['auth:sanctum', 'locale', 'api.permission', 'module:inventory'])->group(function () {
+    Route::get('locations', [InventoryLocationController::class, 'index'])->name('locations.index');
+    Route::post('locations', [InventoryLocationController::class, 'store'])->name('locations.store');
+    Route::get('locations/{location}', [InventoryLocationController::class, 'show'])->name('locations.show');
+    Route::match(['put', 'patch'], 'locations/{location}', [InventoryLocationController::class, 'update'])->name('locations.update');
+    Route::delete('locations/{location}', [InventoryLocationController::class, 'destroy'])->name('locations.destroy');
+    Route::post('locations/{location}/move', [InventoryLocationController::class, 'move'])->name('locations.move');
+    Route::get('locations/{location}/qr', [InventoryLocationController::class, 'qr'])->name('locations.qr');
+    Route::post('move', [InventoryLocationController::class, 'assign'])->name('move');
+
+    Route::get('items', [InventoryItemController::class, 'index'])->name('items.index');
+    Route::post('items', [InventoryItemController::class, 'store'])->name('items.store');
+    Route::get('items/{item}', [InventoryItemController::class, 'show'])->name('items.show');
+    Route::match(['put', 'patch'], 'items/{item}', [InventoryItemController::class, 'update'])->name('items.update');
+    Route::post('items/{item}/archive', [InventoryItemController::class, 'archive'])->name('items.archive');
+    Route::post('items/{item}/move', [InventoryItemController::class, 'move'])->name('items.move');
+    Route::post('items/{item}/individualize', [InventoryItemController::class, 'individualize'])->name('items.individualize');
+    Route::post('items/{item}/stock', [InventoryItemController::class, 'stock'])->name('items.stock');
+    Route::get('items/{item}/qr', [InventoryItemController::class, 'qr'])->name('items.qr');
+
+    Route::post('items/{item}/warranties', [InventoryWarrantyController::class, 'store'])->name('items.warranties.store');
+    Route::match(['put', 'patch'], 'items/{item}/warranties/{warranty}', [InventoryWarrantyController::class, 'update'])->name('items.warranties.update');
+    Route::delete('items/{item}/warranties/{warranty}', [InventoryWarrantyController::class, 'destroy'])->name('items.warranties.destroy');
+
+    Route::post('items/{item}/maintenance-tasks', [InventoryMaintenanceTaskController::class, 'store'])->name('items.maintenance-tasks.store');
+    Route::match(['put', 'patch'], 'items/{item}/maintenance-tasks/{task}', [InventoryMaintenanceTaskController::class, 'update'])->name('items.maintenance-tasks.update');
+    Route::delete('items/{item}/maintenance-tasks/{task}', [InventoryMaintenanceTaskController::class, 'destroy'])->name('items.maintenance-tasks.destroy');
+    Route::post('items/{item}/maintenance-tasks/{task}/complete', [InventoryMaintenanceTaskController::class, 'complete'])->name('items.maintenance-tasks.complete');
+    Route::delete('items/{item}/maintenance-logs/{log}', [InventoryMaintenanceTaskController::class, 'destroyLog'])->name('items.maintenance-logs.destroy');
+
+    Route::post('items/{item}/incidents', [InventoryIncidentController::class, 'store'])->name('items.incidents.store');
+    Route::match(['put', 'patch'], 'items/{item}/incidents/{incident}', [InventoryIncidentController::class, 'update'])->name('items.incidents.update');
+    Route::post('items/{item}/incidents/{incident}/resolve', [InventoryIncidentController::class, 'resolve'])->name('items.incidents.resolve');
+
+    Route::match(['put', 'patch', 'post'], 'items/{item}/restock-rule', [InventoryRestockRuleController::class, 'update'])->name('items.restock-rule.update');
+    Route::delete('items/{item}/restock-rule', [InventoryRestockRuleController::class, 'destroy'])->name('items.restock-rule.destroy');
+
+    Route::post('items/{item}/relations', [InventoryRelationController::class, 'store'])->name('items.relations.store');
+    Route::delete('items/{item}/relations/{relation}', [InventoryRelationController::class, 'destroy'])->name('items.relations.destroy');
+
+    Route::post('items/{item}/documents', [InventoryDocumentController::class, 'store'])->name('items.documents.store');
+    Route::post('items/{item}/documents/link', [InventoryDocumentController::class, 'link'])->name('items.documents.link');
+    Route::delete('documents/{document}', [InventoryDocumentController::class, 'destroy'])->name('documents.destroy');
+    Route::get('documents/{document}/file', [InventoryDocumentController::class, 'file'])->name('documents.file');
+
+    Route::post('items/{item}/photos', [InventoryPhotoController::class, 'store'])->name('items.photos.store');
+    Route::delete('items/{item}/photos/{photo}', [InventoryPhotoController::class, 'destroy'])->name('items.photos.destroy');
+    Route::post('items/{item}/photos/{photo}/primary', [InventoryPhotoController::class, 'primary'])->name('items.photos.primary');
+    Route::get('photos/{photo}/file', [InventoryPhotoController::class, 'file'])->name('photos.file');
+
+    Route::get('loans', [InventoryLoanController::class, 'index'])->name('loans.index');
+    Route::post('loans', [InventoryLoanController::class, 'store'])->name('loans.store');
+    Route::post('loans/{loan}/return', [InventoryLoanController::class, 'return'])->name('loans.return');
+
+    Route::get('categories', [InventoryCategoryController::class, 'index'])->name('categories.index');
+    Route::post('categories', [InventoryCategoryController::class, 'store'])->name('categories.store');
+    Route::match(['put', 'patch'], 'categories/{category}', [InventoryCategoryController::class, 'update'])->name('categories.update');
+    Route::delete('categories/{category}', [InventoryCategoryController::class, 'destroy'])->name('categories.destroy');
+
+    Route::get('scan', [InventoryScanController::class, 'scan'])->name('scan');
+    Route::get('units/{unit}/qr', [InventoryUnitController::class, 'qr'])->name('units.qr');
 });
 
 // === Job Monitoring (workers de cola) ===
