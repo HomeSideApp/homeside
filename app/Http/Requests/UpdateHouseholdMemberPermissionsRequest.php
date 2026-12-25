@@ -23,7 +23,7 @@ class UpdateHouseholdMemberPermissionsRequest extends FormRequest
     {
         return [
             'access_profile' => ['sometimes', Rule::enum(HouseholdAccessProfile::class)],
-            'module_access' => ['sometimes', 'array:shopping_lists,recipes,economy,contacts'],
+            'module_access' => ['sometimes', 'array:shopping_lists,recipes,economy,contacts,inventory'],
             'module_access.*' => ['required', Rule::enum(HouseholdAccessLevel::class)],
         ];
     }

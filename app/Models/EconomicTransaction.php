@@ -195,6 +195,24 @@ class EconomicTransaction extends Model
             ->orderBy('sort_order');
     }
 
+    /** @return HasMany<InventoryItem, $this> */
+    public function inventoryItems(): HasMany
+    {
+        return $this->hasMany(InventoryItem::class, 'economic_transaction_id');
+    }
+
+    /** @return HasMany<InventoryMaintenanceLog, $this> */
+    public function inventoryMaintenanceLogs(): HasMany
+    {
+        return $this->hasMany(InventoryMaintenanceLog::class, 'economic_transaction_id');
+    }
+
+    /** @return HasMany<InventoryIncident, $this> */
+    public function inventoryIncidents(): HasMany
+    {
+        return $this->hasMany(InventoryIncident::class, 'economic_transaction_id');
+    }
+
     /**
      * The private account that funded the transaction, if any.
      *

@@ -13,9 +13,11 @@ use App\Contracts\RegistrationPolicyDefaults;
 use App\Enums\AppLocale;
 use App\Enums\ApprovalStatus;
 use App\Enums\RegistrationAuditAction;
+use App\Events\Inventory\InventoryLowStockDetected;
 use App\Http\Middleware\SecureHttpMiddleware;
 use App\Http\Requests\StoreRecipeApiRequest;
 use App\Http\Resources\Assistant\AiProposalResource;
+use App\Listeners\DispatchLowStockInventoryAlert;
 use App\Listeners\JobFailedListener;
 use App\Listeners\JobProcessedListener;
 use App\Listeners\JobProcessingListener;
@@ -107,6 +109,15 @@ class AppServiceProvider extends ServiceProvider
         $this->configureReceiptTextExtraction();
         $this->configureJobMonitoring();
         $this->configureGoogleProvider();
+        $this->configureInventoryAlerts();
+    }
+
+    /**
+     * Dispatch the immediate low-stock inventory alert when stock drops below its rule.
+     */
+    protected function configureInventoryAlerts(): void
+    {
+        Event::listen(InventoryLowStockDetected::class, DispatchLowStockInventoryAlert::class);
     }
 
     /**

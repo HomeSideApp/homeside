@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string $id The unique identifier for the list item (UUID).
  * @property string $list_id The id of the shopping list the item belongs to.
  * @property string|null $product_id The id of the product referenced by the item, if any.
+ * @property string|null $inventory_item_id The id of the inventory item linked for restock traceability, if any.
  * @property string|null $custom_name The custom name of the item, if no product is referenced.
  * @property float $quantity The quantity of the item.
  * @property string|null $unit The unit of the item, if any.
@@ -45,6 +46,7 @@ use Illuminate\Support\Carbon;
  * Relationships:
  * @property ShoppingList|null $list The shopping list the item belongs to.
  * @property Product|null $product The product referenced by the item, if any.
+ * @property InventoryItem|null $inventoryItem The inventory item linked for restock traceability, if any.
  * @property Store|null $store The store associated with the item, if any.
  * @property Category|null $category The category of the item, if any.
  * @property User|null $addedByUser The user who added the item.
@@ -56,7 +58,7 @@ class ListItem extends Model
     /** @use HasFactory<ListItemFactory> */
     use HasFactory, HasUuids, SoftDeletes;
 
-    protected $fillable = ['list_id', 'product_id', 'custom_name', 'quantity', 'unit', 'is_checked', 'notes', 'store_id', 'image_url', 'icon', 'category_id', 'added_by', 'source_type', 'source_id', 'original_quantity', 'original_unit', 'scaled_servings'];
+    protected $fillable = ['list_id', 'product_id', 'inventory_item_id', 'custom_name', 'quantity', 'unit', 'is_checked', 'notes', 'store_id', 'image_url', 'icon', 'category_id', 'added_by', 'source_type', 'source_id', 'original_quantity', 'original_unit', 'scaled_servings'];
 
     /**
      * Get the attribute casts for the model.
@@ -83,6 +85,12 @@ class ListItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** @return BelongsTo<InventoryItem, $this> */
+    public function inventoryItem(): BelongsTo
+    {
+        return $this->belongsTo(InventoryItem::class, 'inventory_item_id');
     }
 
     /** @return BelongsTo<Store, $this> */

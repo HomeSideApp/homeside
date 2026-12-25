@@ -77,7 +77,7 @@ final class HouseholdAccess
     public function capabilities(User $user, Household|string $household): array
     {
         $capabilities = [];
-        foreach (['shopping_lists', 'recipes', 'economy', 'contacts'] as $module) {
+        foreach (['shopping_lists', 'recipes', 'economy', 'contacts', 'inventory'] as $module) {
             $capabilities[$module] = ['read' => $this->allows($user, $household, $module), 'write' => $this->allows($user, $household, $module, true)];
         }
 
@@ -127,7 +127,7 @@ final class HouseholdAccess
                 : $this->allows($user, $household, 'contacts', $write);
         }
 
-        foreach (['households.stores.' => 'shopping_lists', 'households.products.' => 'shopping_lists', 'households.lists.' => 'shopping_lists', 'lists.' => 'shopping_lists', 'households.recipes.' => 'recipes', 'households.economy.' => 'economy', 'economy.me.' => 'economy', 'households.contacts.' => 'contacts'] as $prefix => $module) {
+        foreach (['households.stores.' => 'shopping_lists', 'households.products.' => 'shopping_lists', 'households.lists.' => 'shopping_lists', 'lists.' => 'shopping_lists', 'households.recipes.' => 'recipes', 'households.economy.' => 'economy', 'economy.me.' => 'economy', 'households.contacts.' => 'contacts', 'households.inventory.' => 'inventory'] as $prefix => $module) {
             if (str_starts_with($actual, $prefix)) {
                 return $this->allows($user, $household, $module, $write);
             }

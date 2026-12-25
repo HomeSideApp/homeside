@@ -197,6 +197,36 @@ class Household extends Model
         return $this->hasMany(HouseholdInviteLink::class);
     }
 
+    /** @return HasMany<InventoryCategory, $this> */
+    public function inventoryCategories(): HasMany
+    {
+        return $this->hasMany(InventoryCategory::class);
+    }
+
+    /** @return HasMany<InventoryLocation, $this> */
+    public function inventoryLocations(): HasMany
+    {
+        return $this->hasMany(InventoryLocation::class);
+    }
+
+    /** @return HasMany<InventoryItem, $this> */
+    public function inventoryItems(): HasMany
+    {
+        return $this->hasMany(InventoryItem::class);
+    }
+
+    /** @return HasMany<InventoryActivityLog, $this> */
+    public function inventoryActivityLogs(): HasMany
+    {
+        return $this->hasMany(InventoryActivityLog::class);
+    }
+
+    /** @return HasMany<InventoryAlertDispatch, $this> */
+    public function inventoryAlertDispatches(): HasMany
+    {
+        return $this->hasMany(InventoryAlertDispatch::class);
+    }
+
     /**
      * Determine if the given user is an admin of the household.
      */

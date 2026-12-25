@@ -56,6 +56,12 @@ class Contact extends Model
         return $this->belongsToMany(EconomicTransaction::class, 'economic_transaction_contacts')->withPivot('role');
     }
 
+    /** @return HasMany<InventoryLoan, $this> */
+    public function inventoryLoans(): HasMany
+    {
+        return $this->hasMany(InventoryLoan::class, 'contact_id');
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         return $query->where(function (Builder $query) use ($user): void {

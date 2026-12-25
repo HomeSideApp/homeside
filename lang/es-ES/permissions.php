@@ -8,6 +8,7 @@ return [
         'dashboard' => 'Dashboard',
         'economy' => 'Economía',
         'households' => 'Hogares',
+        'inventory' => 'Inventario',
         'job_monitoring' => 'Job Monitoring',
         'lists' => 'Listas',
         'products' => 'Productos',
@@ -1008,6 +1009,134 @@ return [
         'jobs-monitor.show' => [
             'title' => 'Ver detalle de una ejecución de job',
             'description' => 'Ver detalle de una ejecución de job',
+        ],
+        'households.inventory.index' => [
+            'title' => 'ver inventario del hogar',
+            'description' => 'Ver el inventario y las ubicaciones del hogar',
+        ],
+        'households.inventory.storage.index' => [
+            'title' => 'ver almacenamiento del hogar',
+            'description' => 'Ver el espacio de ubicaciones de almacenamiento del hogar',
+        ],
+        'households.inventory.move' => [
+            'title' => 'mover objetos del inventario',
+            'description' => 'Mover objetos o lotes entre ubicaciones',
+        ],
+        'households.inventory.items.index' => [
+            'title' => 'listar objetos del inventario',
+            'description' => 'Listar los objetos del inventario del hogar',
+        ],
+        'households.inventory.items.create' => [
+            'title' => 'crear objeto del inventario',
+            'description' => 'Abrir el formulario para crear un objeto del inventario',
+        ],
+        'households.inventory.items.store' => [
+            'title' => 'guardar objetos del inventario',
+            'description' => 'Crear un nuevo objeto del inventario',
+        ],
+        'households.inventory.items.show' => [
+            'title' => 'ver objeto del inventario',
+            'description' => 'Ver el detalle de un objeto del inventario',
+        ],
+        'households.inventory.items.edit' => [
+            'title' => 'editar objeto del inventario',
+            'description' => 'Abrir el formulario para editar un objeto del inventario',
+        ],
+        'households.inventory.items.update' => [
+            'title' => 'actualizar objetos del inventario',
+            'description' => 'Actualizar un objeto existente del inventario',
+        ],
+        'households.inventory.items.archive' => [
+            'title' => 'archivar objetos del inventario',
+            'description' => 'Archivar o retirar un objeto del inventario',
+        ],
+        'households.inventory.items.move' => [
+            'title' => 'mover objeto del inventario',
+            'description' => 'Mover lotes de cantidad de un objeto del inventario',
+        ],
+        'households.inventory.items.individualize' => [
+            'title' => 'individualizar objetos del inventario',
+            'description' => 'Crear unidades individuales para un objeto del inventario',
+        ],
+        'households.inventory.items.stock' => [
+            'title' => 'ajustar stock del inventario',
+            'description' => 'Ajustar manualmente el stock de un objeto del inventario',
+        ],
+        'households.inventory.items.qr' => [
+            'title' => 'ver QR de objeto del inventario',
+            'description' => 'Generar el código QR de un objeto del inventario',
+        ],
+        'households.inventory.locations.index' => [
+            'title' => 'listar ubicaciones del inventario',
+            'description' => 'Listar las ubicaciones de almacenamiento del hogar',
+        ],
+        'households.inventory.locations.create' => [
+            'title' => 'crear ubicación del inventario',
+            'description' => 'Abrir el formulario para crear una ubicación',
+        ],
+        'households.inventory.locations.store' => [
+            'title' => 'guardar ubicaciones del inventario',
+            'description' => 'Crear una nueva ubicación de almacenamiento',
+        ],
+        'households.inventory.locations.show' => [
+            'title' => 'ver ubicación del inventario',
+            'description' => 'Ver el detalle de una ubicación de almacenamiento',
+        ],
+        'households.inventory.locations.edit' => [
+            'title' => 'editar ubicación del inventario',
+            'description' => 'Abrir el formulario para editar una ubicación',
+        ],
+        'households.inventory.locations.update' => [
+            'title' => 'actualizar ubicaciones del inventario',
+            'description' => 'Actualizar una ubicación de almacenamiento existente',
+        ],
+        'households.inventory.locations.destroy' => [
+            'title' => 'eliminar ubicaciones del inventario',
+            'description' => 'Eliminar una ubicación de almacenamiento vacía',
+        ],
+        'households.inventory.locations.move' => [
+            'title' => 'mover ubicación del inventario',
+            'description' => 'Mover una ubicación dentro del árbol de ubicaciones',
+        ],
+        'households.inventory.locations.qr' => [
+            'title' => 'ver QR de ubicación del inventario',
+            'description' => 'Generar el código QR de una ubicación de almacenamiento',
+        ],
+        'households.inventory.categories.index' => [
+            'title' => 'listar categorías del inventario',
+            'description' => 'Listar las categorías de inventario del hogar',
+        ],
+        'households.inventory.categories.store' => [
+            'title' => 'guardar categorías del inventario',
+            'description' => 'Crear una nueva categoría de inventario',
+        ],
+        'households.inventory.categories.update' => [
+            'title' => 'actualizar categorías del inventario',
+            'description' => 'Actualizar una categoría de inventario existente',
+        ],
+        'households.inventory.categories.destroy' => [
+            'title' => 'eliminar categorías del inventario',
+            'description' => 'Eliminar una categoría de inventario',
+        ],
+        'households.inventory.loans.index' => [
+            'title' => 'listar préstamos del inventario',
+            'description' => 'Listar préstamos del inventario y devoluciones pendientes',
+        ],
+        'households.inventory.loans.store' => [
+            'title' => 'guardar préstamos del inventario',
+            'description' => 'Registrar un nuevo préstamo de inventario',
+        ],
+        'households.inventory.loans.return' => [
+            'title' => 'devolver préstamos del inventario',
+            'description' => 'Registrar la devolución parcial o total de un préstamo',
+        ],
+        'households.inventory.scan' => [
+            'title' => 'escanear códigos del inventario',
+            'description' => 'Resolver un código de inventario o ubicación desde un QR',
+        ],
+        'households.inventory.qr' => [
+            'title' => 'ver códigos QR del inventario',
+            'description' => 'Generar códigos QR para objetos y ubicaciones del inventario',
         ],
     ],
 

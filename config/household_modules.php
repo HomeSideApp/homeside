@@ -66,6 +66,30 @@ return [
                 'link_to_recipe' => 'Asignar gasto a receta',
             ],
         ],
+        'inventory' => [
+            'label' => 'households.modules.inventory_label',
+            'description' => 'households.modules.inventory_description',
+            'icon' => 'Boxes',
+            'dependencies' => [
+                'shopping_lists' => [
+                    'warning' => 'households.modules.missingShoppingListsInventory',
+                    'severity' => 'info',
+                    'affected_features' => ['restock_to_list'],
+                ],
+                'economy' => [
+                    'warning' => 'households.modules.missingEconomyInventory',
+                    'severity' => 'info',
+                    'affected_features' => ['link_economy'],
+                ],
+            ],
+            'features' => [
+                'manage_items' => 'Gestionar objetos',
+                'manage_locations' => 'Gestionar ubicaciones',
+                'loans' => 'Préstamos y devoluciones',
+                'stock_control' => 'Control de stock y reposición',
+                'link_economy' => 'Vincular costes con economía',
+            ],
+        ],
     ],
 
     /*

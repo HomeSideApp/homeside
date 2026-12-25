@@ -2,6 +2,7 @@
 
 namespace App\Actions\Households;
 
+use App\Actions\Inventory\SeedHouseholdInventoryDefaults;
 use App\Contracts\EntitlementGate;
 use App\Data\Households\CreateHouseholdData;
 use App\Enums\HouseholdRole;
@@ -70,6 +71,8 @@ final class CreateHousehold
                 'role' => HouseholdRole::Admin,
                 'joined_at' => now(),
             ]);
+
+            app(SeedHouseholdInventoryDefaults::class)->execute($household);
 
             $user->update(['active_household_id' => $household->id]);
 

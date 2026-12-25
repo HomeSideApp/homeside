@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -108,5 +109,17 @@ class HouseholdMember extends Model
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
+    }
+
+    /** @return HasMany<InventoryItem, $this> */
+    public function inventoryItems(): HasMany
+    {
+        return $this->hasMany(InventoryItem::class, 'owner_member_id');
+    }
+
+    /** @return HasMany<InventoryMaintenanceTask, $this> */
+    public function inventoryMaintenanceTasks(): HasMany
+    {
+        return $this->hasMany(InventoryMaintenanceTask::class, 'responsible_member_id');
     }
 }

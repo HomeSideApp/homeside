@@ -84,12 +84,12 @@ class HouseholdPermissionsTest extends TestCase
     public function test_household_forms_receive_access_profile_defaults_from_the_server(string $routeName): void
     {
         [$owner, $household] = $this->household();
-        $collaboration = ['shopping_lists' => 'write', 'recipes' => 'write', 'economy' => 'write', 'contacts' => 'write'];
+        $collaboration = ['shopping_lists' => 'write', 'recipes' => 'write', 'economy' => 'write', 'contacts' => 'write', 'inventory' => 'write'];
         $defaults = [
             'admin' => $collaboration,
             'member' => $collaboration,
-            'buyer' => ['shopping_lists' => 'write', 'recipes' => 'read', 'economy' => 'none', 'contacts' => 'none'],
-            'reader' => ['shopping_lists' => 'read', 'recipes' => 'read', 'economy' => 'read', 'contacts' => 'read'],
+            'buyer' => ['shopping_lists' => 'write', 'recipes' => 'read', 'economy' => 'none', 'contacts' => 'none', 'inventory' => 'read'],
+            'reader' => ['shopping_lists' => 'read', 'recipes' => 'read', 'economy' => 'read', 'contacts' => 'read', 'inventory' => 'read'],
         ];
 
         $this->actingAs($owner)->get(route($routeName, $household))
@@ -165,7 +165,7 @@ class HouseholdPermissionsTest extends TestCase
         $member = HouseholdMember::factory()->create(['user_id' => $user->id, 'household_id' => $first->id, 'access_profile' => HouseholdAccessProfile::Reader]);
         HouseholdMember::factory()->create(['user_id' => $user->id, 'household_id' => $second->id, 'access_profile' => HouseholdAccessProfile::Buyer]);
         $access = app(HouseholdAccess::class);
-        foreach (['shopping_lists', 'recipes', 'economy', 'contacts'] as $area) {
+        foreach (['shopping_lists', 'recipes', 'economy', 'contacts', 'inventory'] as $area) {
             $this->assertTrue($access->allows($user, $first, $area));
             $this->assertFalse($access->allows($user, $first, $area, true));
         }
@@ -376,7 +376,7 @@ class HouseholdPermissionsTest extends TestCase
         $action = app(UpdateMemberPermissions::class);
         $action->execute($household, $member, $owner, ['access_profile' => 'buyer', 'module_access' => ['contacts' => 'read']]);
         $action->execute($household, $member, $owner, ['module_access' => ['economy' => 'read']]);
-        $this->assertSame(['shopping_lists' => 'write', 'recipes' => 'read', 'economy' => 'read', 'contacts' => 'read'], $member->refresh()->permissions());
+        $this->assertSame(['shopping_lists' => 'write', 'recipes' => 'read', 'economy' => 'read', 'contacts' => 'read', 'inventory' => 'read'], $member->refresh()->permissions());
         $action->execute($household, $member, $owner, ['access_profile' => 'reader']);
         $this->assertSame(HouseholdAccessProfile::Reader->permissions(), $member->refresh()->permissions());
     }
@@ -397,10 +397,10 @@ class HouseholdPermissionsTest extends TestCase
 
     public function test_all_levels_are_enforced_independently_for_each_area(): void
     {
-        $member = HouseholdMember::factory()->create(['module_access' => array_fill_keys(['shopping_lists', 'recipes', 'economy', 'contacts'], 'none')]);
-        foreach (['shopping_lists', 'recipes', 'economy', 'contacts'] as $area) {
+        $member = HouseholdMember::factory()->create(['module_access' => array_fill_keys(['shopping_lists', 'recipes', 'economy', 'contacts', 'inventory'], 'none')]);
+        foreach (['shopping_lists', 'recipes', 'economy', 'contacts', 'inventory'] as $area) {
             foreach (['none', 'read', 'write'] as $level) {
-                $member->update(['module_access' => array_replace(array_fill_keys(['shopping_lists', 'recipes', 'economy', 'contacts'], 'none'), [$area => $level])]);
+                $member->update(['module_access' => array_replace(array_fill_keys(['shopping_lists', 'recipes', 'economy', 'contacts', 'inventory'], 'none'), [$area => $level])]);
                 $this->assertSame($level !== 'none', app(HouseholdAccess::class)->allows($member->user, $member->household_id, $area));
                 $this->assertSame($level === 'write', app(HouseholdAccess::class)->allows($member->user, $member->household_id, $area, true));
             }

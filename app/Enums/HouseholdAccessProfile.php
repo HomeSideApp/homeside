@@ -9,13 +9,13 @@ enum HouseholdAccessProfile: string
     case Buyer = 'buyer';
     case Reader = 'reader';
 
-    /** @return array{shopping_lists: string, recipes: string, economy: string, contacts: string} */
+    /** @return array{shopping_lists: string, recipes: string, economy: string, contacts: string, inventory: string} */
     public function permissions(): array
     {
         return match ($this) {
-            self::Admin, self::Member => ['shopping_lists' => 'write', 'recipes' => 'write', 'economy' => 'write', 'contacts' => 'write'],
-            self::Buyer => ['shopping_lists' => 'write', 'recipes' => 'read', 'economy' => 'none', 'contacts' => 'none'],
-            self::Reader => ['shopping_lists' => 'read', 'recipes' => 'read', 'economy' => 'read', 'contacts' => 'read'],
+            self::Admin, self::Member => ['shopping_lists' => 'write', 'recipes' => 'write', 'economy' => 'write', 'contacts' => 'write', 'inventory' => 'write'],
+            self::Buyer => ['shopping_lists' => 'write', 'recipes' => 'read', 'economy' => 'none', 'contacts' => 'none', 'inventory' => 'read'],
+            self::Reader => ['shopping_lists' => 'read', 'recipes' => 'read', 'economy' => 'read', 'contacts' => 'read', 'inventory' => 'read'],
         };
     }
 

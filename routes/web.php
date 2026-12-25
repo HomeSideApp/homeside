@@ -38,8 +38,22 @@ use App\Http\Controllers\Web\HouseholdEconomicAccountController;
 use App\Http\Controllers\Web\HouseholdJoinController;
 use App\Http\Controllers\Web\HouseholdRecipeController;
 use App\Http\Controllers\Web\ImageController;
+use App\Http\Controllers\Web\Inventory\CategoryController as InventoryCategoryController;
+use App\Http\Controllers\Web\Inventory\DocumentController as InventoryDocumentController;
+use App\Http\Controllers\Web\Inventory\IncidentController as InventoryIncidentController;
+use App\Http\Controllers\Web\Inventory\InventoryController;
+use App\Http\Controllers\Web\Inventory\ItemController as InventoryItemController;
+use App\Http\Controllers\Web\Inventory\LoanController as InventoryLoanController;
+use App\Http\Controllers\Web\Inventory\LocationController as InventoryLocationController;
+use App\Http\Controllers\Web\Inventory\MaintenanceTaskController as InventoryMaintenanceTaskController;
+use App\Http\Controllers\Web\Inventory\PhotoController as InventoryPhotoController;
+use App\Http\Controllers\Web\Inventory\QrController as InventoryQrController;
+use App\Http\Controllers\Web\Inventory\RelationController as InventoryRelationController;
+use App\Http\Controllers\Web\Inventory\RestockRuleController as InventoryRestockRuleController;
+use App\Http\Controllers\Web\Inventory\WarrantyController as InventoryWarrantyController;
 use App\Http\Controllers\Web\JobMonitoringController;
 use App\Http\Controllers\Web\ListItemController;
+use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\PaymentMethodController;
 use App\Http\Controllers\Web\PersonalEconomyOverviewController;
 use App\Http\Controllers\Web\PersonalProductController;
@@ -518,6 +532,90 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
                 Route::post('economy/imports/{import}/discard', [EconomicImportController::class, 'discard'])->middleware('permission:economy.destroy')->name('economy.imports.discard');
             });
 
+            // Inventario y almacenamiento (requiere módulo inventory activo)
+            Route::middleware('module:inventory')->prefix('inventory')->name('inventory.')->group(function () {
+                Route::get('/', [InventoryController::class, 'index'])->middleware('permission:households.inventory.index')->name('index');
+                Route::get('storage', [InventoryController::class, 'storage'])->middleware('permission:households.inventory.storage.index')->name('storage.index');
+                Route::get('scan', [InventoryController::class, 'scan'])->middleware('permission:households.inventory.scan')->name('scan');
+                Route::get('qr', [InventoryQrController::class, 'household'])->middleware('permission:households.inventory.qr')->name('qr');
+                Route::post('move', [InventoryController::class, 'assign'])->middleware('permission:households.inventory.move')->name('move');
+
+                // Ubicaciones
+                Route::get('locations', [InventoryLocationController::class, 'index'])->middleware('permission:households.inventory.locations.index')->name('locations.index');
+                Route::get('locations/create', [InventoryLocationController::class, 'create'])->middleware('permission:households.inventory.locations.create')->name('locations.create');
+                Route::post('locations', [InventoryLocationController::class, 'store'])->middleware('permission:households.inventory.locations.store')->name('locations.store');
+                Route::get('locations/{location}', [InventoryLocationController::class, 'show'])->middleware('permission:households.inventory.locations.show')->name('locations.show');
+                Route::get('locations/{location}/edit', [InventoryLocationController::class, 'edit'])->middleware('permission:households.inventory.locations.edit')->name('locations.edit');
+                Route::match(['put', 'patch'], 'locations/{location}', [InventoryLocationController::class, 'update'])->middleware('permission:households.inventory.locations.update')->name('locations.update');
+                Route::delete('locations/{location}', [InventoryLocationController::class, 'destroy'])->middleware('permission:households.inventory.locations.destroy')->name('locations.destroy');
+                Route::post('locations/{location}/move', [InventoryLocationController::class, 'move'])->middleware('permission:households.inventory.locations.move')->name('locations.move');
+                Route::get('locations/{location}/qr', [InventoryQrController::class, 'location'])->middleware('permission:households.inventory.locations.qr')->name('locations.qr');
+
+                // Objetos
+                Route::get('items', [InventoryItemController::class, 'index'])->middleware('permission:households.inventory.items.index')->name('items.index');
+                Route::get('items/create', [InventoryItemController::class, 'create'])->middleware('permission:households.inventory.items.create')->name('items.create');
+                Route::post('items', [InventoryItemController::class, 'store'])->middleware('permission:households.inventory.items.store')->name('items.store');
+                Route::get('items/{item}', [InventoryItemController::class, 'show'])->middleware('permission:households.inventory.items.show')->name('items.show');
+                Route::get('items/{item}/edit', [InventoryItemController::class, 'edit'])->middleware('permission:households.inventory.items.edit')->name('items.edit');
+                Route::match(['put', 'patch'], 'items/{item}', [InventoryItemController::class, 'update'])->middleware('permission:households.inventory.items.update')->name('items.update');
+                Route::post('items/{item}/archive', [InventoryItemController::class, 'archive'])->middleware('permission:households.inventory.items.archive')->name('items.archive');
+                Route::post('items/{item}/move', [InventoryItemController::class, 'move'])->middleware('permission:households.inventory.items.move')->name('items.move');
+                Route::post('items/{item}/individualize', [InventoryItemController::class, 'individualize'])->middleware('permission:households.inventory.items.individualize')->name('items.individualize');
+                Route::post('items/{item}/stock', [InventoryItemController::class, 'stock'])->middleware('permission:households.inventory.items.stock')->name('items.stock');
+                Route::get('items/{item}/qr', [InventoryQrController::class, 'item'])->middleware('permission:households.inventory.items.qr')->name('items.qr');
+
+                // Garantías
+                Route::post('items/{item}/warranties', [InventoryWarrantyController::class, 'store'])->middleware('permission:households.inventory.items.update')->name('items.warranties.store');
+                Route::match(['put', 'patch'], 'items/{item}/warranties/{warranty}', [InventoryWarrantyController::class, 'update'])->middleware('permission:households.inventory.items.update')->name('items.warranties.update');
+                Route::delete('items/{item}/warranties/{warranty}', [InventoryWarrantyController::class, 'destroy'])->middleware('permission:households.inventory.items.update')->name('items.warranties.destroy');
+
+                // Mantenimiento
+                Route::post('items/{item}/maintenance-tasks', [InventoryMaintenanceTaskController::class, 'store'])->middleware('permission:households.inventory.items.update')->name('items.maintenance-tasks.store');
+                Route::match(['put', 'patch'], 'items/{item}/maintenance-tasks/{task}', [InventoryMaintenanceTaskController::class, 'update'])->middleware('permission:households.inventory.items.update')->name('items.maintenance-tasks.update');
+                Route::delete('items/{item}/maintenance-tasks/{task}', [InventoryMaintenanceTaskController::class, 'destroy'])->middleware('permission:households.inventory.items.update')->name('items.maintenance-tasks.destroy');
+                Route::post('items/{item}/maintenance-tasks/{task}/complete', [InventoryMaintenanceTaskController::class, 'complete'])->middleware('permission:households.inventory.items.update')->name('items.maintenance-tasks.complete');
+                Route::delete('items/{item}/maintenance-logs/{log}', [InventoryMaintenanceTaskController::class, 'destroyLog'])->middleware('permission:households.inventory.items.update')->name('items.maintenance-logs.destroy');
+
+                // Incidencias
+                Route::post('items/{item}/incidents', [InventoryIncidentController::class, 'store'])->middleware('permission:households.inventory.items.update')->name('items.incidents.store');
+                Route::match(['put', 'patch'], 'items/{item}/incidents/{incident}', [InventoryIncidentController::class, 'update'])->middleware('permission:households.inventory.items.update')->name('items.incidents.update');
+                Route::post('items/{item}/incidents/{incident}/resolve', [InventoryIncidentController::class, 'resolve'])->middleware('permission:households.inventory.items.update')->name('items.incidents.resolve');
+
+                // Regla de reposición
+                Route::match(['put', 'post'], 'items/{item}/restock-rule', [InventoryRestockRuleController::class, 'update'])->middleware('permission:households.inventory.items.update')->name('items.restock-rule.update');
+                Route::delete('items/{item}/restock-rule', [InventoryRestockRuleController::class, 'destroy'])->middleware('permission:households.inventory.items.update')->name('items.restock-rule.destroy');
+
+                // Relaciones
+                Route::post('items/{item}/relations', [InventoryRelationController::class, 'store'])->middleware('permission:households.inventory.items.update')->name('items.relations.store');
+                Route::delete('items/{item}/relations/{relation}', [InventoryRelationController::class, 'destroy'])->middleware('permission:households.inventory.items.update')->name('items.relations.destroy');
+
+                // Documentos
+                Route::post('items/{item}/documents', [InventoryDocumentController::class, 'store'])->middleware('permission:households.inventory.items.update')->name('items.documents.store');
+                Route::post('items/{item}/documents/link', [InventoryDocumentController::class, 'link'])->middleware('permission:households.inventory.items.update')->name('items.documents.link');
+                Route::delete('documents/{document}', [InventoryDocumentController::class, 'destroy'])->middleware('permission:households.inventory.items.update')->name('documents.destroy');
+                Route::get('documents/{document}/file', [InventoryDocumentController::class, 'file'])->middleware('permission:households.inventory.items.show')->name('documents.file');
+
+                // Fotografías
+                Route::post('items/{item}/photos', [InventoryPhotoController::class, 'store'])->middleware('permission:households.inventory.items.update')->name('items.photos.store');
+                Route::delete('items/{item}/photos/{photo}', [InventoryPhotoController::class, 'destroy'])->middleware('permission:households.inventory.items.update')->name('items.photos.destroy');
+                Route::post('items/{item}/photos/{photo}/primary', [InventoryPhotoController::class, 'primary'])->middleware('permission:households.inventory.items.update')->name('items.photos.primary');
+                Route::get('photos/{photo}/file', [InventoryPhotoController::class, 'file'])->middleware('permission:households.inventory.items.show')->name('photos.file');
+
+                // Unidades individualizadas
+                Route::get('units/{unit}/qr', [InventoryQrController::class, 'unit'])->middleware('permission:households.inventory.items.qr')->name('units.qr');
+
+                // Préstamos
+                Route::get('loans', [InventoryLoanController::class, 'index'])->middleware('permission:households.inventory.loans.index')->name('loans.index');
+                Route::post('loans', [InventoryLoanController::class, 'store'])->middleware('permission:households.inventory.loans.store')->name('loans.store');
+                Route::post('loans/{loan}/return', [InventoryLoanController::class, 'return'])->middleware('permission:households.inventory.loans.return')->name('loans.return');
+
+                // Categorías
+                Route::get('categories', [InventoryCategoryController::class, 'index'])->middleware('permission:households.inventory.categories.index')->name('categories.index');
+                Route::post('categories', [InventoryCategoryController::class, 'store'])->middleware('permission:households.inventory.categories.store')->name('categories.store');
+                Route::match(['put', 'patch'], 'categories/{category}', [InventoryCategoryController::class, 'update'])->middleware('permission:households.inventory.categories.update')->name('categories.update');
+                Route::delete('categories/{category}', [InventoryCategoryController::class, 'destroy'])->middleware('permission:households.inventory.categories.destroy')->name('categories.destroy');
+            });
+
             // Productos
             Route::post('products', [ProductController::class, 'store'])->middleware('permission:products.store')->name('products.store');
             Route::post('products/quick-create', [ProductSearchController::class, 'quickCreate'])->middleware('permission:products.store')->name('products.quick-create');
@@ -537,6 +635,10 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::post('assistant/proposals/{proposal}/accept', [AssistantController::class, 'acceptProposal'])->name('assistant.accept-proposal');
         Route::post('assistant/proposals/{proposal}/reject', [AssistantController::class, 'rejectProposal'])->name('assistant.reject-proposal');
     });
+
+    // === Notificaciones in-app (auth, fuera del gate de hogar) ===
+    Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::post('notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
 
     // === Job Monitoring (workers de cola) ===
     Route::prefix('jobs-monitor')->name('jobs-monitor.')->group(function () {

@@ -38,6 +38,7 @@ class HouseholdModuleServiceTest extends TestCase
             'shopping_lists' => true,
             'recipes' => true,
             'economy' => true,
+            'inventory' => true,
         ]);
 
         $this->assertEmpty($warnings);
@@ -49,11 +50,18 @@ class HouseholdModuleServiceTest extends TestCase
             'shopping_lists' => false,
             'recipes' => true,
             'economy' => false,
+            'inventory' => true,
         ]);
 
-        $this->assertCount(1, $warnings);
+        $this->assertCount(3, $warnings);
         $this->assertEquals('recipes', $warnings[0]['module']);
         $this->assertEquals('shopping_lists', $warnings[0]['missing_dependency']);
+        $inventoryWarnings = array_values(array_filter($warnings, fn ($w) => $w['module'] === 'inventory'));
+        $this->assertCount(2, $inventoryWarnings);
+        $this->assertEqualsCanonicalizing(
+            ['shopping_lists', 'economy'],
+            array_column($inventoryWarnings, 'missing_dependency'),
+        );
     }
 
     public function test_get_warnings_returns_warnings_for_economy_without_dependencies(): void
@@ -62,12 +70,15 @@ class HouseholdModuleServiceTest extends TestCase
             'shopping_lists' => false,
             'recipes' => false,
             'economy' => true,
+            'inventory' => true,
         ]);
 
-        $this->assertCount(2, $warnings);
+        $this->assertCount(3, $warnings);
         $modules = array_column($warnings, 'missing_dependency');
         $this->assertContains('shopping_lists', $modules);
         $this->assertContains('recipes', $modules);
+        $this->assertCount(2, array_filter($warnings, fn ($w) => $w['module'] === 'economy'));
+        $this->assertCount(1, array_filter($warnings, fn ($w) => $w['module'] === 'inventory'));
     }
 
     public function test_get_warnings_returns_empty_when_all_disabled(): void
@@ -76,6 +87,7 @@ class HouseholdModuleServiceTest extends TestCase
             'shopping_lists' => false,
             'recipes' => false,
             'economy' => false,
+            'inventory' => false,
         ]);
 
         $this->assertEmpty($warnings);
@@ -88,11 +100,13 @@ class HouseholdModuleServiceTest extends TestCase
             'shopping_lists' => false,
             'recipes' => false,
             'economy' => true,
+            'inventory' => false,
         ]);
 
-        // Only economy warnings (2), not recipes warnings
+        // Only economy warnings (2), not recipes or inventory warnings
         $this->assertCount(2, $warnings);
         $this->assertEmpty(array_filter($warnings, fn ($w) => $w['module'] === 'recipes'));
+        $this->assertEmpty(array_filter($warnings, fn ($w) => $w['module'] === 'inventory'));
     }
 
     public function test_is_module_enabled_defaults_to_true_when_no_record(): void
@@ -133,11 +147,12 @@ class HouseholdModuleServiceTest extends TestCase
     {
         $modules = HouseholdModuleService::getModulesWithStatus($this->household);
 
-        $this->assertCount(3, $modules);
+        $this->assertCount(4, $modules);
         $moduleSlugs = array_column($modules->toArray(), 'module');
         $this->assertContains('shopping_lists', $moduleSlugs);
         $this->assertContains('recipes', $moduleSlugs);
         $this->assertContains('economy', $moduleSlugs);
+        $this->assertContains('inventory', $moduleSlugs);
     }
 
     public function test_get_features_status_returns_array_structure(): void

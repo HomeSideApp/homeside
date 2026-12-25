@@ -8,6 +8,7 @@ return [
         'dashboard' => 'Dashboard',
         'economy' => 'Economy',
         'households' => 'Households',
+        'inventory' => 'Inventory',
         'job_monitoring' => 'Job Monitoring',
         'lists' => 'Lists',
         'products' => 'Products',
@@ -1008,6 +1009,134 @@ return [
         'jobs-monitor.show' => [
             'title' => 'view job run',
             'description' => 'View details of a job run',
+        ],
+        'households.inventory.index' => [
+            'title' => 'view household inventory',
+            'description' => 'View the household inventory and locations overview',
+        ],
+        'households.inventory.storage.index' => [
+            'title' => 'view household storage',
+            'description' => 'View the household storage locations workspace',
+        ],
+        'households.inventory.move' => [
+            'title' => 'move household inventory items',
+            'description' => 'Move items or lots between storage locations',
+        ],
+        'households.inventory.items.index' => [
+            'title' => 'list inventory items',
+            'description' => 'List the household inventory items',
+        ],
+        'households.inventory.items.create' => [
+            'title' => 'create inventory item form',
+            'description' => 'Open the form to create an inventory item',
+        ],
+        'households.inventory.items.store' => [
+            'title' => 'store inventory items',
+            'description' => 'Create a new inventory item',
+        ],
+        'households.inventory.items.show' => [
+            'title' => 'view inventory item',
+            'description' => 'View an inventory item detail',
+        ],
+        'households.inventory.items.edit' => [
+            'title' => 'edit inventory item',
+            'description' => 'Open the form to edit an inventory item',
+        ],
+        'households.inventory.items.update' => [
+            'title' => 'update inventory items',
+            'description' => 'Update an existing inventory item',
+        ],
+        'households.inventory.items.archive' => [
+            'title' => 'archive inventory items',
+            'description' => 'Archive or retire an inventory item',
+        ],
+        'households.inventory.items.move' => [
+            'title' => 'move inventory item',
+            'description' => 'Move quantity lots of an inventory item',
+        ],
+        'households.inventory.items.individualize' => [
+            'title' => 'individualize inventory items',
+            'description' => 'Create individualized units for an inventory item',
+        ],
+        'households.inventory.items.stock' => [
+            'title' => 'adjust inventory stock',
+            'description' => 'Manually adjust the stock of an inventory item',
+        ],
+        'households.inventory.items.qr' => [
+            'title' => 'view inventory item QR',
+            'description' => 'Generate the QR code of an inventory item',
+        ],
+        'households.inventory.locations.index' => [
+            'title' => 'list inventory locations',
+            'description' => 'List the household storage locations',
+        ],
+        'households.inventory.locations.create' => [
+            'title' => 'create inventory location form',
+            'description' => 'Open the form to create a storage location',
+        ],
+        'households.inventory.locations.store' => [
+            'title' => 'store inventory locations',
+            'description' => 'Create a new storage location',
+        ],
+        'households.inventory.locations.show' => [
+            'title' => 'view inventory location',
+            'description' => 'View a storage location detail',
+        ],
+        'households.inventory.locations.edit' => [
+            'title' => 'edit inventory location',
+            'description' => 'Open the form to edit a storage location',
+        ],
+        'households.inventory.locations.update' => [
+            'title' => 'update inventory locations',
+            'description' => 'Update an existing storage location',
+        ],
+        'households.inventory.locations.destroy' => [
+            'title' => 'delete inventory locations',
+            'description' => 'Delete an empty storage location',
+        ],
+        'households.inventory.locations.move' => [
+            'title' => 'move inventory location',
+            'description' => 'Move a storage location inside the location tree',
+        ],
+        'households.inventory.locations.qr' => [
+            'title' => 'view inventory location QR',
+            'description' => 'Generate the QR code of a storage location',
+        ],
+        'households.inventory.categories.index' => [
+            'title' => 'list inventory categories',
+            'description' => 'List the household inventory categories',
+        ],
+        'households.inventory.categories.store' => [
+            'title' => 'store inventory categories',
+            'description' => 'Create a new inventory category',
+        ],
+        'households.inventory.categories.update' => [
+            'title' => 'update inventory categories',
+            'description' => 'Update an existing inventory category',
+        ],
+        'households.inventory.categories.destroy' => [
+            'title' => 'delete inventory categories',
+            'description' => 'Delete an inventory category',
+        ],
+        'households.inventory.loans.index' => [
+            'title' => 'list inventory loans',
+            'description' => 'List inventory loans and pending returns',
+        ],
+        'households.inventory.loans.store' => [
+            'title' => 'store inventory loans',
+            'description' => 'Register a new inventory loan',
+        ],
+        'households.inventory.loans.return' => [
+            'title' => 'return inventory loans',
+            'description' => 'Register the partial or full return of a loan',
+        ],
+        'households.inventory.scan' => [
+            'title' => 'scan inventory codes',
+            'description' => 'Resolve an inventory or location code from a QR scan',
+        ],
+        'households.inventory.qr' => [
+            'title' => 'view inventory QR codes',
+            'description' => 'Generate QR codes for inventory items and locations',
         ],
     ],
 

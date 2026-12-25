@@ -24,6 +24,7 @@
     "require": {
         "php": "^8.3",
         "aws/aws-sdk-php": "^3.369.1",
+        "bacon/bacon-qr-code": "^3.1",
         "dedoc/scramble": "^0.13.42",
         "google/auth": "^1.55",
         "homeside/laravel-ai-agents": "^1.1",

@@ -28,3 +28,8 @@ Schedule::command('economy:sync-crypto-prices')
     ->hourly()
     ->onOneServer()
     ->withoutOverlapping();
+
+Schedule::command('inventory:notify-due')
+    ->daily()
+    ->onOneServer()
+    ->withoutOverlapping();

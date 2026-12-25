@@ -47,11 +47,13 @@ class HouseholdMemberPermissionApiTest extends TestCase
         $this->assertSame([
             'contacts' => 'read',
             'economy' => 'none',
+            'inventory' => 'read',
             'recipes' => 'read',
             'shopping_lists' => 'read',
         ], collect($response->json('data.module_access'))->sortKeys()->all());
         $this->assertSame('reader', $member->refresh()->access_profile->value);
         $this->assertSame('none', $member->permissions()['economy']);
+        $this->assertSame('read', $member->permissions()['inventory']);
     }
 
     public function test_permissions_endpoint_refuses_a_member_who_does_not_manage_the_household(): void

@@ -59,4 +59,10 @@ class ShoppingList extends Model
     {
         return $this->hasMany(ListItem::class, 'list_id')->orderBy('seq');
     }
+
+    /** @return HasMany<InventoryRestockRule, $this> */
+    public function inventoryRestockRules(): HasMany
+    {
+        return $this->hasMany(InventoryRestockRule::class, 'default_shopping_list_id');
+    }
 }

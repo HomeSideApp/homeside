@@ -100,7 +100,40 @@ class HandleInertiaRequests extends Middleware
                         ->get()
                 )->resolve()
                 : [],
+            'notifications' => fn (): array => $this->resolveNotifications($user),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    /**
+     * Resolve the authenticated user's latest in-app notifications for the bell dropdown.
+     *
+     * @return array{unread_count: int, items: list<array{id: string, type: string, title: string|null, message: string|null, url: string|null, read_at: string|null, created_at: string|null}>}
+     */
+    private function resolveNotifications(?User $user): array
+    {
+        if (! $user) {
+            return ['unread_count' => 0, 'items' => []];
+        }
+
+        $items = [];
+        foreach ($user->notifications()->latest()->limit(10)->get() as $notification) {
+            $data = $notification->data;
+
+            $items[] = [
+                'id' => (string) $notification->id,
+                'type' => (string) ($data['type'] ?? $notification->type),
+                'title' => isset($data['title']) ? (string) $data['title'] : null,
+                'message' => isset($data['message']) ? (string) $data['message'] : null,
+                'url' => isset($data['url']) ? (string) $data['url'] : null,
+                'read_at' => $notification->read_at?->toISOString(),
+                'created_at' => $notification->created_at?->toISOString(),
+            ];
+        }
+
+        return [
+            'unread_count' => $user->unreadNotifications()->count(),
+            'items' => $items,
         ];
     }
 
