@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $description
  * @property int|null $capacity_slots
  * @property string|null $photo_path
+ * @property array<int, string>|null $tags
  * @property string $qr_code
  * @property int $sort_order
  * @property Carbon|null $last_reviewed_at
@@ -54,6 +55,7 @@ class InventoryLocation extends Model
         'description',
         'capacity_slots',
         'photo_path',
+        'tags',
         'qr_code',
         'sort_order',
         'last_reviewed_at',
@@ -69,6 +71,7 @@ class InventoryLocation extends Model
             'type' => InventoryLocationType::class,
             'depth' => 'integer',
             'capacity_slots' => 'integer',
+            'tags' => 'array',
             'sort_order' => 'integer',
             'last_reviewed_at' => 'datetime',
         ];

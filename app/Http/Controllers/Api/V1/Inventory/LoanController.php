@@ -14,16 +14,16 @@ use App\Http\Resources\Inventory\InventoryLoanResource;
 use App\Models\Household;
 use App\Models\InventoryItem;
 use App\Models\InventoryLoan;
+use App\Services\Inventory\InventoryLoanStats;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Validation\Rule;
 
 final class LoanController extends Controller
 {
     use InteractsWithInventoryApi;
 
-    public function index(Request $request, Household $household): AnonymousResourceCollection
+    public function index(Request $request, Household $household): JsonResponse
     {
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(['active', 'returned', 'overdue', 'all'])],
@@ -79,7 +79,10 @@ final class LoanController extends Controller
             ->paginate((int) ($filters['per_page'] ?? 15))
             ->withQueryString();
 
-        return InventoryLoanResource::collection($paginator);
+        $payload = InventoryLoanResource::collection($paginator)->response()->getData(true);
+        $payload['stats'] = app(InventoryLoanStats::class)->forHousehold($household->id);
+
+        return response()->json($payload);
     }
 
     public function store(

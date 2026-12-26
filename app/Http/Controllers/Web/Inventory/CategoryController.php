@@ -32,21 +32,33 @@ final class CategoryController extends Controller
         $user = $this->authenticatedUser($request);
         $props = $this->props();
         $search = trim((string) $request->query('search', ''));
-        $categories = $action->execute($household, $user);
-        if ($search !== '') {
-            $needle = mb_strtolower($search);
-            $categories = $categories->filter(
-                fn (InventoryCategory $category): bool => str_contains(mb_strtolower($category->name), $needle)
-            )->values();
-        }
+        $perPage = max(1, min(100, (int) $request->query('per_page', 10)));
+        $page = max(1, (int) $request->query('page', 1));
+        $paginator = $action->paginate($household, $user, $search, $perPage, $page);
         $can = $props->can($user, $household);
 
         return Inertia::render('inventory/Categories/Index', [
             'household' => $props->household($household),
-            'categories' => InventoryCategoryResource::collection($categories)->resolve($request),
+            'categories' => [
+                'data' => InventoryCategoryResource::collection($paginator->items())->resolve($request),
+                'meta' => [
+                    'current_page' => $paginator->currentPage(),
+                    'last_page' => $paginator->lastPage(),
+                    'per_page' => $paginator->perPage(),
+                    'total' => $paginator->total(),
+                    'from' => $paginator->firstItem(),
+                    'to' => $paginator->lastItem(),
+                ],
+                'links' => [
+                    'first' => $paginator->url(1),
+                    'last' => $paginator->url(max(1, $paginator->lastPage())),
+                    'prev' => $paginator->previousPageUrl(),
+                    'next' => $paginator->nextPageUrl(),
+                ],
+            ],
             'can_manage' => $can['manage_categories'],
             'can' => $can,
-            'filters' => ['search' => $search],
+            'filters' => ['search' => $search, 'per_page' => $paginator->perPage()],
         ]);
     }
 

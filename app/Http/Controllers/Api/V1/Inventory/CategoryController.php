@@ -26,9 +26,20 @@ final class CategoryController extends Controller
 
     public function index(Request $request, Household $household, ListInventoryCategories $action): AnonymousResourceCollection
     {
-        $categories = $action->execute($household, $this->authenticatedUser($request));
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $paginator = $action->paginate(
+            $household,
+            $this->authenticatedUser($request),
+            trim((string) ($validated['search'] ?? '')),
+            (int) ($validated['per_page'] ?? 10),
+            (int) ($validated['page'] ?? 1),
+        );
 
-        return InventoryCategoryResource::collection($categories);
+        return InventoryCategoryResource::collection($paginator);
     }
 
     public function store(

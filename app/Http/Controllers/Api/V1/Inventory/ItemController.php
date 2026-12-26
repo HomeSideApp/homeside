@@ -26,6 +26,7 @@ use App\Http\Resources\Inventory\InventoryItemResource;
 use App\Http\Resources\Inventory\InventoryItemUnitResource;
 use App\Models\Household;
 use App\Models\InventoryItem;
+use App\Services\Inventory\InventoryItemStateFilter;
 use App\Services\Inventory\QrCodeGenerator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,7 @@ final class ItemController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
             'category_id' => ['nullable', 'uuid'],
             'location_id' => ['nullable', 'uuid'],
+            'state' => ['nullable', Rule::in(InventoryItemStateFilter::STATES)],
             'lifecycle_status' => ['nullable', Rule::in(['active', 'archived', 'all'])],
             'condition' => ['nullable', Rule::in(['new', 'good', 'fair', 'needs_repair', 'out_of_service'])],
             'owner_type' => ['nullable', Rule::in(['household', 'member'])],
@@ -69,12 +71,8 @@ final class ItemController extends Controller
                 'ownerMember.user',
             ]);
 
-        $status = $filters['lifecycle_status'] ?? 'active';
-        if ($status === 'active') {
-            $query->active();
-        } elseif ($status === 'archived') {
-            $query->archived();
-        }
+        $state = $filters['state'] ?? $filters['lifecycle_status'] ?? 'active';
+        app(InventoryItemStateFilter::class)->apply($query, $state);
 
         if (isset($filters['search']) && $filters['search'] !== '') {
             $search = '%'.$filters['search'].'%';

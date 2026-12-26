@@ -528,6 +528,9 @@ Route::prefix('v1/households/{household}/inventory')->as('api.v1.households.inve
     Route::delete('locations/{location}', [InventoryLocationController::class, 'destroy'])->name('locations.destroy');
     Route::post('locations/{location}/move', [InventoryLocationController::class, 'move'])->name('locations.move');
     Route::get('locations/{location}/qr', [InventoryLocationController::class, 'qr'])->name('locations.qr');
+    Route::post('locations/{location}/photo', [InventoryLocationController::class, 'storePhoto'])->name('locations.photo.store');
+    Route::delete('locations/{location}/photo', [InventoryLocationController::class, 'destroyPhoto'])->name('locations.photo.destroy');
+    Route::get('locations/{location}/photo', [InventoryLocationController::class, 'showPhoto'])->name('locations.photo.show');
     Route::post('move', [InventoryLocationController::class, 'assign'])->name('move');
 
     Route::get('items', [InventoryItemController::class, 'index'])->name('items.index');

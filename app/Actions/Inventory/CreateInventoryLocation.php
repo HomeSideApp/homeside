@@ -72,6 +72,7 @@ final class CreateInventoryLocation
                 'description' => $data->description,
                 'capacity_slots' => $data->capacitySlots,
                 'photo_path' => $data->photoPath,
+                'tags' => $data->tags,
                 'qr_code' => $this->codes->nextLocationCode($householdModel->id, $data->type),
                 'sort_order' => $data->sortOrder,
                 'last_reviewed_at' => $data->lastReviewedAt,

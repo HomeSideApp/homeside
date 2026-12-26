@@ -4,24 +4,32 @@ namespace App\Http\Controllers\Web\Inventory;
 
 use App\Actions\Inventory\CreateInventoryLocation;
 use App\Actions\Inventory\DeleteInventoryLocation;
+use App\Actions\Inventory\DeleteInventoryLocationPhoto;
 use App\Actions\Inventory\ListInventoryLocations;
 use App\Actions\Inventory\MoveInventoryLocation;
 use App\Actions\Inventory\UpdateInventoryLocation;
+use App\Actions\Inventory\UploadInventoryLocationPhoto;
 use App\Data\Inventory\InventoryLocationData;
 use App\Data\Inventory\MoveInventoryLocationData;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Web\Inventory\Concerns\InteractsWithInventoryWeb;
+use App\Http\Requests\Inventory\DeleteInventoryLocationPhotoRequest;
 use App\Http\Requests\Inventory\DeleteInventoryLocationRequest;
 use App\Http\Requests\Inventory\MoveInventoryLocationRequest;
 use App\Http\Requests\Inventory\StoreInventoryLocationRequest;
 use App\Http\Requests\Inventory\UpdateInventoryLocationRequest;
+use App\Http\Requests\Inventory\UploadInventoryLocationPhotoRequest;
 use App\Models\Household;
 use App\Models\InventoryLocation;
+use App\Models\User;
 use App\Services\Inventory\QrCodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Handles the storage location tree pages and modal mutations.
@@ -44,12 +52,16 @@ final class LocationController extends Controller
         StoreInventoryLocationRequest $request,
         Household $household,
         CreateInventoryLocation $action,
+        UploadInventoryLocationPhoto $uploadPhoto,
+        DeleteInventoryLocationPhoto $deletePhoto,
     ): RedirectResponse {
+        $user = $this->authenticatedUser($request);
         $location = $action->execute(
             $household,
             InventoryLocationData::fromArray($request->validated()),
-            $this->authenticatedUser($request),
+            $user,
         );
+        $this->applyPhotoChanges($location, $request, $user, $uploadPhoto, $deletePhoto);
 
         $this->flashToast(__('inventory.toasts.location_created'));
 
@@ -98,17 +110,62 @@ final class LocationController extends Controller
         Household $household,
         InventoryLocation $location,
         UpdateInventoryLocation $action,
+        UploadInventoryLocationPhoto $uploadPhoto,
+        DeleteInventoryLocationPhoto $deletePhoto,
     ): RedirectResponse {
         $this->assertHouseholdOwns($household, $location->household_id);
-        $action->execute(
+        $user = $this->authenticatedUser($request);
+        $updated = $action->execute(
             $location,
             InventoryLocationData::fromArray($request->validated()),
-            $this->authenticatedUser($request),
+            $user,
         );
+        $this->applyPhotoChanges($updated, $request, $user, $uploadPhoto, $deletePhoto);
 
         $this->flashToast(__('inventory.toasts.location_updated'));
 
         return to_route('households.inventory.locations.show', [$household, $location]);
+    }
+
+    public function storePhoto(
+        UploadInventoryLocationPhotoRequest $request,
+        Household $household,
+        InventoryLocation $location,
+        UploadInventoryLocationPhoto $action,
+    ): RedirectResponse {
+        $this->assertHouseholdOwns($household, $location->household_id);
+        $file = $request->file('photo');
+        abort_unless($file instanceof UploadedFile, 422);
+        $action->execute($location, $file, $this->authenticatedUser($request));
+
+        $this->flashToast(__('inventory.toasts.location_photo_updated'));
+
+        return to_route('households.inventory.locations.show', [$household, $location]);
+    }
+
+    public function destroyPhoto(
+        DeleteInventoryLocationPhotoRequest $request,
+        Household $household,
+        InventoryLocation $location,
+        DeleteInventoryLocationPhoto $action,
+    ): RedirectResponse {
+        $this->assertHouseholdOwns($household, $location->household_id);
+        $action->execute($location, $this->authenticatedUser($request));
+
+        $this->flashToast(__('inventory.toasts.location_photo_removed'));
+
+        return to_route('households.inventory.locations.show', [$household, $location]);
+    }
+
+    public function showPhoto(Household $household, InventoryLocation $location): BinaryFileResponse
+    {
+        $this->assertHouseholdOwns($household, $location->household_id);
+        $path = $location->photo_path;
+        abort_unless(is_string($path) && $path !== '', 404);
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+
+        return response()->file($disk->path($path), ['Content-Type' => 'image/webp']);
     }
 
     public function destroy(
@@ -141,5 +198,24 @@ final class LocationController extends Controller
         $this->flashToast(__('inventory.toasts.location_moved'));
 
         return to_route('households.inventory.locations.show', [$household, $location]);
+    }
+
+    private function applyPhotoChanges(
+        InventoryLocation $location,
+        StoreInventoryLocationRequest|UpdateInventoryLocationRequest $request,
+        User $user,
+        UploadInventoryLocationPhoto $uploadPhoto,
+        DeleteInventoryLocationPhoto $deletePhoto,
+    ): InventoryLocation {
+        if ($request->boolean('remove_photo')) {
+            $location = $deletePhoto->execute($location, $user);
+        }
+
+        $file = $request->file('photo');
+        if ($file instanceof UploadedFile) {
+            $location = $uploadPhoto->execute($location, $file, $user);
+        }
+
+        return $location;
     }
 }

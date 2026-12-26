@@ -70,7 +70,8 @@ final class UpdateInventoryLocation
                 'custom_type' => $customType,
                 'description' => $data->description,
                 'capacity_slots' => $data->capacitySlots,
-                'photo_path' => $data->photoPath,
+                'photo_path' => $data->photoPath ?? $location->photo_path,
+                'tags' => $data->tags,
                 'sort_order' => $data->sortOrder,
                 'last_reviewed_at' => $data->lastReviewedAt,
             ]);

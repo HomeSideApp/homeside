@@ -550,6 +550,9 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
                 Route::delete('locations/{location}', [InventoryLocationController::class, 'destroy'])->middleware('permission:households.inventory.locations.destroy')->name('locations.destroy');
                 Route::post('locations/{location}/move', [InventoryLocationController::class, 'move'])->middleware('permission:households.inventory.locations.move')->name('locations.move');
                 Route::get('locations/{location}/qr', [InventoryQrController::class, 'location'])->middleware('permission:households.inventory.locations.qr')->name('locations.qr');
+                Route::post('locations/{location}/photo', [InventoryLocationController::class, 'storePhoto'])->middleware('permission:households.inventory.locations.photo.store')->name('locations.photo.store');
+                Route::delete('locations/{location}/photo', [InventoryLocationController::class, 'destroyPhoto'])->middleware('permission:households.inventory.locations.photo.destroy')->name('locations.photo.destroy');
+                Route::get('locations/{location}/photo', [InventoryLocationController::class, 'showPhoto'])->middleware('permission:households.inventory.locations.photo.show')->name('locations.photo.show');
 
                 // Objetos
                 Route::get('items', [InventoryItemController::class, 'index'])->middleware('permission:households.inventory.items.index')->name('items.index');

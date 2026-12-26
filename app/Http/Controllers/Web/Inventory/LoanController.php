@@ -14,6 +14,7 @@ use App\Http\Resources\Inventory\InventoryLoanResource;
 use App\Models\Household;
 use App\Models\InventoryItem;
 use App\Models\InventoryLoan;
+use App\Services\Inventory\InventoryLoanStats;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -59,6 +60,7 @@ final class LoanController extends Controller
             'recent_returns' => InventoryLoanResource::collection($recentReturns)->resolve($request),
             'loanable_items' => $loanableItems,
             'contacts' => $props->personalContacts($user),
+            'stats' => app(InventoryLoanStats::class)->forHousehold($household->id),
             'can' => $props->can($user, $household),
         ]);
     }

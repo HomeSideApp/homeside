@@ -209,6 +209,7 @@ final class ItemController extends Controller
                 ? (new InventoryItemDetailResource($item))->resolve($request)
                 : null,
             'economic_transactions' => $props->economicTransactions($household, $user),
+            'linkable_documents' => $props->linkableDocuments($household, $user),
             'shopping_lists' => $props->shoppingLists($household),
             'can' => $props->can($user, $household),
         ];

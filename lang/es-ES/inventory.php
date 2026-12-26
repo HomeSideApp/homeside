@@ -103,6 +103,11 @@ return [
         'other' => 'Otro',
     ],
 
+    'document_sources' => [
+        'economic_document' => 'Documento económico',
+        'economic_transaction_attachment' => 'Adjunto de transacción',
+    ],
+
     'validation' => [
         'forbidden' => 'No tienes permiso de escritura en el inventario de este hogar.',
         'scan_not_found' => 'Ningún objeto ni ubicación del inventario coincide con este código.',
@@ -191,6 +196,8 @@ return [
         'location_updated' => 'Ubicación :name actualizada',
         'location_deleted' => 'Ubicación :name eliminada',
         'location_moved' => 'Ubicación :name movida',
+        'location_photo_updated' => 'Fotografía actualizada para la ubicación :name',
+        'location_photo_removed' => 'Fotografía eliminada de la ubicación :name',
         'item_assigned_to_location' => ':item asignado a :location',
         'item_created' => 'Objeto :item creado',
         'item_updated' => 'Objeto :item actualizado',
@@ -231,6 +238,8 @@ return [
         'location_updated' => 'Ubicación actualizada.',
         'location_deleted' => 'Ubicación eliminada.',
         'location_moved' => 'Ubicación movida.',
+        'location_photo_updated' => 'Fotografía de ubicación actualizada.',
+        'location_photo_removed' => 'Fotografía de ubicación eliminada.',
         'items_assigned' => 'Objetos añadidos a la ubicación.',
         'item_created' => 'Objeto creado.',
         'item_updated' => 'Objeto actualizado.',
@@ -310,6 +319,7 @@ return [
         'capacity_slots' => 'capacidad',
         'sort_order' => 'orden',
         'photo_path' => 'fotografía',
+        'remove_photo' => 'eliminar fotografía',
         'last_reviewed_at' => 'última revisión',
         'icon' => 'icono',
         'color' => 'color',

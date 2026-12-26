@@ -1102,6 +1102,18 @@ return [
             'title' => 'ver QR de ubicación del inventario',
             'description' => 'Generar el código QR de una ubicación de almacenamiento',
         ],
+        'households.inventory.locations.photo.store' => [
+            'title' => 'subir fotografía de ubicación del inventario',
+            'description' => 'Subir o reemplazar la fotografía de una ubicación de almacenamiento',
+        ],
+        'households.inventory.locations.photo.destroy' => [
+            'title' => 'eliminar fotografía de ubicación del inventario',
+            'description' => 'Eliminar la fotografía de una ubicación de almacenamiento',
+        ],
+        'households.inventory.locations.photo.show' => [
+            'title' => 'ver fotografía de ubicación del inventario',
+            'description' => 'Ver la fotografía de una ubicación de almacenamiento',
+        ],
         'households.inventory.categories.index' => [
             'title' => 'listar categorías del inventario',
             'description' => 'Listar las categorías de inventario del hogar',

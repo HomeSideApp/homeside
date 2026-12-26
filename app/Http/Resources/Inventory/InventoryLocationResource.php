@@ -29,6 +29,7 @@ final class InventoryLocationResource extends JsonResource
                 : $this->children()->count();
         }
         $householdId = $this->household_id;
+        $hasPhoto = is_string($this->photo_path) && $this->photo_path !== '';
         $qrPayload = app(QrCodeGenerator::class)->locationPayload($this->qr_code);
 
         return [
@@ -46,6 +47,12 @@ final class InventoryLocationResource extends JsonResource
             'description' => $this->description,
             'capacity_slots' => $this->capacity_slots,
             'photo_path' => $this->photo_path,
+            'photo_url' => $hasPhoto ? $this->inventoryUrl($request, 'households.inventory.locations.photo.show', [
+                'household' => $householdId,
+                'location' => $this->id,
+            ], 'households/'.$householdId.'/inventory/locations/'.$this->id.'/photo') : null,
+            'has_photo' => $hasPhoto,
+            'tags' => $this->tags ?? [],
             'qr_code' => $this->qr_code,
             'qr_payload' => $qrPayload,
             'qr_url' => $this->inventoryUrl($request, 'households.inventory.locations.qr', [

@@ -103,6 +103,11 @@ return [
         'other' => 'Other',
     ],
 
+    'document_sources' => [
+        'economic_document' => 'Economic document',
+        'economic_transaction_attachment' => 'Transaction attachment',
+    ],
+
     'validation' => [
         'forbidden' => 'You do not have write access to this household inventory.',
         'scan_not_found' => 'No inventory item or location matches this code.',
@@ -191,6 +196,8 @@ return [
         'location_updated' => 'Location :name updated',
         'location_deleted' => 'Location :name deleted',
         'location_moved' => 'Location :name moved',
+        'location_photo_updated' => 'Photo updated for location :name',
+        'location_photo_removed' => 'Photo removed from location :name',
         'item_assigned_to_location' => ':item assigned to :location',
         'item_created' => 'Item :item created',
         'item_updated' => 'Item :item updated',
@@ -231,6 +238,8 @@ return [
         'location_updated' => 'Location updated.',
         'location_deleted' => 'Location deleted.',
         'location_moved' => 'Location moved.',
+        'location_photo_updated' => 'Location photo updated.',
+        'location_photo_removed' => 'Location photo removed.',
         'items_assigned' => 'Items added to the location.',
         'item_created' => 'Item created.',
         'item_updated' => 'Item updated.',
@@ -310,6 +319,7 @@ return [
         'capacity_slots' => 'capacity',
         'sort_order' => 'order',
         'photo_path' => 'photo',
+        'remove_photo' => 'remove photo',
         'last_reviewed_at' => 'last reviewed at',
         'icon' => 'icon',
         'color' => 'color',

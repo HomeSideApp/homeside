@@ -3,6 +3,7 @@
 namespace App\Services\Inventory;
 
 use App\Actions\Inventory\ListInventoryCategories;
+use App\Actions\Inventory\ListLinkableInventoryDocuments;
 use App\Enums\Inventory\InventoryLocationType;
 use App\Http\Resources\Households\HouseholdMemberResource;
 use App\Http\Resources\Inventory\InventoryCategoryResource;
@@ -165,6 +166,16 @@ final class InventoryWebProps
     }
 
     /**
+     * Household economic documents and transaction attachments available for linking.
+     *
+     * @return list<array{linked_document_type: string, linked_document_id: string, title: string, subtitle: string|null, mime: string|null, size: int|null, date: string|null}>
+     */
+    public function linkableDocuments(Household $household, User $user): array
+    {
+        return app(ListLinkableInventoryDocuments::class)->execute($household, $user);
+    }
+
+    /**
      * Recent household economic transactions for the linking picker.
      *
      * @return list<array{id: string, title: string, amount_minor: int, amount: string, currency: string, date: string|null}>
@@ -251,7 +262,7 @@ final class InventoryWebProps
     public function filters(Request $request): array
     {
         $state = $request->query('state', $request->query('lifecycle_status', 'active'));
-        $state = is_string($state) && in_array($state, ['active', 'archived', 'all', 'out_of_service', 'borrowed', 'low_stock'], true)
+        $state = is_string($state) && in_array($state, InventoryItemStateFilter::STATES, true)
             ? $state
             : 'active';
         $sort = $request->query('sort', 'created_at');
@@ -292,24 +303,7 @@ final class InventoryWebProps
             ->where('household_id', $household->id)
             ->with($this->itemRelations());
 
-        $state = $filters['state'];
-        if ($state === 'archived') {
-            $query->archived();
-        } elseif ($state === 'all') {
-            // no lifecycle filter
-        } elseif ($state === 'out_of_service') {
-            $query->active()->whereHas('incidents', fn (Builder $incidents): Builder => $incidents
-                ->where('status', 'open')
-                ->where('impact', 'out_of_service'));
-        } elseif ($state === 'borrowed') {
-            $query->active()->whereHas('loans', fn (Builder $loans): Builder => $loans
-                ->whereNull('returned_at')
-                ->whereColumn('returned_quantity', '<', 'quantity'));
-        } elseif ($state === 'low_stock') {
-            $query->active()->whereHas('restockRule', fn (Builder $rules): Builder => $rules->where('alerts_enabled', true));
-        } else {
-            $query->active();
-        }
+        app(InventoryItemStateFilter::class)->apply($query, $filters['state']);
 
         if ($filters['search'] !== '') {
             $search = '%'.$filters['search'].'%';

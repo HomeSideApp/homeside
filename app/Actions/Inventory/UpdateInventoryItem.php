@@ -135,32 +135,40 @@ final class UpdateInventoryItem
         float $lotsSum,
         array $existingLocationIds,
     ): void {
-        if ($targetLocationId !== null) {
-            $allAtTarget = $existingLocationIds !== [] && count($existingLocationIds) === 1 && $existingLocationIds[0] === $targetLocationId;
-            if ($existingLocationIds !== [] && ! $allAtTarget) {
-                $this->moveLocatedLots($item, $targetLocationId, $lotsSum);
+        $primaryLocationId = $existingLocationIds[0] ?? null;
+        $effectiveTarget = $targetLocationId ?? $primaryLocationId;
+
+        if ($effectiveTarget === null) {
+            if ($lotsSum > $newQuantity) {
+                throw ValidationException::withMessages([
+                    'quantity' => __('inventory.validation.quantity_below_located'),
+                ]);
             }
 
-            if ($existingLocationIds === [] && $newQuantity > 0) {
-                $this->lots->addToLocation($item, $targetLocationId, $newQuantity);
-            } elseif ($newQuantity > $oldQuantity) {
-                $this->lots->addToLocation($item, $targetLocationId, round($newQuantity - $oldQuantity, 2));
-            } elseif ($existingLocationIds === [] && $newQuantity <= 0) {
-                // no bulk to locate
-            } elseif ($allAtTarget && $newQuantity < $oldQuantity && $lotsSum > $newQuantity) {
-                $this->lots->consumeFromLots($item, round($lotsSum - $newQuantity, 2));
-            }
-        } elseif ($lotsSum > $newQuantity) {
-            throw ValidationException::withMessages([
-                'quantity' => __('inventory.validation.quantity_below_located'),
-            ]);
+            return;
         }
 
-        if ($targetLocationId !== null) {
-            $located = $this->lots->locatedBulk($item);
-            if ($located > $newQuantity + 0.0001) {
-                $this->lots->consumeFromLots($item, round($located - $newQuantity, 2));
+        $hasLots = $existingLocationIds !== [];
+
+        if ($hasLots && $effectiveTarget === $primaryLocationId) {
+            if ($newQuantity > $oldQuantity) {
+                $this->lots->addToLocation($item, $primaryLocationId, round($newQuantity - $oldQuantity, 2));
             }
+
+            return;
+        }
+
+        if (! $hasLots) {
+            if ($newQuantity > 0) {
+                $this->lots->addToLocation($item, $effectiveTarget, $newQuantity);
+            }
+
+            return;
+        }
+
+        $this->moveLocatedLots($item, $effectiveTarget, $lotsSum);
+        if ($newQuantity > $oldQuantity) {
+            $this->lots->addToLocation($item, $effectiveTarget, round($newQuantity - $oldQuantity, 2));
         }
     }
 

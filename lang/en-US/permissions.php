@@ -1102,6 +1102,18 @@ return [
             'title' => 'view inventory location QR',
             'description' => 'Generate the QR code of a storage location',
         ],
+        'households.inventory.locations.photo.store' => [
+            'title' => 'upload inventory location photo',
+            'description' => 'Upload or replace the photo of a storage location',
+        ],
+        'households.inventory.locations.photo.destroy' => [
+            'title' => 'delete inventory location photo',
+            'description' => 'Remove the photo of a storage location',
+        ],
+        'households.inventory.locations.photo.show' => [
+            'title' => 'view inventory location photo',
+            'description' => 'View the photo of a storage location',
+        ],
         'households.inventory.categories.index' => [
             'title' => 'list inventory categories',
             'description' => 'List the household inventory categories',

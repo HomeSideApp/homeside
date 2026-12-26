@@ -282,8 +282,12 @@ class InventoryWebPagesTest extends InventoryWebTestCase
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('inventory/Categories/Index')
                 ->where('household.id', $household->id)
-                ->has('categories', 1)
+                ->has('categories.data', 1)
+                ->where('categories.data.0.id', $category->id)
+                ->where('categories.meta.total', 1)
+                ->where('categories.meta.per_page', 10)
                 ->where('filters.search', '')
+                ->where('filters.per_page', 10)
                 ->where('can_manage', true)
                 ->where('can.admin', true)
             );
@@ -292,8 +296,8 @@ class InventoryWebPagesTest extends InventoryWebTestCase
             'household' => $household,
             'search' => 'Electr',
         ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
-            ->has('categories', 1)
-            ->where('categories.0.id', $category->id)
+            ->has('categories.data', 1)
+            ->where('categories.data.0.id', $category->id)
             ->where('filters.search', 'Electr')
         );
 
