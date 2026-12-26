@@ -53,6 +53,7 @@ import type {
     InventoryHousehold,
     InventoryItem,
     InventoryItemDetail,
+    InventoryLinkableDocument,
     InventoryLocation,
     InventoryMember,
     InventoryShoppingList,
@@ -69,6 +70,7 @@ const props = defineProps<{
     item: InventoryItemDetail | null;
     economic_transactions: InventoryEconomicTransaction[];
     shopping_lists: InventoryShoppingList[];
+    linkable_documents?: InventoryLinkableDocument[];
     can: InventoryCan;
 }>();
 
@@ -354,6 +356,27 @@ const selectedLocation = computed(
         null,
 );
 
+const initialLocationId = computed(
+    () =>
+        props.item?.primary_location?.id ??
+        props.item?.lots[0]?.location_id ??
+        '',
+);
+
+const hasMultipleLotLocations = computed(() => {
+    if (props.item === null) {
+        return false;
+    }
+
+    const locationIds = new Set(
+        (props.item.lots ?? [])
+            .map((lot) => lot.location_id)
+            .filter((locationId) => locationId !== ''),
+    );
+
+    return locationIds.size > 1;
+});
+
 const selectedLocationLabel = computed(() =>
     selectedLocation.value
         ? selectedLocation.value.breadcrumb_names.join(' > ')
@@ -520,7 +543,7 @@ function configureTransform(): void {
             instTx?.currency ??
             (data.currency.trim().toUpperCase() || null);
 
-        return {
+        const payload = {
             category_id: data.category_id || null,
             name: data.name.trim(),
             description: data.description.trim() || null,
@@ -588,8 +611,13 @@ function configureTransform(): void {
                 : null,
             notes: data.notes.trim() || null,
             last_reviewed_at: props.item?.last_reviewed_at ?? null,
-            location_id: data.location_id || null,
         };
+
+        if (!isEdit.value || data.location_id !== initialLocationId.value) {
+            return { ...payload, location_id: data.location_id || null };
+        }
+
+        return payload;
     });
 }
 
@@ -880,6 +908,13 @@ const errors = computed(
                             </span>
                         </button>
                         <InputError :message="form.errors.location_id" />
+                        <p
+                            v-if="hasMultipleLotLocations"
+                            class="font-caption text-caption text-muted-foreground"
+                            data-test="item-multi-location-hint"
+                        >
+                            {{ t('inventory.form.multiLocationHint') }}
+                        </p>
                     </div>
                     <div class="grid gap-1.5">
                         <Label for="item-owner">
@@ -1648,6 +1683,7 @@ const errors = computed(
                         :household-id="household.id"
                         :item-id="item.id"
                         :documents="item.documents"
+                        :linkable-documents="linkable_documents ?? []"
                         :can-manage="
                             can.manage_items &&
                             item.permissions.can_manage_documents

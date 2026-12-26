@@ -239,26 +239,28 @@ function selectLocation(location: InventoryLocation | null): void {
 }
 
 const categoryValue = computed(() => props.filters.category_id ?? '__all__');
-const stateValue = computed(() =>
-    props.filters.condition
-        ? `condition:${props.filters.condition}`
-        : props.filters.state,
-);
+const stateValue = computed(() => props.filters.state);
 
 const stateOptions = [
     { value: 'active', key: 'inventory.index.filters.allStates' },
-    { value: 'all', key: 'inventory.index.filters.allLifecycle' },
-    { value: 'archived', key: 'inventory.index.filters.archived' },
-    { value: 'out_of_service', key: 'inventory.index.filters.outOfService' },
-    { value: 'low_stock', key: 'inventory.index.filters.lowStock' },
-    { value: 'borrowed', key: 'inventory.index.filters.borrowed' },
-    { value: 'condition:new', key: 'inventory.index.filters.conditionNew' },
-    { value: 'condition:good', key: 'inventory.index.filters.conditionGood' },
-    { value: 'condition:fair', key: 'inventory.index.filters.conditionFair' },
+    { value: 'warranty_active', key: 'inventory.index.filters.warrantyActive' },
+    { value: 'warranty_soon', key: 'inventory.index.filters.warrantySoon' },
     {
-        value: 'condition:needs_repair',
-        key: 'inventory.index.filters.conditionNeedsRepair',
+        value: 'warranty_expired',
+        key: 'inventory.index.filters.warrantyExpired',
     },
+    {
+        value: 'maintenance_due',
+        key: 'inventory.index.filters.maintenanceDue',
+    },
+    {
+        value: 'maintenance_overdue',
+        key: 'inventory.index.filters.maintenanceOverdue',
+    },
+    { value: 'incidents', key: 'inventory.index.filters.incidents' },
+    { value: 'low_stock', key: 'inventory.index.filters.lowStock' },
+    { value: 'out_of_service', key: 'inventory.index.filters.outOfService' },
+    { value: 'borrowed', key: 'inventory.index.filters.borrowed' },
 ];
 
 function changeCategory(value: unknown): void {
@@ -271,22 +273,8 @@ function changeCategory(value: unknown): void {
 }
 
 function changeState(value: unknown): void {
-    const selected = String(value);
-
-    if (selected.startsWith('condition:')) {
-        applyFilters({
-            state: 'active',
-            condition: selected.slice('condition:'.length),
-            borrowed: undefined,
-            out_of_service: undefined,
-            page: undefined,
-        });
-
-        return;
-    }
-
     applyFilters({
-        state: selected,
+        state: String(value),
         condition: undefined,
         borrowed: undefined,
         out_of_service: undefined,

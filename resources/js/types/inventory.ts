@@ -48,6 +48,9 @@ export interface InventoryLocation {
     description: string | null;
     capacity_slots: number | null;
     photo_path: string | null;
+    photo_url: string | null;
+    has_photo: boolean;
+    tags: string[];
     qr_code: string;
     qr_payload: string;
     qr_url: string;
@@ -178,6 +181,22 @@ export interface InventoryCategory {
     items_count: number;
     created_at: string | null;
     updated_at: string | null;
+}
+
+export interface InventoryCategoryFilters {
+    search: string;
+    per_page: number;
+}
+
+export interface InventoryCategoriesPayload {
+    data: InventoryCategory[];
+    meta: PaginationMeta;
+    links: {
+        first: string | null;
+        last: string | null;
+        prev: string | null;
+        next: string | null;
+    };
 }
 
 export interface InventoryFilters {
@@ -586,6 +605,26 @@ export interface InventoryPersonalContact {
     name: string;
     email: string | null;
     phone: string | null;
+}
+
+export interface InventoryLoanStats {
+    active_count: number;
+    overdue_count: number;
+    returns_this_week: number;
+    completed_count: number;
+}
+
+export type InventoryLinkableDocumentType =
+    'economic_document' | 'economic_transaction_attachment';
+
+export interface InventoryLinkableDocument {
+    linked_document_type: InventoryLinkableDocumentType;
+    linked_document_id: string;
+    title: string;
+    subtitle: string | null;
+    mime: string | null;
+    size: number | null;
+    date: string | null;
 }
 
 export interface InventoryNewExpenseDraft {

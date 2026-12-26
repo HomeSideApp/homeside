@@ -7,6 +7,7 @@ import type {
     InventoryHousehold,
     InventoryItem,
     InventoryItemDetail,
+    InventoryLinkableDocument,
     InventoryLocation,
     InventoryMember,
     InventoryShoppingList,
@@ -21,6 +22,7 @@ defineProps<{
     item: InventoryItemDetail;
     economic_transactions: InventoryEconomicTransaction[];
     shopping_lists: InventoryShoppingList[];
+    linkable_documents: InventoryLinkableDocument[];
     can: InventoryCan;
 }>();
 </script>
@@ -35,6 +37,7 @@ defineProps<{
         :item="item"
         :economic_transactions="economic_transactions"
         :shopping_lists="shopping_lists"
+        :linkable_documents="linkable_documents"
         :can="can"
     />
 </template>

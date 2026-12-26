@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { ArrowUpRight, FolderPlus, MapPin, MoveRight } from '@lucide/vue';
+import { ArrowUpRight, FolderPlus, MapPin, MoveRight, Tag } from '@lucide/vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Badge } from '@/components/ui/badge';
@@ -79,8 +79,15 @@ const sublocationLabel = computed(() =>
 
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="flex min-w-0 items-center gap-3">
+                    <img
+                        v-if="location.photo_url"
+                        :src="location.photo_url"
+                        :alt="location.name"
+                        class="size-11 shrink-0 rounded-md border border-border object-cover"
+                    />
                     <span
-                        class="flex size-10 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground"
+                        v-else
+                        class="flex size-11 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground"
                     >
                         <component
                             :is="locationIcon(location.type)"
@@ -169,6 +176,21 @@ const sublocationLabel = computed(() =>
         >
             {{ location.description }}
         </p>
+
+        <div
+            v-if="location.tags && location.tags.length > 0"
+            class="flex flex-wrap gap-1.5"
+        >
+            <Badge
+                v-for="tag in location.tags"
+                :key="tag"
+                variant="secondary"
+                class="gap-1"
+            >
+                <Tag class="size-3" aria-hidden="true" />
+                {{ tag }}
+            </Badge>
+        </div>
 
         <div class="flex flex-col gap-2.5 border-t border-border pt-4">
             <div class="flex items-center justify-between gap-2">

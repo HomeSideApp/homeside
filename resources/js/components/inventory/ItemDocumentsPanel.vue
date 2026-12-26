@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
 import { FileText, Link2, Trash2, Upload } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
+import LinkExistingDocumentModal from '@/components/inventory/LinkExistingDocumentModal.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -28,16 +29,18 @@ import {
     inventoryItemUrl,
     inventoryUrl,
 } from '@/lib/inventory';
-import type { InventoryDocument } from '@/types';
+import type { InventoryDocument, InventoryLinkableDocument } from '@/types';
 
 const props = withDefaults(
     defineProps<{
         householdId: string;
         itemId: string;
         documents: InventoryDocument[];
+        linkableDocuments?: InventoryLinkableDocument[];
         canManage?: boolean;
     }>(),
     {
+        linkableDocuments: () => [],
         canManage: true,
     },
 );
@@ -51,10 +54,6 @@ const { t } = useI18n();
 const uploadUrl = computed(() =>
     inventoryItemUrl(props.householdId, props.itemId, 'documents'),
 );
-const linkUrl = computed(() =>
-    inventoryItemUrl(props.householdId, props.itemId, 'documents/link'),
-);
-
 const fileInput = ref<HTMLInputElement | null>(null);
 const selectedFile = ref<File | null>(null);
 const uploading = ref(false);
@@ -70,23 +69,6 @@ const uploadForm = useForm({
 
 const uploadErrors = computed(
     () => uploadForm.errors as unknown as Record<string, string | undefined>,
-);
-
-const linkForm = useForm({
-    linked_document_type: 'economic_document',
-    linked_document_id: '',
-    kind: 'other',
-    title: '',
-});
-
-watch(
-    () => linkOpen.value,
-    (open) => {
-        if (open) {
-            linkForm.reset();
-            linkForm.clearErrors();
-        }
-    },
 );
 
 function onFileChange(event: Event): void {
@@ -136,24 +118,6 @@ function submitUpload(): void {
             uploading.value = false;
         },
     });
-}
-
-function submitLink(): void {
-    linkForm.clearErrors();
-    linkForm
-        .transform(() => ({
-            linked_document_type: linkForm.linked_document_type,
-            linked_document_id: linkForm.linked_document_id.trim(),
-            kind: linkForm.kind,
-            title: linkForm.title.trim() || null,
-        }))
-        .post(linkUrl.value, {
-            preserveScroll: true,
-            onSuccess: () => {
-                linkOpen.value = false;
-                emit('saved');
-            },
-        });
 }
 
 function confirmDelete(): void {
@@ -327,136 +291,6 @@ function confirmDelete(): void {
             </li>
         </ul>
 
-        <Dialog v-model:open="linkOpen">
-            <DialogContent class="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>
-                        {{ t('inventory.documents.linkTitle') }}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {{ t('inventory.documents.linkDescription') }}
-                    </DialogDescription>
-                </DialogHeader>
-                <div class="grid gap-4">
-                    <div class="grid gap-1.5">
-                        <Label for="link-doc-type">
-                            {{ t('inventory.documents.linkType') }}
-                        </Label>
-                        <Select
-                            :model-value="linkForm.linked_document_type"
-                            @update:model-value="
-                                (value) =>
-                                    (linkForm.linked_document_type =
-                                        String(value))
-                            "
-                        >
-                            <SelectTrigger id="link-doc-type">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="economic_document">
-                                    {{
-                                        t(
-                                            'inventory.documents.linkTypeEconomicDocument',
-                                        )
-                                    }}
-                                </SelectItem>
-                                <SelectItem
-                                    value="economic_transaction_attachment"
-                                >
-                                    {{
-                                        t(
-                                            'inventory.documents.linkTypeAttachment',
-                                        )
-                                    }}
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <InputError
-                            :message="linkForm.errors.linked_document_type"
-                        />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="link-doc-id">
-                            {{ t('inventory.documents.linkId') }}
-                        </Label>
-                        <Input
-                            id="link-doc-id"
-                            v-model="linkForm.linked_document_id"
-                            :placeholder="
-                                t('inventory.documents.linkIdPlaceholder')
-                            "
-                        />
-                        <p
-                            class="font-caption text-caption text-muted-foreground"
-                        >
-                            {{ t('inventory.documents.linkIdHint') }}
-                        </p>
-                        <InputError
-                            :message="linkForm.errors.linked_document_id"
-                        />
-                    </div>
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div class="grid gap-1.5">
-                            <Label for="link-doc-kind">
-                                {{ t('inventory.documents.kind') }}
-                            </Label>
-                            <Select
-                                :model-value="linkForm.kind"
-                                @update:model-value="
-                                    (value) => (linkForm.kind = String(value))
-                                "
-                            >
-                                <SelectTrigger id="link-doc-kind">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        v-for="kind in INVENTORY_DOCUMENT_KINDS"
-                                        :key="kind"
-                                        :value="kind"
-                                    >
-                                        {{
-                                            t(`inventory.documentKinds.${kind}`)
-                                        }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div class="grid gap-1.5">
-                            <Label for="link-doc-title">
-                                {{ t('inventory.documents.title') }}
-                            </Label>
-                            <Input
-                                id="link-doc-title"
-                                v-model="linkForm.title"
-                                maxlength="255"
-                            />
-                        </div>
-                    </div>
-                </div>
-                <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        @click="linkOpen = false"
-                    >
-                        {{ t('common.actions.cancel') }}
-                    </Button>
-                    <Button
-                        type="button"
-                        :disabled="
-                            linkForm.processing ||
-                            linkForm.linked_document_id.trim() === ''
-                        "
-                        @click="submitLink"
-                    >
-                        {{ t('inventory.documents.linkSubmit') }}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-
         <Dialog
             :open="pendingDelete !== null"
             @update:open="(open) => !open && (pendingDelete = null)"
@@ -497,5 +331,13 @@ function confirmDelete(): void {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        <LinkExistingDocumentModal
+            v-model:open="linkOpen"
+            :household-id="householdId"
+            :item-id="itemId"
+            :candidates="linkableDocuments"
+            :existing-documents="documents"
+            @linked="emit('saved')"
+        />
     </div>
 </template>

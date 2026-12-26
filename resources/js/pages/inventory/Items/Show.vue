@@ -54,6 +54,7 @@ import type {
     InventoryIncident,
     InventoryItem,
     InventoryItemDetail,
+    InventoryLinkableDocument,
     InventoryLocation,
     InventoryMember,
     InventoryQr,
@@ -69,6 +70,7 @@ const props = defineProps<{
     item: InventoryItemDetail;
     economic_transactions: InventoryEconomicTransaction[];
     shopping_lists: InventoryShoppingList[];
+    linkable_documents: InventoryLinkableDocument[];
     can: InventoryCan;
     qr_url: string;
     qr: InventoryQr;
@@ -1938,6 +1940,7 @@ function roleLabel(role: string): string {
                             :household-id="household.id"
                             :item-id="item.id"
                             :documents="item.documents"
+                            :linkable-documents="linkable_documents"
                             :can-manage="canManageDocuments"
                         />
                     </section>

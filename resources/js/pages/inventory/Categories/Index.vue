@@ -3,7 +3,7 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { Pencil, Plus, Trash2 } from '@lucide/vue';
 import { createColumnHelper } from '@tanstack/vue-table';
 import type { ColumnDef } from '@tanstack/vue-table';
-import { computed, h, ref, watch } from 'vue';
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import IconAction from '@/components/admin/IconAction.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -29,6 +29,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import {
     INVENTORY_CATEGORY_COLORS,
     INVENTORY_CATEGORY_ICONS,
@@ -38,7 +39,9 @@ import {
 } from '@/lib/inventory';
 import type {
     InventoryCan,
+    InventoryCategoriesPayload,
     InventoryCategory,
+    InventoryCategoryFilters,
     InventoryHousehold,
 } from '@/types';
 
@@ -46,10 +49,10 @@ const NONE_VALUE = '__none__';
 
 const props = defineProps<{
     household: InventoryHousehold;
-    categories: InventoryCategory[];
+    categories: InventoryCategoriesPayload;
     can_manage: boolean;
     can: InventoryCan;
-    filters: { search: string };
+    filters: InventoryCategoryFilters;
 }>();
 
 const { t } = useI18n();
@@ -86,14 +89,46 @@ const colorOptions = INVENTORY_CATEGORY_COLORS.map((color) => ({
     label: color,
 }));
 
-const pagination = computed(() => ({
-    current_page: 1,
-    last_page: 1,
-    per_page: Math.max(props.categories.length, 1),
-    total: props.categories.length,
-    from: props.categories.length > 0 ? 1 : null,
-    to: props.categories.length > 0 ? props.categories.length : null,
-}));
+const pagination = computed(() => props.categories.meta);
+const tableFilters = computed(() => ({ search: props.filters.search ?? '' }));
+const perPageOptions = [10, 20, 30, 50] as const;
+const loading = ref(false);
+let removeStartListener: (() => void) | undefined;
+let removeFinishListener: (() => void) | undefined;
+
+onMounted(() => {
+    removeStartListener = router.on('start', () => {
+        loading.value = true;
+    });
+    removeFinishListener = router.on('finish', () => {
+        loading.value = false;
+    });
+});
+
+onBeforeUnmount(() => {
+    removeStartListener?.();
+    removeFinishListener?.();
+});
+
+function changePerPage(value: unknown): void {
+    const perPage = Number(value);
+
+    if (!Number.isFinite(perPage) || perPage <= 0) {
+        return;
+    }
+
+    const query: Record<string, string> = { per_page: String(perPage) };
+
+    if (props.filters.search) {
+        query.search = props.filters.search;
+    }
+
+    router.get(inventoryUrl(props.household.id, 'categories'), query, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+}
 
 const columnHelper = createColumnHelper<any, InventoryCategory>();
 
@@ -355,7 +390,7 @@ function confirmDelete(): void {
                     >
                         {{
                             t('inventory.categories.count', {
-                                count: categories.length,
+                                count: categories.meta.total,
                             })
                         }}
                     </Badge>
@@ -381,17 +416,54 @@ function confirmDelete(): void {
         <main
             class="mx-auto flex w-full max-w-content-max flex-col gap-5 px-4 py-6 sm:px-8"
         >
-            <DataTable
-                :columns="columns"
-                :data="categories"
-                :pagination="pagination"
-                :filters="filters"
-                compact
-                :show-page-size="false"
-                :search-placeholder="
-                    t('inventory.categories.searchPlaceholder')
-                "
-            />
+            <div class="relative">
+                <DataTable
+                    :columns="columns"
+                    :data="categories.data"
+                    :pagination="pagination"
+                    :filters="tableFilters"
+                    compact
+                    :show-page-size="false"
+                    :search-placeholder="
+                        t('inventory.categories.searchPlaceholder')
+                    "
+                >
+                    <template #filters-end>
+                        <Select
+                            :model-value="`${filters.per_page}`"
+                            @update:model-value="changePerPage"
+                        >
+                            <SelectTrigger
+                                size="sm"
+                                class="h-8 w-32 px-2.5 font-caption text-caption"
+                                :aria-label="t('common.pagination.rowsPerPage')"
+                            >
+                                <SelectValue
+                                    :placeholder="`${filters.per_page} / ${t('common.pagination.rowsPerPageShort')}`"
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="size in perPageOptions"
+                                    :key="size"
+                                    :value="`${size}`"
+                                >
+                                    {{ size }} /
+                                    {{
+                                        t('common.pagination.rowsPerPageShort')
+                                    }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </template>
+                </DataTable>
+                <div
+                    v-if="loading"
+                    class="pointer-events-none absolute inset-0 flex items-start justify-center rounded-lg bg-background/40 pt-24"
+                >
+                    <Spinner size="md" />
+                </div>
+            </div>
         </main>
     </div>
 

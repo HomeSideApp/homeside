@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import { computed, watch } from 'vue';
+import { ImagePlus, Tag, X } from '@lucide/vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -59,14 +61,108 @@ const updateUrl = computed(() =>
         : '',
 );
 
-const form = useForm('post', storeUrl.value, {
+interface LocationFormData {
+    parent_id: string;
+    name: string;
+    type: string;
+    custom_type: string;
+    description: string;
+    capacity_slots: string;
+    tags: string[];
+    photo: File | null;
+    remove_photo: boolean;
+}
+
+const form = useForm<LocationFormData>('post', storeUrl.value, {
     parent_id: '',
     name: '',
     type: 'box',
     custom_type: '',
     description: '',
     capacity_slots: '',
+    tags: [],
+    photo: null,
+    remove_photo: false,
 });
+
+const photoInput = ref<HTMLInputElement | null>(null);
+const photoPreview = ref<string | null>(null);
+const tagInput = ref('');
+
+const existingPhotoUrl = computed(() => props.location?.photo_url ?? null);
+const shownPhotoUrl = computed(
+    () =>
+        photoPreview.value ??
+        (form.remove_photo ? null : existingPhotoUrl.value),
+);
+
+function clearPhotoPreview(): void {
+    if (photoPreview.value?.startsWith('blob:')) {
+        URL.revokeObjectURL(photoPreview.value);
+    }
+
+    photoPreview.value = null;
+}
+
+function onPhotoChange(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
+
+    if (!file) {
+        return;
+    }
+
+    clearPhotoPreview();
+    form.photo = file;
+    form.remove_photo = false;
+    photoPreview.value = URL.createObjectURL(file);
+    form.validateFiles().validate('photo');
+}
+
+function removePhoto(): void {
+    clearPhotoPreview();
+    form.photo = null;
+    form.remove_photo = Boolean(
+        props.location?.has_photo || props.location?.photo_url,
+    );
+
+    if (photoInput.value) {
+        photoInput.value.value = '';
+    }
+
+    form.clearErrors('photo');
+    form.validate('remove_photo');
+}
+
+function addTag(): void {
+    const raw = tagInput.value.trim();
+
+    if (raw === '') {
+        return;
+    }
+
+    const parts = raw
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part !== '');
+
+    for (const tag of parts) {
+        if (
+            tag.length <= 40 &&
+            !form.tags.includes(tag) &&
+            form.tags.length < 30
+        ) {
+            form.tags = [...form.tags, tag];
+        }
+    }
+
+    tagInput.value = '';
+    form.clearErrors('tags');
+}
+
+function removeTag(tag: string): void {
+    form.tags = form.tags.filter((existing) => existing !== tag);
+    form.clearErrors('tags');
+}
 
 function syncValidationEndpoint(): void {
     if (editing.value && updateUrl.value) {
@@ -79,35 +175,38 @@ function syncValidationEndpoint(): void {
 }
 
 function configureTransform(): void {
-    if (props.location) {
-        form.transform(() => ({
-            name: form.name.trim(),
-            type: form.type,
+    form.transform((data) => {
+        const common = {
+            name: data.name.trim(),
+            type: data.type,
             custom_type:
-                form.type === 'custom' ? form.custom_type.trim() || null : null,
-            description: form.description.trim() || null,
+                data.type === 'custom' ? data.custom_type.trim() || null : null,
+            description: data.description.trim() || null,
             capacity_slots:
-                form.capacity_slots === '' ? null : Number(form.capacity_slots),
-        }));
+                data.capacity_slots === '' ? null : Number(data.capacity_slots),
+            tags: data.tags,
+            photo: data.photo,
+            remove_photo: data.remove_photo,
+        };
 
-        return;
-    }
+        if (props.location) {
+            return { ...common, _method: 'put' };
+        }
 
-    form.transform(() => ({
-        parent_id: form.parent_id,
-        name: form.name.trim(),
-        type: form.type,
-        custom_type:
-            form.type === 'custom' ? form.custom_type.trim() || null : null,
-        description: form.description.trim() || null,
-        capacity_slots:
-            form.capacity_slots === '' ? null : Number(form.capacity_slots),
-    }));
+        return { ...common, parent_id: data.parent_id };
+    });
 }
 
 function resetForm(): void {
+    clearPhotoPreview();
     form.clearErrors();
     syncValidationEndpoint();
+    form.photo = null;
+    form.remove_photo = false;
+
+    if (photoInput.value) {
+        photoInput.value.value = '';
+    }
 
     if (props.location) {
         form.parent_id =
@@ -120,6 +219,7 @@ function resetForm(): void {
             props.location.capacity_slots === null
                 ? ''
                 : String(props.location.capacity_slots);
+        form.tags = [...(props.location.tags ?? [])];
     } else {
         form.parent_id =
             props.parentId ??
@@ -131,8 +231,10 @@ function resetForm(): void {
         form.custom_type = '';
         form.description = '';
         form.capacity_slots = '';
+        form.tags = [];
     }
 
+    tagInput.value = '';
     configureTransform();
 }
 
@@ -145,6 +247,8 @@ watch(
     },
     { immediate: true },
 );
+
+onBeforeUnmount(clearPhotoPreview);
 
 const parentOptions = computed(() =>
     props.locations.filter((location) => location.id !== props.location?.id),
@@ -187,25 +291,22 @@ function submit(): void {
     form.clearErrors();
     configureTransform();
 
-    if (editing.value) {
-        form.put(updateUrl.value, {
-            preserveScroll: true,
-            onSuccess: () => {
-                emit('saved');
-                close();
-            },
-        });
-
-        return;
-    }
-
-    form.post(storeUrl.value, {
+    const options = {
+        forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
             emit('saved');
             close();
         },
-    });
+    };
+
+    if (editing.value) {
+        form.post(updateUrl.value, options);
+
+        return;
+    }
+
+    form.post(storeUrl.value, options);
 }
 </script>
 
@@ -405,6 +506,111 @@ function submit(): void {
                         "
                     />
                     <InputError :message="form.errors.capacity_slots" />
+                </div>
+
+                <div class="grid gap-1.5">
+                    <Label for="location-tags">
+                        {{ t('inventory.locationForm.tags') }}
+                    </Label>
+                    <div
+                        class="flex min-h-10 flex-wrap items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1.5"
+                    >
+                        <Badge
+                            v-for="tag in form.tags"
+                            :key="tag"
+                            variant="secondary"
+                            class="gap-1"
+                        >
+                            <Tag class="size-3" aria-hidden="true" />
+                            {{ tag }}
+                            <button
+                                type="button"
+                                class="rounded-full hover:text-destructive"
+                                :aria-label="
+                                    t('inventory.locationForm.removeTag', {
+                                        tag,
+                                    })
+                                "
+                                @click="removeTag(tag)"
+                            >
+                                <X class="size-3" aria-hidden="true" />
+                            </button>
+                        </Badge>
+                        <input
+                            id="location-tags"
+                            v-model="tagInput"
+                            class="min-w-24 flex-1 bg-transparent px-1 py-1 font-body text-body-sm text-foreground outline-none"
+                            :placeholder="
+                                t('inventory.locationForm.tagsPlaceholder')
+                            "
+                            @keydown.enter.prevent="addTag"
+                            @blur="addTag"
+                        />
+                    </div>
+                    <p class="font-caption text-caption text-muted-foreground">
+                        {{ t('inventory.locationForm.tagsHint') }}
+                    </p>
+                    <InputError :message="form.errors.tags" />
+                </div>
+
+                <div class="grid gap-1.5">
+                    <Label>{{ t('inventory.locationForm.photo') }}</Label>
+                    <input
+                        ref="photoInput"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        class="sr-only"
+                        @change="onPhotoChange"
+                    />
+                    <div class="flex flex-wrap items-start gap-3">
+                        <img
+                            v-if="shownPhotoUrl"
+                            :src="shownPhotoUrl"
+                            :alt="t('inventory.locationForm.photoAlt')"
+                            class="h-28 w-40 rounded-md border border-border object-cover"
+                        />
+                        <div
+                            v-else
+                            class="flex h-28 w-40 items-center justify-center rounded-md border border-dashed border-border bg-secondary/30 text-muted-foreground"
+                        >
+                            <ImagePlus class="size-6" aria-hidden="true" />
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                @click="photoInput?.click()"
+                            >
+                                <ImagePlus aria-hidden="true" />
+                                {{
+                                    shownPhotoUrl
+                                        ? t(
+                                              'inventory.locationForm.changePhoto',
+                                          )
+                                        : t(
+                                              'inventory.locationForm.choosePhoto',
+                                          )
+                                }}
+                            </Button>
+                            <Button
+                                v-if="shownPhotoUrl"
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                @click="removePhoto"
+                            >
+                                <X aria-hidden="true" />
+                                {{ t('inventory.locationForm.removePhoto') }}
+                            </Button>
+                        </div>
+                    </div>
+                    <p class="font-caption text-caption text-muted-foreground">
+                        {{ t('inventory.locationForm.photoHint') }}
+                    </p>
+                    <InputError
+                        :message="form.errors.photo ?? form.errors.remove_photo"
+                    />
                 </div>
 
                 <div

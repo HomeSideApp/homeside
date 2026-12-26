@@ -34,6 +34,7 @@ import type {
     InventoryHousehold,
     InventoryItem,
     InventoryLoan,
+    InventoryLoanStats,
     InventoryPersonalContact,
 } from '@/types';
 
@@ -43,6 +44,7 @@ const props = defineProps<{
     recent_returns: InventoryLoan[];
     loanable_items: InventoryItem[];
     contacts: InventoryPersonalContact[];
+    stats: InventoryLoanStats;
     can: InventoryCan;
 }>();
 
@@ -55,18 +57,6 @@ const returnOpen = ref(false);
 const returnLoan = ref<InventoryLoan | null>(null);
 
 const inventoryUrlValue = computed(() => inventoryUrl(props.household.id));
-
-const returnsThisWeek = computed(() => {
-    const threshold = Date.now() - 7 * 24 * 60 * 60 * 1000;
-
-    return props.recent_returns.filter((loan) => {
-        if (!loan.returned_at) {
-            return false;
-        }
-
-        return new Date(loan.returned_at).getTime() >= threshold;
-    }).length;
-});
 
 onMounted(() => {
     const query = page.url.split('?')[1] ?? '';
@@ -161,7 +151,17 @@ function quantityLabel(loan: InventoryLoan): string {
                     <span
                         class="font-headline text-headline-lg text-foreground"
                     >
-                        {{ active_loans.length }}
+                        {{ stats.active_count }}
+                    </span>
+                    <span
+                        v-if="stats.overdue_count > 0"
+                        class="font-caption text-caption text-destructive"
+                    >
+                        {{
+                            t('inventory.loans.kpis.overdueSub', {
+                                count: stats.overdue_count,
+                            })
+                        }}
                     </span>
                 </div>
                 <div
@@ -175,7 +175,7 @@ function quantityLabel(loan: InventoryLoan): string {
                     <span
                         class="font-headline text-headline-lg text-foreground"
                     >
-                        {{ returnsThisWeek }}
+                        {{ stats.returns_this_week }}
                     </span>
                 </div>
                 <div
@@ -189,7 +189,7 @@ function quantityLabel(loan: InventoryLoan): string {
                     <span
                         class="font-headline text-headline-lg text-foreground"
                     >
-                        {{ recent_returns.length }}
+                        {{ stats.completed_count }}
                     </span>
                 </div>
             </div>

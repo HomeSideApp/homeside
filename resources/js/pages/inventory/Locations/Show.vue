@@ -10,6 +10,7 @@ import {
     Plus,
     Printer,
     QrCode,
+    Tag,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -238,8 +239,15 @@ const createItemUrl = computed(
                 class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
             >
                 <div class="flex min-w-0 items-center gap-3">
+                    <img
+                        v-if="location.photo_url"
+                        :src="location.photo_url"
+                        :alt="location.name"
+                        class="size-12 shrink-0 rounded-md border border-border object-cover"
+                    />
                     <span
-                        class="flex size-10 shrink-0 items-center justify-center rounded-md bg-secondary text-primary"
+                        v-else
+                        class="flex size-12 shrink-0 items-center justify-center rounded-md bg-secondary text-primary"
                     >
                         <component
                             :is="locationIcon(location.type)"
@@ -410,17 +418,33 @@ const createItemUrl = computed(
                             </span>
                         </div>
                         <div
-                            class="flex items-center gap-3 rounded-lg border border-dashed border-border bg-secondary/30 p-4"
+                            class="flex items-center gap-3 rounded-lg border border-border bg-card p-4"
                         >
-                            <Image
-                                class="size-5 text-muted-foreground"
-                                aria-hidden="true"
+                            <img
+                                v-if="location.photo_url"
+                                :src="location.photo_url"
+                                :alt="location.name"
+                                class="size-14 shrink-0 rounded-md border border-border object-cover"
                             />
                             <span
-                                class="font-caption text-caption text-muted-foreground"
+                                v-else
+                                class="flex size-14 shrink-0 items-center justify-center rounded-md border border-dashed border-border bg-secondary/30 text-muted-foreground"
                             >
-                                {{ t('inventory.detail.photoPlaceholder') }}
+                                <Image class="size-5" aria-hidden="true" />
                             </span>
+                            <div class="min-w-0">
+                                <p
+                                    class="font-caption text-caption text-muted-foreground"
+                                >
+                                    {{ t('inventory.detail.photoTitle') }}
+                                </p>
+                                <p
+                                    v-if="!location.photo_url"
+                                    class="font-caption text-caption text-muted-foreground"
+                                >
+                                    {{ t('inventory.detail.photoPlaceholder') }}
+                                </p>
+                            </div>
                         </div>
                     </div>
 
@@ -578,6 +602,36 @@ const createItemUrl = computed(
                                         )
                                     }}
                                 </p>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <span
+                                    class="font-caption text-caption text-muted-foreground"
+                                >
+                                    {{ t('inventory.detail.summary.tags') }}
+                                </span>
+                                <div
+                                    v-if="location.tags.length > 0"
+                                    class="flex flex-wrap gap-1.5"
+                                >
+                                    <Badge
+                                        v-for="tag in location.tags"
+                                        :key="tag"
+                                        variant="secondary"
+                                        class="gap-1"
+                                    >
+                                        <Tag
+                                            class="size-3"
+                                            aria-hidden="true"
+                                        />
+                                        {{ tag }}
+                                    </Badge>
+                                </div>
+                                <span
+                                    v-else
+                                    class="font-body text-body-sm text-muted-foreground"
+                                >
+                                    {{ t('inventory.detail.summary.noTags') }}
+                                </span>
                             </div>
                             <dl class="grid gap-3 sm:grid-cols-2">
                                 <div class="flex flex-col gap-0.5">
