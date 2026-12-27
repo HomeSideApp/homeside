@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -182,13 +183,16 @@ function transactionLabel(transaction: InventoryEconomicTransaction): string {
                     <Label :for="`${newExpensePrefix}-date`">
                         {{ t('inventory.economyLink.expenseDate') }}
                     </Label>
-                    <Input
+                    <DatePicker
                         :id="`${newExpensePrefix}-date`"
                         :model-value="modelValue.new_expense.occurred_at"
-                        type="date"
+                        :aria-invalid="
+                            Boolean(
+                                errors[`${newExpensePrefix}.occurred_at`],
+                            ) || undefined
+                        "
                         @update:model-value="
-                            (value) =>
-                                updateNewExpense('occurred_at', String(value))
+                            (value) => updateNewExpense('occurred_at', value)
                         "
                     />
                     <InputError

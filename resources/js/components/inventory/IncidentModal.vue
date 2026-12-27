@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import EconomicLinkPicker from '@/components/inventory/EconomicLinkPicker.vue';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
     Dialog,
     DialogContent,
@@ -210,10 +211,12 @@ function submit(): void {
                         <Label for="incident-date">
                             {{ t('inventory.incidentModal.date') }}
                         </Label>
-                        <Input
+                        <DatePicker
                             id="incident-date"
                             v-model="form.occurred_at"
-                            type="date"
+                            :aria-invalid="
+                                Boolean(form.errors.occurred_at) || undefined
+                            "
                         />
                         <InputError :message="errors.occurred_at" />
                     </div>

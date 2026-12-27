@@ -22,6 +22,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { MultiSelect } from '@/components/ui/multi-select';
+import type { MultiSelectOption } from '@/components/ui/multi-select';
 import {
     Select,
     SelectContent,
@@ -31,29 +33,47 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import {
+    BLOCK_KEYS,
     INVENTORY_CATEGORY_COLORS,
     INVENTORY_CATEGORY_ICONS,
     INVENTORY_CATEGORY_KINDS,
     inventoryIcon,
-    inventoryUrl,
 } from '@/lib/inventory';
 import type {
-    InventoryCan,
     InventoryCategoriesPayload,
     InventoryCategory,
     InventoryCategoryFilters,
-    InventoryHousehold,
 } from '@/types';
 
 const NONE_VALUE = '__none__';
+const ADMIN_CATEGORIES_URL = '/admin/inventory-categories';
+
+interface CategoryFormData {
+    name: string;
+    kind: string;
+    icon: string;
+    color: string;
+    sort_order: string;
+    suggested_blocks: string[];
+}
 
 const props = defineProps<{
-    household: InventoryHousehold;
     categories: InventoryCategoriesPayload;
-    can_manage: boolean;
-    can: InventoryCan;
     filters: InventoryCategoryFilters;
+    can_manage: boolean;
 }>();
+
+defineOptions({
+    layout: {
+        breadcrumbs: [
+            { title: 'sidebar.admin', href: '/admin/users' },
+            {
+                title: 'sidebar.inventoryCategories',
+                href: '/admin/inventory-categories',
+            },
+        ],
+    },
+});
 
 const { t } = useI18n();
 
@@ -64,23 +84,19 @@ const deletingCategory = ref<InventoryCategory | null>(null);
 const deleting = ref(false);
 const deleteError = ref<string | null>(null);
 
-const storeUrl = inventoryUrl(props.household.id, 'categories');
-
-const form = useForm('post', storeUrl, {
+const form = useForm<CategoryFormData>('post', ADMIN_CATEGORIES_URL, {
     name: '',
     kind: 'object',
     icon: '',
     color: INVENTORY_CATEGORY_COLORS[0],
     sort_order: '0',
+    suggested_blocks: [],
 });
 
 const editing = computed(() => editingCategory.value !== null);
 const updateUrl = computed(() =>
     editingCategory.value
-        ? inventoryUrl(
-              props.household.id,
-              `categories/${editingCategory.value.id}`,
-          )
+        ? `${ADMIN_CATEGORIES_URL}/${editingCategory.value.id}`
         : '',
 );
 
@@ -88,6 +104,14 @@ const colorOptions = INVENTORY_CATEGORY_COLORS.map((color) => ({
     value: color,
     label: color,
 }));
+
+const blockOptions = computed<MultiSelectOption[]>(() =>
+    BLOCK_KEYS.map((key) => ({
+        value: key,
+        label: t(`inventory.form.blocks.${key}.title`),
+        description: t(`inventory.form.blocks.${key}.description`),
+    })),
+);
 
 const pagination = computed(() => props.categories.meta);
 const tableFilters = computed(() => ({ search: props.filters.search ?? '' }));
@@ -123,7 +147,7 @@ function changePerPage(value: unknown): void {
         query.search = props.filters.search;
     }
 
-    router.get(inventoryUrl(props.household.id, 'categories'), query, {
+    router.get(ADMIN_CATEGORIES_URL, query, {
         preserveState: true,
         preserveScroll: true,
         replace: true,
@@ -135,10 +159,10 @@ const columnHelper = createColumnHelper<any, InventoryCategory>();
 const columns = computed<ColumnDef<any, InventoryCategory, any>[]>(() => {
     const base: ColumnDef<any, InventoryCategory, any>[] = [
         columnHelper.accessor('name', {
-            header: () => t('inventory.categories.columns.name'),
+            header: () => t('admin.inventoryCategories.columns.name'),
             cell: ({ row }) => {
                 const category = row.original;
-                const color = category.color ?? 'var(--primary)';
+                const color = category.color || 'var(--primary)';
 
                 return h('div', { class: 'flex items-center gap-2.5' }, [
                     h(
@@ -157,18 +181,50 @@ const columns = computed<ColumnDef<any, InventoryCategory, any>[]>(() => {
                             }),
                         ],
                     ),
-                    h(
-                        'span',
-                        {
-                            class: 'max-w-[220px] truncate font-label text-label-md text-foreground',
-                        },
-                        category.name,
-                    ),
+                    h('div', { class: 'flex min-w-0 flex-col gap-0.5' }, [
+                        h(
+                            'div',
+                            {
+                                class: 'flex flex-wrap items-center gap-1.5',
+                            },
+                            [
+                                h(
+                                    'span',
+                                    {
+                                        class: 'max-w-[220px] truncate font-label text-label-md text-foreground',
+                                    },
+                                    category.name,
+                                ),
+                                ...(category.translation_key
+                                    ? [
+                                          h(
+                                              Badge,
+                                              {
+                                                  variant: 'secondary',
+                                                  class: 'text-xs',
+                                              },
+                                              () =>
+                                                  t(
+                                                      'admin.inventoryCategories.defaultBadge',
+                                                  ),
+                                          ),
+                                      ]
+                                    : []),
+                            ],
+                        ),
+                        h(
+                            'span',
+                            {
+                                class: 'truncate font-caption text-caption text-muted-foreground',
+                            },
+                            category.slug,
+                        ),
+                    ]),
                 ]);
             },
         }),
         columnHelper.accessor('kind_label', {
-            header: () => t('inventory.categories.columns.kind'),
+            header: () => t('admin.inventoryCategories.columns.kind'),
             cell: ({ row }) =>
                 h(
                     Badge,
@@ -176,16 +232,48 @@ const columns = computed<ColumnDef<any, InventoryCategory, any>[]>(() => {
                     () => row.original.kind_label,
                 ),
         }),
+        columnHelper.accessor('suggested_blocks', {
+            header: () =>
+                t('admin.inventoryCategories.columns.suggestedBlocks'),
+            cell: ({ row }) => {
+                const configured = row.original.suggested_blocks ?? [];
+                const blocks = BLOCK_KEYS.filter((key) =>
+                    configured.includes(key),
+                );
+
+                if (blocks.length === 0) {
+                    return h(
+                        'span',
+                        {
+                            class: 'font-caption text-caption text-muted-foreground',
+                        },
+                        t('admin.inventoryCategories.noSuggestedBlocks'),
+                    );
+                }
+
+                return h(
+                    'div',
+                    { class: 'flex flex-wrap gap-1' },
+                    blocks.map((key) =>
+                        h(
+                            Badge,
+                            { variant: 'secondary', class: 'text-xs' },
+                            () => t(`inventory.form.blocks.${key}.title`),
+                        ),
+                    ),
+                );
+            },
+        }),
         columnHelper.accessor('items_count', {
-            header: () => t('inventory.categories.columns.usage'),
+            header: () => t('admin.inventoryCategories.columns.usage'),
             cell: ({ row }) =>
                 h(
                     'span',
                     {
                         class: 'font-caption text-caption text-muted-foreground tabular-nums',
                     },
-                    t('inventory.categories.usage', {
-                        count: row.original.items_count,
+                    t('admin.inventoryCategories.usage', {
+                        count: row.original.items_count ?? 0,
                     }),
                 ),
         }),
@@ -203,7 +291,7 @@ const columns = computed<ColumnDef<any, InventoryCategory, any>[]>(() => {
                 h(
                     'div',
                     { class: 'text-right' },
-                    t('inventory.categories.columns.actions'),
+                    t('admin.inventoryCategories.columns.actions'),
                 ),
             cell: ({ row }) =>
                 h('div', { class: 'flex items-center justify-end gap-0.5' }, [
@@ -242,7 +330,7 @@ function syncValidation(): void {
         return;
     }
 
-    form.withPrecognition('post', storeUrl);
+    form.withPrecognition('post', ADMIN_CATEGORIES_URL);
 }
 
 function configureTransform(): void {
@@ -252,6 +340,9 @@ function configureTransform(): void {
         icon: form.icon === NONE_VALUE || form.icon === '' ? null : form.icon,
         color: form.color.trim() || null,
         sort_order: Number(form.sort_order || 0),
+        suggested_blocks: BLOCK_KEYS.filter((key) =>
+            form.suggested_blocks.includes(key),
+        ),
     }));
 }
 
@@ -266,12 +357,16 @@ function resetForm(): void {
         form.color =
             editingCategory.value.color ?? INVENTORY_CATEGORY_COLORS[0];
         form.sort_order = String(editingCategory.value.sort_order);
+        form.suggested_blocks = [
+            ...(editingCategory.value.suggested_blocks ?? []),
+        ];
     } else {
         form.name = '';
         form.kind = 'object';
         form.icon = '';
         form.color = INVENTORY_CATEGORY_COLORS[0];
         form.sort_order = '0';
+        form.suggested_blocks = [];
     }
 
     configureTransform();
@@ -327,7 +422,7 @@ function submit(): void {
         return;
     }
 
-    form.post(storeUrl, {
+    form.post(ADMIN_CATEGORIES_URL, {
         preserveScroll: true,
         onSuccess: () => cancelClose(),
     });
@@ -346,34 +441,28 @@ function confirmDelete(): void {
     deleting.value = true;
     deleteError.value = null;
 
-    router.delete(
-        inventoryUrl(
-            props.household.id,
-            `categories/${deletingCategory.value.id}`,
-        ),
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                deleting.value = false;
-                closeDelete();
-            },
-            onError: (errors) => {
-                deleting.value = false;
-                deleteError.value =
-                    errors.category ??
-                    errors.form ??
-                    t('inventory.categories.delete.errorFallback');
-            },
-            onFinish: () => {
-                deleting.value = false;
-            },
+    router.delete(`${ADMIN_CATEGORIES_URL}/${deletingCategory.value.id}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            deleting.value = false;
+            closeDelete();
         },
-    );
+        onError: (errors) => {
+            deleting.value = false;
+            deleteError.value =
+                errors.category ??
+                errors.form ??
+                t('admin.inventoryCategories.delete.errorFallback');
+        },
+        onFinish: () => {
+            deleting.value = false;
+        },
+    });
 }
 </script>
 
 <template>
-    <Head :title="t('inventory.categories.title')" />
+    <Head :title="t('admin.inventoryCategories.indexTitle')" />
 
     <div class="flex flex-col">
         <header
@@ -382,14 +471,14 @@ function confirmDelete(): void {
             <div class="min-w-0">
                 <div class="flex items-center gap-2.5">
                     <h1 class="font-headline text-headline-lg text-foreground">
-                        {{ t('inventory.categories.title') }}
+                        {{ t('admin.inventoryCategories.heading') }}
                     </h1>
                     <Badge
                         variant="secondary"
                         class="shrink-0 py-0.5 tabular-nums"
                     >
                         {{
-                            t('inventory.categories.count', {
+                            t('admin.inventoryCategories.count', {
                                 count: categories.meta.total,
                             })
                         }}
@@ -398,7 +487,7 @@ function confirmDelete(): void {
                 <p
                     class="font-body text-body-sm text-pretty text-muted-foreground"
                 >
-                    {{ t('inventory.categories.description') }}
+                    {{ t('admin.inventoryCategories.description') }}
                 </p>
             </div>
 
@@ -409,7 +498,7 @@ function confirmDelete(): void {
                 @click="openCreate"
             >
                 <Plus aria-hidden="true" />
-                {{ t('inventory.categories.create') }}
+                {{ t('admin.inventoryCategories.create') }}
             </Button>
         </header>
 
@@ -422,10 +511,11 @@ function confirmDelete(): void {
                     :data="categories.data"
                     :pagination="pagination"
                     :filters="tableFilters"
+                    :route-url="ADMIN_CATEGORIES_URL"
                     compact
                     :show-page-size="false"
                     :search-placeholder="
-                        t('inventory.categories.searchPlaceholder')
+                        t('admin.inventoryCategories.searchPlaceholder')
                     "
                 >
                     <template #filters-end>
@@ -482,36 +572,41 @@ function confirmDelete(): void {
                 <DialogTitle>
                     {{
                         editing
-                            ? t('inventory.categories.form.editTitle')
-                            : t('inventory.categories.form.createTitle')
+                            ? t('admin.inventoryCategories.form.editTitle')
+                            : t('admin.inventoryCategories.form.createTitle')
                     }}
                 </DialogTitle>
                 <DialogDescription>
-                    {{ t('inventory.categories.form.description') }}
+                    {{ t('admin.inventoryCategories.form.description') }}
                 </DialogDescription>
             </DialogHeader>
 
             <div class="grid gap-4">
                 <div class="grid gap-1.5">
-                    <Label for="category-name">
-                        {{ t('inventory.categories.form.name') }} *
+                    <Label for="inventory-category-name">
+                        {{ t('admin.inventoryCategories.form.name') }} *
                     </Label>
                     <Input
-                        id="category-name"
+                        id="inventory-category-name"
                         v-model="form.name"
                         maxlength="80"
                         :placeholder="
-                            t('inventory.categories.form.namePlaceholder')
+                            t('admin.inventoryCategories.form.namePlaceholder')
                         "
                         :aria-invalid="Boolean(form.errors.name) || undefined"
                         @blur="form.validate('name')"
                     />
+                    <p class="font-caption text-caption text-muted-foreground">
+                        {{
+                            t('admin.inventoryCategories.form.nameDefaultHint')
+                        }}
+                    </p>
                     <InputError :message="form.errors.name" />
                 </div>
 
                 <div class="grid gap-1.5">
-                    <Label for="category-kind">
-                        {{ t('inventory.categories.form.kind') }}
+                    <Label for="inventory-category-kind">
+                        {{ t('admin.inventoryCategories.form.kind') }}
                     </Label>
                     <Select
                         :model-value="form.kind"
@@ -522,7 +617,7 @@ function confirmDelete(): void {
                             }
                         "
                     >
-                        <SelectTrigger id="category-kind">
+                        <SelectTrigger id="inventory-category-kind">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -531,7 +626,9 @@ function confirmDelete(): void {
                                 :key="kind"
                                 :value="kind"
                             >
-                                {{ t(`inventory.categories.kinds.${kind}`) }}
+                                {{
+                                    t(`admin.inventoryCategories.kinds.${kind}`)
+                                }}
                             </SelectItem>
                         </SelectContent>
                     </Select>
@@ -539,8 +636,8 @@ function confirmDelete(): void {
                 </div>
 
                 <div class="grid gap-1.5">
-                    <Label for="category-icon">
-                        {{ t('inventory.categories.form.icon') }}
+                    <Label for="inventory-category-icon">
+                        {{ t('admin.inventoryCategories.form.icon') }}
                     </Label>
                     <div class="flex items-center gap-2">
                         <span
@@ -574,13 +671,18 @@ function confirmDelete(): void {
                                 }
                             "
                         >
-                            <SelectTrigger id="category-icon" class="flex-1">
+                            <SelectTrigger
+                                id="inventory-category-icon"
+                                class="flex-1"
+                            >
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem :value="NONE_VALUE">
                                     {{
-                                        t('inventory.categories.form.iconNone')
+                                        t(
+                                            'admin.inventoryCategories.form.iconNone',
+                                        )
                                     }}
                                 </SelectItem>
                                 <SelectItem
@@ -597,8 +699,8 @@ function confirmDelete(): void {
                 </div>
 
                 <div class="grid gap-1.5">
-                    <Label for="category-color">
-                        {{ t('inventory.categories.form.color') }}
+                    <Label for="inventory-category-color">
+                        {{ t('admin.inventoryCategories.form.color') }}
                     </Label>
                     <div class="flex flex-wrap items-center gap-3">
                         <ColorSwatchPicker
@@ -612,7 +714,7 @@ function confirmDelete(): void {
                             "
                         />
                         <Input
-                            id="category-color"
+                            id="inventory-category-color"
                             v-model="form.color"
                             class="h-9 w-28"
                             maxlength="20"
@@ -623,19 +725,54 @@ function confirmDelete(): void {
                 </div>
 
                 <div class="grid gap-1.5">
-                    <Label for="category-sort-order">
-                        {{ t('inventory.categories.form.sortOrder') }}
+                    <Label for="inventory-category-sort-order">
+                        {{ t('admin.inventoryCategories.form.sortOrder') }}
                     </Label>
                     <Input
-                        id="category-sort-order"
+                        id="inventory-category-sort-order"
                         v-model="form.sort_order"
                         type="number"
                         min="0"
                         :placeholder="
-                            t('inventory.categories.form.sortOrderPlaceholder')
+                            t(
+                                'admin.inventoryCategories.form.sortOrderPlaceholder',
+                            )
                         "
                     />
                     <InputError :message="form.errors.sort_order" />
+                </div>
+
+                <div class="grid gap-1.5">
+                    <Label for="inventory-category-suggested-blocks">
+                        {{
+                            t('admin.inventoryCategories.form.suggestedBlocks')
+                        }}
+                    </Label>
+                    <MultiSelect
+                        id="inventory-category-suggested-blocks"
+                        :model-value="form.suggested_blocks"
+                        :options="blockOptions"
+                        :placeholder="
+                            t(
+                                'admin.inventoryCategories.form.suggestedBlocksPlaceholder',
+                            )
+                        "
+                        :invalid="Boolean(form.errors.suggested_blocks)"
+                        @update:model-value="
+                            (value) => {
+                                form.suggested_blocks = value;
+                                form.validate('suggested_blocks');
+                            }
+                        "
+                    />
+                    <p class="font-caption text-caption text-muted-foreground">
+                        {{
+                            t(
+                                'admin.inventoryCategories.form.suggestedBlocksHint',
+                            )
+                        }}
+                    </p>
+                    <InputError :message="form.errors.suggested_blocks" />
                 </div>
             </div>
 
@@ -646,7 +783,7 @@ function confirmDelete(): void {
                     :disabled="form.processing"
                     @click="closeForm"
                 >
-                    {{ t('inventory.categories.form.cancel') }}
+                    {{ t('admin.inventoryCategories.form.cancel') }}
                 </Button>
                 <Button
                     type="button"
@@ -655,8 +792,8 @@ function confirmDelete(): void {
                 >
                     {{
                         form.processing
-                            ? t('inventory.categories.form.saving')
-                            : t('inventory.categories.form.save')
+                            ? t('admin.inventoryCategories.form.saving')
+                            : t('admin.inventoryCategories.form.save')
                     }}
                 </Button>
             </DialogFooter>
@@ -665,14 +802,14 @@ function confirmDelete(): void {
 
     <ConfirmDialog
         :open="deleteOpen"
-        :title="t('inventory.categories.delete.title')"
+        :title="t('admin.inventoryCategories.delete.title')"
         :description="
-            t('inventory.categories.delete.description', {
+            t('admin.inventoryCategories.delete.description', {
                 name: deletingCategory?.name ?? '',
             })
         "
-        :confirm-label="t('inventory.categories.delete.confirm')"
-        :cancel-label="t('inventory.categories.delete.cancel')"
+        :confirm-label="t('admin.inventoryCategories.delete.confirm')"
+        :cancel-label="t('admin.inventoryCategories.delete.cancel')"
         :processing="deleting"
         :error="deleteError"
         @update:open="

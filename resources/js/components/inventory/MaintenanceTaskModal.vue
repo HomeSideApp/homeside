@@ -4,6 +4,7 @@ import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
     Dialog,
     DialogContent,
@@ -29,21 +30,35 @@ import {
     INVENTORY_MAINTENANCE_FREQUENCIES,
     inventoryItemUrl,
 } from '@/lib/inventory';
-import type { InventoryMaintenanceTask, InventoryMember } from '@/types';
+import type {
+    InventoryMaintenanceTask,
+    InventoryMaintenanceTaskDraft,
+    InventoryMember,
+} from '@/types';
 
 const SHARED_VALUE = '__household__';
 
-const props = defineProps<{
-    open: boolean;
-    householdId: string;
-    itemId: string;
-    task: InventoryMaintenanceTask | null;
-    members: InventoryMember[];
-}>();
+const props = withDefaults(
+    defineProps<{
+        open: boolean;
+        householdId: string;
+        itemId: string;
+        task?: InventoryMaintenanceTask | null;
+        members: InventoryMember[];
+        draft?: boolean;
+        draftValue?: InventoryMaintenanceTaskDraft | null;
+    }>(),
+    {
+        task: null,
+        draft: false,
+        draftValue: null,
+    },
+);
 
 const emit = defineEmits<{
     'update:open': [value: boolean];
     saved: [];
+    draftSaved: [payload: InventoryMaintenanceTaskDraft];
 }>();
 
 const { t } = useI18n();
@@ -71,11 +86,13 @@ const errors = computed(
     () => form.errors as unknown as Record<string, string | undefined>,
 );
 
-const editing = computed(() => props.task !== null);
+const editing = computed(() =>
+    props.draft ? props.draftValue !== null : props.task !== null,
+);
 const isCustomFrequency = computed(() => form.frequency === 'custom');
 
 watch(
-    () => [props.open, props.task?.id] as const,
+    () => [props.open, props.task?.id, props.draftValue] as const,
     ([open]) => {
         if (!open) {
             return;
@@ -84,21 +101,23 @@ watch(
         form.reset();
         form.clearErrors();
 
-        if (props.task) {
-            form.name = props.task.name;
-            form.frequency = props.task.frequency;
+        const source = props.draft ? props.draftValue : props.task;
+
+        if (source) {
+            form.name = source.name;
+            form.frequency = source.frequency;
             form.interval_value =
-                props.task.interval_value !== null
-                    ? String(props.task.interval_value)
+                source.interval_value !== null
+                    ? String(source.interval_value)
                     : '';
-            form.interval_unit = props.task.interval_unit ?? 'month';
-            form.next_due_at = dateInputValue(props.task.next_due_at);
-            form.responsible_member_id = props.task.responsible_member_id ?? '';
+            form.interval_unit = source.interval_unit ?? 'month';
+            form.next_due_at = dateInputValue(source.next_due_at);
+            form.responsible_member_id = source.responsible_member_id ?? '';
             form.reminder_days_before = String(
-                props.task.reminder_days_before ?? 7,
+                source.reminder_days_before ?? 7,
             );
-            form.notes = props.task.notes ?? '';
-            form.is_active = props.task.is_active;
+            form.notes = source.notes ?? '';
+            form.is_active = source.is_active;
         }
     },
     { immediate: true },
@@ -108,9 +127,8 @@ function close(): void {
     emit('update:open', false);
 }
 
-function submit(): void {
-    form.clearErrors();
-    form.transform(() => ({
+function buildPayload(): InventoryMaintenanceTaskDraft {
+    return {
         name: form.name.trim(),
         frequency: form.frequency,
         interval_value: isCustomFrequency.value
@@ -122,6 +140,41 @@ function submit(): void {
         reminder_days_before: Number(form.reminder_days_before || 7),
         notes: form.notes.trim() || null,
         is_active: form.is_active,
+    };
+}
+
+function submit(): void {
+    form.clearErrors();
+
+    if (form.name.trim() === '') {
+        form.setError('name', t('inventory.maintenanceModal.nameRequired'));
+
+        return;
+    }
+
+    if (
+        isCustomFrequency.value &&
+        (form.interval_value === '' || Number(form.interval_value) < 1)
+    ) {
+        form.setError(
+            'interval_value',
+            t('inventory.maintenanceModal.intervalRequired'),
+        );
+
+        return;
+    }
+
+    const payload = buildPayload();
+
+    if (props.draft) {
+        emit('draftSaved', payload);
+        close();
+
+        return;
+    }
+
+    form.transform(() => ({
+        ...payload,
     }));
 
     const options = {
@@ -209,10 +262,12 @@ function submit(): void {
                         <Label for="maintenance-next-due">
                             {{ t('inventory.maintenanceModal.nextDueAt') }}
                         </Label>
-                        <Input
+                        <DatePicker
                             id="maintenance-next-due"
                             v-model="form.next_due_at"
-                            type="date"
+                            :aria-invalid="
+                                Boolean(errors.next_due_at) || undefined
+                            "
                         />
                         <InputError :message="errors.next_due_at" />
                     </div>

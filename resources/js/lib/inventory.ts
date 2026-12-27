@@ -168,6 +168,10 @@ export function inventoryLocationUrl(
     );
 }
 
+export function inventoryLoansUrl(householdId: string): string {
+    return inventoryUrl(householdId, 'loans');
+}
+
 export function numberOf(value: number | string | null | undefined): number {
     const parsed = Number(value);
 
@@ -384,6 +388,21 @@ export const INVENTORY_WARRANTY_STATUSES = [
     'expired',
     'inactive',
 ] as const;
+
+export const BLOCK_KEYS = [
+    'technical',
+    'acquisition',
+    'warranties',
+    'installation',
+    'documents',
+    'maintenance',
+    'components',
+    'consumables',
+    'restock',
+    'photos',
+] as const;
+
+export type InventoryBlockKey = (typeof BLOCK_KEYS)[number];
 
 export const INVENTORY_SUGGESTED_BLOCKS: Record<string, readonly string[]> = {
     object: [

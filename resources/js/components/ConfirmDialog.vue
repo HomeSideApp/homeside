@@ -2,7 +2,6 @@
 import { useI18n } from 'vue-i18n';
 import {
     AlertDialog,
-    AlertDialogAction,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
@@ -10,6 +9,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 
 defineOptions({ inheritAttrs: false });
 
@@ -62,15 +62,17 @@ const { t } = useI18n();
                 >
                     {{ cancelLabel ?? t('common.actions.cancel') }}
                 </AlertDialogCancel>
-                <AlertDialogAction
+                <Button
                     v-if="!hideConfirm"
                     v-bind="$attrs"
-                    class="h-10 bg-destructive px-4 text-destructive-foreground hover:bg-destructive hover:opacity-90"
+                    type="button"
+                    variant="destructive"
+                    class="h-10 px-4"
                     :disabled="processing"
                     @click="emit('confirm')"
                 >
                     {{ confirmLabel ?? t('common.actions.delete') }}
-                </AlertDialogAction>
+                </Button>
             </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>

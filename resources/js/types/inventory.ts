@@ -170,17 +170,16 @@ export interface InventoryItem {
 
 export interface InventoryCategory {
     id: string;
-    household_id: string;
+    translation_key: string | null;
     name: string;
     slug: string;
     icon: string | null;
-    color: string | null;
+    color: string;
     kind: string;
     kind_label: string;
+    suggested_blocks: string[] | null;
     sort_order: number;
-    items_count: number;
-    created_at: string | null;
-    updated_at: string | null;
+    items_count?: number;
 }
 
 export interface InventoryCategoryFilters {
@@ -637,4 +636,62 @@ export interface InventoryNewExpenseDraft {
 export interface InventoryEconomicLinkDraft {
     transaction_id: string;
     new_expense: InventoryNewExpenseDraft | null;
+}
+
+export interface InventoryWarrantyDraft {
+    name: string;
+    provider: string | null;
+    starts_at: string | null;
+    expires_at: string | null;
+    coverage_terms: string | null;
+    reminder_days_before: number;
+    is_active: boolean;
+    document_id: string | null;
+}
+
+export interface InventoryMaintenanceTaskDraft {
+    name: string;
+    frequency: string;
+    interval_value: number | null;
+    interval_unit: string | null;
+    next_due_at: string | null;
+    responsible_member_id: string | null;
+    reminder_days_before: number;
+    notes: string | null;
+    is_active: boolean;
+}
+
+export interface InventoryRestockRuleDraft {
+    min_quantity: number;
+    target_quantity: number | null;
+    warning_threshold: number | null;
+    default_shopping_list_id: string | null;
+    alerts_enabled: boolean;
+    auto_add_to_shopping_list: boolean;
+}
+
+export interface InventoryRelationDraft {
+    related_item_id: string;
+    type: string;
+    quantity: number | null;
+    replacement_interval_days: number | null;
+    notes: string | null;
+}
+
+export interface InventoryLinkedDocumentDraft {
+    linked_document_type: InventoryLinkableDocumentType;
+    linked_document_id: string;
+    kind: string;
+    title: string | null;
+}
+
+export interface InventoryPendingPhoto {
+    file: File;
+    previewUrl: string;
+}
+
+export interface InventoryPendingDocument {
+    file: File;
+    kind: string;
+    title: string;
 }

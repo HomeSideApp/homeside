@@ -4,6 +4,7 @@ import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
     Dialog,
     DialogContent,
@@ -24,7 +25,11 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { dateInputValue, inventoryItemUrl } from '@/lib/inventory';
-import type { InventoryDocument, InventoryWarranty } from '@/types';
+import type {
+    InventoryDocument,
+    InventoryWarranty,
+    InventoryWarrantyDraft,
+} from '@/types';
 
 const NONE_VALUE = '__none__';
 
@@ -33,17 +38,23 @@ const props = withDefaults(
         open: boolean;
         householdId: string;
         itemId: string;
-        warranty: InventoryWarranty | null;
+        warranty?: InventoryWarranty | null;
         documents?: InventoryDocument[];
+        draft?: boolean;
+        draftValue?: InventoryWarrantyDraft | null;
     }>(),
     {
+        warranty: null,
         documents: () => [],
+        draft: false,
+        draftValue: null,
     },
 );
 
 const emit = defineEmits<{
     'update:open': [value: boolean];
     saved: [];
+    draftSaved: [payload: InventoryWarrantyDraft];
 }>();
 
 const { t } = useI18n();
@@ -70,10 +81,12 @@ const errors = computed(
     () => form.errors as unknown as Record<string, string | undefined>,
 );
 
-const editing = computed(() => props.warranty !== null);
+const editing = computed(() =>
+    props.draft ? props.draftValue !== null : props.warranty !== null,
+);
 
 watch(
-    () => [props.open, props.warranty?.id] as const,
+    () => [props.open, props.warranty?.id, props.draftValue] as const,
     ([open]) => {
         if (!open) {
             return;
@@ -82,17 +95,19 @@ watch(
         form.reset();
         form.clearErrors();
 
-        if (props.warranty) {
-            form.name = props.warranty.name;
-            form.provider = props.warranty.provider ?? '';
-            form.starts_at = dateInputValue(props.warranty.starts_at);
-            form.expires_at = dateInputValue(props.warranty.expires_at);
-            form.coverage_terms = props.warranty.coverage_terms ?? '';
+        const source = props.draft ? props.draftValue : props.warranty;
+
+        if (source) {
+            form.name = source.name;
+            form.provider = source.provider ?? '';
+            form.starts_at = dateInputValue(source.starts_at);
+            form.expires_at = dateInputValue(source.expires_at);
+            form.coverage_terms = source.coverage_terms ?? '';
             form.reminder_days_before = String(
-                props.warranty.reminder_days_before ?? 30,
+                source.reminder_days_before ?? 30,
             );
-            form.is_active = props.warranty.is_active;
-            form.document_id = props.warranty.document_id ?? '';
+            form.is_active = source.is_active;
+            form.document_id = source.document_id ?? '';
         }
     },
     { immediate: true },
@@ -102,9 +117,8 @@ function close(): void {
     emit('update:open', false);
 }
 
-function submit(): void {
-    form.clearErrors();
-    form.transform(() => ({
+function buildPayload(): InventoryWarrantyDraft {
+    return {
         name: form.name.trim(),
         provider: form.provider.trim() || null,
         starts_at: form.starts_at || null,
@@ -113,6 +127,42 @@ function submit(): void {
         reminder_days_before: Number(form.reminder_days_before || 30),
         is_active: form.is_active,
         document_id: form.document_id || null,
+    };
+}
+
+function submit(): void {
+    form.clearErrors();
+
+    if (form.name.trim() === '') {
+        form.setError('name', t('inventory.warrantyModal.nameRequired'));
+
+        return;
+    }
+
+    if (
+        form.starts_at !== '' &&
+        form.expires_at !== '' &&
+        form.expires_at < form.starts_at
+    ) {
+        form.setError(
+            'expires_at',
+            t('inventory.warrantyModal.expiresBeforeStart'),
+        );
+
+        return;
+    }
+
+    const payload = buildPayload();
+
+    if (props.draft) {
+        emit('draftSaved', payload);
+        close();
+
+        return;
+    }
+
+    form.transform(() => ({
+        ...payload,
     }));
 
     const options = {
@@ -185,10 +235,13 @@ function submit(): void {
                         <Label for="warranty-starts-at">
                             {{ t('inventory.warrantyModal.startsAt') }}
                         </Label>
-                        <Input
+                        <DatePicker
                             id="warranty-starts-at"
                             v-model="form.starts_at"
-                            type="date"
+                            :max="form.expires_at || undefined"
+                            :aria-invalid="
+                                Boolean(errors.starts_at) || undefined
+                            "
                         />
                         <InputError :message="errors.starts_at" />
                     </div>
@@ -196,10 +249,13 @@ function submit(): void {
                         <Label for="warranty-expires-at">
                             {{ t('inventory.warrantyModal.expiresAt') }}
                         </Label>
-                        <Input
+                        <DatePicker
                             id="warranty-expires-at"
                             v-model="form.expires_at"
-                            type="date"
+                            :min="form.starts_at || undefined"
+                            :aria-invalid="
+                                Boolean(errors.expires_at) || undefined
+                            "
                         />
                         <InputError :message="errors.expires_at" />
                     </div>

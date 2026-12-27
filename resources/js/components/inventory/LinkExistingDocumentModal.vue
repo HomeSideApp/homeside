@@ -27,6 +27,7 @@ import type {
     InventoryDocument,
     InventoryLinkableDocument,
     InventoryLinkableDocumentType,
+    InventoryLinkedDocumentDraft,
 } from '@/types';
 
 const LINK_DOCUMENT_KINDS = [
@@ -41,24 +42,32 @@ const props = withDefaults(
     defineProps<{
         open: boolean;
         householdId: string;
-        itemId: string;
+        itemId?: string | null;
         candidates: InventoryLinkableDocument[];
         existingDocuments?: InventoryDocument[];
+        existingKeys?: string[];
+        draft?: boolean;
     }>(),
     {
+        itemId: null,
         existingDocuments: () => [],
+        existingKeys: () => [],
+        draft: false,
     },
 );
 
 const emit = defineEmits<{
     'update:open': [value: boolean];
     linked: [];
+    draftSelected: [payload: InventoryLinkedDocumentDraft];
 }>();
 
 const { t, locale } = useI18n();
 
 const linkUrl = computed(() =>
-    inventoryItemUrl(props.householdId, props.itemId, 'documents/link'),
+    props.itemId
+        ? inventoryItemUrl(props.householdId, props.itemId, 'documents/link')
+        : '',
 );
 
 const search = ref('');
@@ -95,7 +104,7 @@ function normalizeLinkedType(value: string | null | undefined): string | null {
 }
 
 const linkedKeys = computed(() => {
-    const keys = new Set<string>();
+    const keys = new Set<string>(props.existingKeys);
 
     for (const document of props.existingDocuments) {
         if (!document.linked_document_id) {
@@ -214,14 +223,22 @@ function submit(): void {
 
     linkForm.clearErrors();
     const candidate = selectedCandidate.value;
+    const payload: InventoryLinkedDocumentDraft = {
+        linked_document_type: candidate.linked_document_type,
+        linked_document_id: candidate.linked_document_id,
+        kind: linkForm.kind,
+        title: linkForm.title.trim() || null,
+    };
+
+    if (props.draft) {
+        emit('draftSelected', payload);
+        close();
+
+        return;
+    }
 
     linkForm
-        .transform(() => ({
-            linked_document_type: candidate.linked_document_type,
-            linked_document_id: candidate.linked_document_id,
-            kind: linkForm.kind,
-            title: linkForm.title.trim() || null,
-        }))
+        .transform(() => payload)
         .post(linkUrl.value, {
             preserveScroll: true,
             onSuccess: () => {

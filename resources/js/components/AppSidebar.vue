@@ -18,13 +18,13 @@ import {
     MessageSquare,
     Package,
     PiggyBank,
+    PackageSearch,
     ShieldCheck,
     Server,
     ShoppingCart,
     Tags,
     Users,
     Wallet,
-    Warehouse,
 } from '@lucide/vue';
 import type { LucideIcon } from '@lucide/vue';
 import { computed } from 'vue';
@@ -351,13 +351,6 @@ const mainNavItems = computed<NavItem[]>(() => [
                   module: 'inventory',
               },
               {
-                  title: t('sidebar.storage'),
-                  href: `/households/${activeHousehold.value.id}/inventory/storage`,
-                  icon: Warehouse,
-                  permission: 'households.inventory.storage.index',
-                  module: 'inventory',
-              },
-              {
                   title: t('sidebar.assistant'),
                   href: '/assistant',
                   icon: MessageSquare,
@@ -385,6 +378,7 @@ const mainNavItems = computed<NavItem[]>(() => [
             'admin.translations',
             'admin.registrations.manage-settings',
             'admin.registrations.view',
+            'admin.inventory-categories.index',
             'admin.saas.billing.view',
             'admin.saas.plans.manage',
             'admin.saas.grants.manage',
@@ -397,6 +391,12 @@ const mainNavItems = computed<NavItem[]>(() => [
                 href: adminTranslationsIndex(),
                 icon: Languages,
                 permission: 'admin.translations',
+            },
+            {
+                title: t('sidebar.inventoryCategories'),
+                href: '/admin/inventory-categories',
+                icon: PackageSearch,
+                permission: 'admin.inventory-categories.index',
             },
             {
                 title: t('sidebar.registrations'),

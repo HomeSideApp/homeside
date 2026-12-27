@@ -147,13 +147,6 @@ function relatedStock(relation: InventoryItemRelation): string {
         </div>
 
         <p
-            v-if="itemId === null && canManage"
-            class="rounded-md border border-dashed border-border px-3 py-2.5 font-caption text-caption text-muted-foreground"
-        >
-            {{ t('inventory.relations.saveFirst') }}
-        </p>
-
-        <p
             v-if="filteredRelations.length === 0"
             class="rounded-md border border-border px-3 py-4 text-center font-body text-body-sm text-muted-foreground"
         >
