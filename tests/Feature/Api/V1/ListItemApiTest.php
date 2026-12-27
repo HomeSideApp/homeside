@@ -132,6 +132,46 @@ class ListItemApiTest extends TestCase
         $this->assertTrue($response->json('data.quantity') == 5);
     }
 
+    public function test_user_can_rename_custom_item(): void
+    {
+        $item = ListItem::factory()->create([
+            'list_id' => $this->list->id,
+            'product_id' => null,
+            'custom_name' => 'Leche',
+        ]);
+
+        $response = $this->putJson(route('api.v1.households.lists.items.update', [$this->household, $this->list, $item]), [
+            'custom_name' => 'Leche desnatada',
+        ], ['Idempotency-Key' => 'rename-item']);
+
+        $response->assertOk()
+            ->assertJsonPath('data.custom_name', 'Leche desnatada');
+
+        $this->assertSame('Leche desnatada', $item->fresh()->custom_name);
+    }
+
+    public function test_user_can_clear_item_image(): void
+    {
+        Storage::fake('local');
+        $imagePath = UploadedFile::fake()->image('item.jpg')->store('list-items/'.$this->list->id, 'local');
+        $item = ListItem::factory()->create([
+            'list_id' => $this->list->id,
+            'image_url' => $imagePath,
+        ]);
+
+        Storage::disk('local')->assertExists($imagePath);
+
+        $response = $this->putJson(route('api.v1.households.lists.items.update', [$this->household, $this->list, $item]), [
+            'image_url' => null,
+        ], ['Idempotency-Key' => 'clear-item-image']);
+
+        $response->assertOk()
+            ->assertJsonPath('data.image_url', null);
+
+        $this->assertNull($item->fresh()->image_url);
+        Storage::disk('local')->assertMissing($imagePath);
+    }
+
     public function test_user_can_delete_item(): void
     {
         $item = ListItem::factory()->create(['list_id' => $this->list->id]);

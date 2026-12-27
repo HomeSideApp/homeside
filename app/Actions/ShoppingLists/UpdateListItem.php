@@ -32,13 +32,14 @@ final class UpdateListItem
                 ->store('list-items/'.$item->list_id, 'local');
 
             if ($path) {
-                if ($item->image_url && Storage::disk('local')->exists($item->image_url)) {
-                    Storage::disk('local')->delete($item->image_url);
-                }
+                $this->deleteStoredImage($item);
                 $data['image_url'] = $path;
             } else {
                 unset($data['image_url']);
             }
+        } elseif (array_key_exists('image_url', $data) && $data['image_url'] === null) {
+            $this->deleteStoredImage($item);
+            $data['image_url'] = null;
         }
 
         $wasChecked = (bool) $item->is_checked;
@@ -60,5 +61,15 @@ final class UpdateListItem
         $item->refresh();
 
         return $item->load('product.category', 'store', 'category', 'addedByUser');
+    }
+
+    /**
+     * Delete the image file currently stored for the item, if any.
+     */
+    private function deleteStoredImage(ListItem $item): void
+    {
+        if ($item->image_url && Storage::disk('local')->exists($item->image_url)) {
+            Storage::disk('local')->delete($item->image_url);
+        }
     }
 }

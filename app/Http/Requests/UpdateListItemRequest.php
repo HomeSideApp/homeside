@@ -22,6 +22,7 @@ class UpdateListItemRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'custom_name' => ['nullable', 'string', 'max:255'],
             'quantity' => ['sometimes', 'numeric', 'min:0.01'],
             'unit' => ['nullable', 'string', 'max:50'],
             'is_checked' => ['sometimes', 'boolean'],
