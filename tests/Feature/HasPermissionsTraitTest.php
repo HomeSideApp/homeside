@@ -44,7 +44,7 @@ class HasPermissionsTraitTest extends TestCase
         $user->roles()->attach([$editor->id, $reviewer->id]);
 
         $this->assertSame(
-            ['recipes.index', 'recipes.edit'],
+            ['recipes.edit', 'recipes.index'],
             $user->getPermissionRouteNames()->all(),
         );
         $this->assertSame(['editor', 'reviewer'], $user->getRoleNames()->all());

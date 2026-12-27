@@ -36,6 +36,7 @@ trait HasPermissionsTrait
             ->flatMap(fn (Role $role) => $role->permissions)
             ->pluck('route_name')
             ->unique()
+            ->sort()
             ->values();
         request()->attributes->set($key, $permissions);
 
@@ -50,6 +51,7 @@ trait HasPermissionsTrait
         return $this->roles()
             ->pluck('slug')
             ->unique()
+            ->sort()
             ->values();
     }
 }
