@@ -3421,6 +3421,7 @@ export default {
                 recipes: 'Recipes',
                 registrations: 'Registrations',
                 saas: 'SaaS',
+                inventory: 'Inventory',
             },
             items: {
                 'saas.plans.index': {
@@ -4336,6 +4337,244 @@ export default {
                 'jobs-monitor.show': {
                     title: 'view job run',
                     description: 'View details of a job run',
+                },
+                'economy.categories.index': {
+                    title: 'list economy categories',
+                    description: 'List the economy category catalogue',
+                },
+                'economy.crypto-assets.index': {
+                    title: 'list crypto assets',
+                    description: 'List the active crypto asset catalogue',
+                },
+                'economy.me.imports.allow-ai': {
+                    title: 'allow ai for personal economy imports',
+                    description:
+                        'Grant AI receipt consent and retry a private import',
+                },
+                'economy.me.reimbursements.paid': {
+                    title: 'mark personal reimbursement paid',
+                    description:
+                        'Mark a private external reimbursement as paid',
+                },
+                'households.economy.accounts.archive': {
+                    title: 'household economy accounts archive',
+                    description: 'Archive or restore household accounts',
+                },
+                'households.economy.accounts.create': {
+                    title: 'household economy accounts create',
+                    description: 'Create household accounts form',
+                },
+                'households.economy.accounts.destroy': {
+                    title: 'household economy accounts destroy',
+                    description: 'Delete household accounts',
+                },
+                'households.economy.accounts.edit': {
+                    title: 'household economy accounts edit',
+                    description: 'Edit household accounts form',
+                },
+                'households.economy.accounts.index': {
+                    title: 'household economy accounts index',
+                    description: 'View household accounts',
+                },
+                'households.economy.accounts.show': {
+                    title: 'household economy accounts show',
+                    description: 'View a household account',
+                },
+                'households.economy.accounts.store': {
+                    title: 'household economy accounts store',
+                    description: 'Create household accounts',
+                },
+                'households.economy.accounts.update': {
+                    title: 'household economy accounts update',
+                    description: 'Update household accounts',
+                },
+                'households.economy.payment-methods.destroy': {
+                    title: 'household payment methods destroy',
+                    description: 'Delete household-context payment methods',
+                },
+                'households.economy.payment-methods.index': {
+                    title: 'household payment methods index',
+                    description: 'View household-context payment methods',
+                },
+                'households.economy.payment-methods.store': {
+                    title: 'household payment methods store',
+                    description: 'Create household-context payment methods',
+                },
+                'households.economy.payment-methods.update': {
+                    title: 'household payment methods update',
+                    description: 'Update household-context payment methods',
+                },
+                'households.economy.reimbursements.paid': {
+                    title: 'mark household reimbursement paid',
+                    description:
+                        'Mark a household private reimbursement as paid',
+                },
+                'households.economy.settle.close': {
+                    title: 'close settlement cycle',
+                    description:
+                        'Close the open settlement cycle and start a new one',
+                },
+                'households.economy.settle.index': {
+                    title: 'view settlement page',
+                    description: 'View the household settlement page',
+                },
+                'households.economy.settle.payments.paid': {
+                    title: 'mark settlement payment paid',
+                    description: 'Mark a settlement payment as paid',
+                },
+                'households.economy.imports.allow-ai': {
+                    title: 'allow ai for household economy imports',
+                    description:
+                        'Grant AI receipt consent and retry a household import',
+                },
+                'households.inventory.index': {
+                    title: 'view household inventory',
+                    description:
+                        'View the household inventory and locations overview',
+                },
+                'households.inventory.storage.index': {
+                    title: 'view household storage',
+                    description:
+                        'View the household storage locations workspace',
+                },
+                'households.inventory.move': {
+                    title: 'move household inventory items',
+                    description: 'Move items or lots between storage locations',
+                },
+                'households.inventory.items.index': {
+                    title: 'list inventory items',
+                    description: 'List the household inventory items',
+                },
+                'households.inventory.items.create': {
+                    title: 'create inventory item form',
+                    description: 'Open the form to create an inventory item',
+                },
+                'households.inventory.items.store': {
+                    title: 'store inventory items',
+                    description: 'Create a new inventory item',
+                },
+                'households.inventory.items.show': {
+                    title: 'view inventory item',
+                    description: 'View an inventory item detail',
+                },
+                'households.inventory.items.edit': {
+                    title: 'edit inventory item',
+                    description: 'Open the form to edit an inventory item',
+                },
+                'households.inventory.items.update': {
+                    title: 'update inventory items',
+                    description: 'Update an existing inventory item',
+                },
+                'households.inventory.items.archive': {
+                    title: 'archive inventory items',
+                    description: 'Archive or retire an inventory item',
+                },
+                'households.inventory.items.move': {
+                    title: 'move inventory item',
+                    description: 'Move quantity lots of an inventory item',
+                },
+                'households.inventory.items.individualize': {
+                    title: 'individualize inventory items',
+                    description:
+                        'Create individualized units for an inventory item',
+                },
+                'households.inventory.items.stock': {
+                    title: 'adjust inventory stock',
+                    description:
+                        'Manually adjust the stock of an inventory item',
+                },
+                'households.inventory.items.qr': {
+                    title: 'view inventory item QR',
+                    description: 'Generate the QR code of an inventory item',
+                },
+                'households.inventory.locations.index': {
+                    title: 'list inventory locations',
+                    description: 'List the household storage locations',
+                },
+                'households.inventory.locations.create': {
+                    title: 'create inventory location form',
+                    description: 'Open the form to create a storage location',
+                },
+                'households.inventory.locations.store': {
+                    title: 'store inventory locations',
+                    description: 'Create a new storage location',
+                },
+                'households.inventory.locations.show': {
+                    title: 'view inventory location',
+                    description: 'View a storage location detail',
+                },
+                'households.inventory.locations.edit': {
+                    title: 'edit inventory location',
+                    description: 'Open the form to edit a storage location',
+                },
+                'households.inventory.locations.update': {
+                    title: 'update inventory locations',
+                    description: 'Update an existing storage location',
+                },
+                'households.inventory.locations.destroy': {
+                    title: 'delete inventory locations',
+                    description: 'Delete an empty storage location',
+                },
+                'households.inventory.locations.move': {
+                    title: 'move inventory location',
+                    description:
+                        'Move a storage location inside the location tree',
+                },
+                'households.inventory.locations.qr': {
+                    title: 'view inventory location QR',
+                    description: 'Generate the QR code of a storage location',
+                },
+                'households.inventory.locations.photo.store': {
+                    title: 'upload inventory location photo',
+                    description:
+                        'Upload or replace the photo of a storage location',
+                },
+                'households.inventory.locations.photo.destroy': {
+                    title: 'delete inventory location photo',
+                    description: 'Remove the photo of a storage location',
+                },
+                'households.inventory.locations.photo.show': {
+                    title: 'view inventory location photo',
+                    description: 'View the photo of a storage location',
+                },
+                'households.inventory.categories.index': {
+                    title: 'list inventory categories',
+                    description: 'List the household inventory categories',
+                },
+                'households.inventory.categories.store': {
+                    title: 'store inventory categories',
+                    description: 'Create a new inventory category',
+                },
+                'households.inventory.categories.update': {
+                    title: 'update inventory categories',
+                    description: 'Update an existing inventory category',
+                },
+                'households.inventory.categories.destroy': {
+                    title: 'delete inventory categories',
+                    description: 'Delete an inventory category',
+                },
+                'households.inventory.loans.index': {
+                    title: 'list inventory loans',
+                    description: 'List inventory loans and pending returns',
+                },
+                'households.inventory.loans.store': {
+                    title: 'store inventory loans',
+                    description: 'Register a new inventory loan',
+                },
+                'households.inventory.loans.return': {
+                    title: 'return inventory loans',
+                    description:
+                        'Register the partial or full return of a loan',
+                },
+                'households.inventory.scan': {
+                    title: 'scan inventory codes',
+                    description:
+                        'Resolve an inventory or location code from a QR scan',
+                },
+                'households.inventory.qr': {
+                    title: 'view inventory QR codes',
+                    description:
+                        'Generate QR codes for inventory items and locations',
                 },
             },
         },

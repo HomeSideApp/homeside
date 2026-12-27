@@ -3457,6 +3457,7 @@ export default {
                 recipes: 'Recetas',
                 registrations: 'Registros',
                 saas: 'SaaS',
+                inventory: 'Inventario',
             },
             items: {
                 'saas.plans.index': {
@@ -4372,6 +4373,262 @@ export default {
                 'jobs-monitor.show': {
                     title: 'Ver detalle de una ejecución de job',
                     description: 'Ver detalle de una ejecución de job',
+                },
+                'economy.categories.index': {
+                    title: 'Listar categorías de economía',
+                    description: 'Listar el catálogo de categorías de economía',
+                },
+                'economy.crypto-assets.index': {
+                    title: 'Listar activos cripto',
+                    description: 'Listar el catálogo de activos cripto activos',
+                },
+                'economy.me.imports.allow-ai': {
+                    title: 'Permitir IA en importaciones privadas',
+                    description:
+                        'Dar permiso de IA para tickets y reintentar una importación privada',
+                },
+                'economy.me.reimbursements.paid': {
+                    title: 'Marcar reembolso personal pagado',
+                    description:
+                        'Marcar como pagado un reembolso externo privado',
+                },
+                'households.economy.accounts.archive': {
+                    title: 'Archivar cuentas del hogar',
+                    description: 'Archivar o restaurar cuentas del hogar',
+                },
+                'households.economy.accounts.create': {
+                    title: 'Formulario crear cuenta del hogar',
+                    description: 'Formulario de creación de cuentas del hogar',
+                },
+                'households.economy.accounts.destroy': {
+                    title: 'Eliminar cuentas del hogar',
+                    description: 'Eliminar cuentas del hogar',
+                },
+                'households.economy.accounts.edit': {
+                    title: 'Formulario editar cuenta del hogar',
+                    description: 'Formulario de edición de cuentas del hogar',
+                },
+                'households.economy.accounts.index': {
+                    title: 'Ver cuentas del hogar',
+                    description: 'Ver cuentas del hogar',
+                },
+                'households.economy.accounts.show': {
+                    title: 'Ver cuenta del hogar',
+                    description: 'Ver una cuenta del hogar',
+                },
+                'households.economy.accounts.store': {
+                    title: 'Crear cuentas del hogar',
+                    description: 'Crear cuentas del hogar',
+                },
+                'households.economy.accounts.update': {
+                    title: 'Actualizar cuentas del hogar',
+                    description: 'Actualizar cuentas del hogar',
+                },
+                'households.economy.payment-methods.destroy': {
+                    title: 'Eliminar métodos de pago del contexto del hogar',
+                    description:
+                        'Eliminar métodos de pago del contexto del hogar',
+                },
+                'households.economy.payment-methods.index': {
+                    title: 'Ver métodos de pago del contexto del hogar',
+                    description: 'Ver métodos de pago del contexto del hogar',
+                },
+                'households.economy.payment-methods.store': {
+                    title: 'Crear métodos de pago del contexto del hogar',
+                    description: 'Crear métodos de pago del contexto del hogar',
+                },
+                'households.economy.payment-methods.update': {
+                    title: 'Actualizar métodos de pago del contexto del hogar',
+                    description:
+                        'Actualizar métodos de pago del contexto del hogar',
+                },
+                'households.economy.reimbursements.paid': {
+                    title: 'Marcar reembolso del hogar pagado',
+                    description:
+                        'Marcar como pagado un reembolso privado del hogar',
+                },
+                'households.economy.settle.close': {
+                    title: 'Cerrar ciclo de liquidación',
+                    description:
+                        'Cerrar el ciclo abierto de liquidación e iniciar uno nuevo',
+                },
+                'households.economy.settle.index': {
+                    title: 'Ver página de liquidación',
+                    description: 'Ver la página de liquidación del hogar',
+                },
+                'households.economy.settle.payments.paid': {
+                    title: 'Marcar pago de liquidación pagado',
+                    description: 'Marcar como pagado un pago de liquidación',
+                },
+                'households.economy.imports.allow-ai': {
+                    title: 'Permitir IA en importaciones del hogar',
+                    description:
+                        'Dar permiso de IA para tickets y reintentar una importación del hogar',
+                },
+                'households.inventory.index': {
+                    title: 'ver inventario del hogar',
+                    description:
+                        'Ver el inventario y las ubicaciones del hogar',
+                },
+                'households.inventory.storage.index': {
+                    title: 'ver almacenamiento del hogar',
+                    description:
+                        'Ver el espacio de ubicaciones de almacenamiento del hogar',
+                },
+                'households.inventory.move': {
+                    title: 'mover objetos del inventario',
+                    description: 'Mover objetos o lotes entre ubicaciones',
+                },
+                'households.inventory.items.index': {
+                    title: 'listar objetos del inventario',
+                    description: 'Listar los objetos del inventario del hogar',
+                },
+                'households.inventory.items.create': {
+                    title: 'crear objeto del inventario',
+                    description:
+                        'Abrir el formulario para crear un objeto del inventario',
+                },
+                'households.inventory.items.store': {
+                    title: 'guardar objetos del inventario',
+                    description: 'Crear un nuevo objeto del inventario',
+                },
+                'households.inventory.items.show': {
+                    title: 'ver objeto del inventario',
+                    description: 'Ver el detalle de un objeto del inventario',
+                },
+                'households.inventory.items.edit': {
+                    title: 'editar objeto del inventario',
+                    description:
+                        'Abrir el formulario para editar un objeto del inventario',
+                },
+                'households.inventory.items.update': {
+                    title: 'actualizar objetos del inventario',
+                    description:
+                        'Actualizar un objeto existente del inventario',
+                },
+                'households.inventory.items.archive': {
+                    title: 'archivar objetos del inventario',
+                    description: 'Archivar o retirar un objeto del inventario',
+                },
+                'households.inventory.items.move': {
+                    title: 'mover objeto del inventario',
+                    description:
+                        'Mover lotes de cantidad de un objeto del inventario',
+                },
+                'households.inventory.items.individualize': {
+                    title: 'individualizar objetos del inventario',
+                    description:
+                        'Crear unidades individuales para un objeto del inventario',
+                },
+                'households.inventory.items.stock': {
+                    title: 'ajustar stock del inventario',
+                    description:
+                        'Ajustar manualmente el stock de un objeto del inventario',
+                },
+                'households.inventory.items.qr': {
+                    title: 'ver QR de objeto del inventario',
+                    description:
+                        'Generar el código QR de un objeto del inventario',
+                },
+                'households.inventory.locations.index': {
+                    title: 'listar ubicaciones del inventario',
+                    description:
+                        'Listar las ubicaciones de almacenamiento del hogar',
+                },
+                'households.inventory.locations.create': {
+                    title: 'crear ubicación del inventario',
+                    description: 'Abrir el formulario para crear una ubicación',
+                },
+                'households.inventory.locations.store': {
+                    title: 'guardar ubicaciones del inventario',
+                    description: 'Crear una nueva ubicación de almacenamiento',
+                },
+                'households.inventory.locations.show': {
+                    title: 'ver ubicación del inventario',
+                    description:
+                        'Ver el detalle de una ubicación de almacenamiento',
+                },
+                'households.inventory.locations.edit': {
+                    title: 'editar ubicación del inventario',
+                    description:
+                        'Abrir el formulario para editar una ubicación',
+                },
+                'households.inventory.locations.update': {
+                    title: 'actualizar ubicaciones del inventario',
+                    description:
+                        'Actualizar una ubicación de almacenamiento existente',
+                },
+                'households.inventory.locations.destroy': {
+                    title: 'eliminar ubicaciones del inventario',
+                    description:
+                        'Eliminar una ubicación de almacenamiento vacía',
+                },
+                'households.inventory.locations.move': {
+                    title: 'mover ubicación del inventario',
+                    description:
+                        'Mover una ubicación dentro del árbol de ubicaciones',
+                },
+                'households.inventory.locations.qr': {
+                    title: 'ver QR de ubicación del inventario',
+                    description:
+                        'Generar el código QR de una ubicación de almacenamiento',
+                },
+                'households.inventory.locations.photo.store': {
+                    title: 'subir fotografía de ubicación del inventario',
+                    description:
+                        'Subir o reemplazar la fotografía de una ubicación de almacenamiento',
+                },
+                'households.inventory.locations.photo.destroy': {
+                    title: 'eliminar fotografía de ubicación del inventario',
+                    description:
+                        'Eliminar la fotografía de una ubicación de almacenamiento',
+                },
+                'households.inventory.locations.photo.show': {
+                    title: 'ver fotografía de ubicación del inventario',
+                    description:
+                        'Ver la fotografía de una ubicación de almacenamiento',
+                },
+                'households.inventory.categories.index': {
+                    title: 'listar categorías del inventario',
+                    description:
+                        'Listar las categorías de inventario del hogar',
+                },
+                'households.inventory.categories.store': {
+                    title: 'guardar categorías del inventario',
+                    description: 'Crear una nueva categoría de inventario',
+                },
+                'households.inventory.categories.update': {
+                    title: 'actualizar categorías del inventario',
+                    description:
+                        'Actualizar una categoría de inventario existente',
+                },
+                'households.inventory.categories.destroy': {
+                    title: 'eliminar categorías del inventario',
+                    description: 'Eliminar una categoría de inventario',
+                },
+                'households.inventory.loans.index': {
+                    title: 'listar préstamos del inventario',
+                    description:
+                        'Listar préstamos del inventario y devoluciones pendientes',
+                },
+                'households.inventory.loans.store': {
+                    title: 'guardar préstamos del inventario',
+                    description: 'Registrar un nuevo préstamo de inventario',
+                },
+                'households.inventory.loans.return': {
+                    title: 'devolver préstamos del inventario',
+                    description:
+                        'Registrar la devolución parcial o total de un préstamo',
+                },
+                'households.inventory.scan': {
+                    title: 'escanear códigos del inventario',
+                    description:
+                        'Resolver un código de inventario o ubicación desde un QR',
+                },
+                'households.inventory.qr': {
+                    title: 'ver códigos QR del inventario',
+                    description:
+                        'Generar códigos QR para objetos y ubicaciones del inventario',
                 },
             },
         },
