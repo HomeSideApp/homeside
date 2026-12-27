@@ -12,6 +12,7 @@ use App\Data\Inventory\AdjustInventoryStockData;
 use App\Data\Inventory\IndividualizeInventoryUnitsData;
 use App\Data\Inventory\InventoryArchiveData;
 use App\Data\Inventory\InventoryItemData;
+use App\Data\Inventory\InventoryItemDetailsData;
 use App\Data\Inventory\MoveInventoryItemData;
 use App\Http\Controllers\Api\V1\Inventory\Concerns\InteractsWithInventoryApi;
 use App\Http\Controllers\Controller;
@@ -146,10 +147,12 @@ final class ItemController extends Controller
         Household $household,
         CreateInventoryItem $action,
     ): JsonResponse {
+        $validated = $request->validated();
         $item = $action->execute(
             $household,
-            InventoryItemData::fromArray($request->validated()),
+            InventoryItemData::fromArray($validated),
             $this->authenticatedUser($request),
+            InventoryItemDetailsData::fromArray($validated),
         );
 
         return (new InventoryItemDetailResource($this->loadItemDetail($item)))

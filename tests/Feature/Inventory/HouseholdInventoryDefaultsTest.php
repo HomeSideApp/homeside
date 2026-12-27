@@ -3,6 +3,7 @@
 namespace Tests\Feature\Inventory;
 
 use App\Actions\Households\CreateHousehold;
+use App\Actions\Inventory\SeedGlobalInventoryCategories;
 use App\Actions\Inventory\SeedHouseholdInventoryDefaults;
 use App\Data\Households\CreateHouseholdData;
 use App\Enums\Inventory\InventoryCategoryKind;
@@ -13,13 +14,14 @@ use App\Models\InventoryLocation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class HouseholdInventoryDefaultsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_create_household_seeds_the_default_categories_and_root_location(): void
+    public function test_create_household_seeds_only_the_root_location_and_categories_are_global(): void
     {
         App::setLocale('es-ES');
 
@@ -29,12 +31,10 @@ class HouseholdInventoryDefaultsTest extends TestCase
             $user,
         );
 
-        $categories = InventoryCategory::query()
-            ->where('household_id', $household->id)
-            ->orderBy('sort_order')
-            ->get();
+        $this->assertFalse(Schema::hasColumn('inventory_categories', 'household_id'));
+        $this->assertSame(9, InventoryCategory::query()->count());
 
-        $this->assertCount(9, $categories);
+        $categories = InventoryCategory::query()->orderBy('sort_order')->get();
         $this->assertSame([
             'tools',
             'appliances',
@@ -48,13 +48,35 @@ class HouseholdInventoryDefaultsTest extends TestCase
         ], $categories->pluck('slug')->all());
 
         $bySlug = $categories->keyBy('slug');
-        $this->assertSame('Herramientas', $bySlug['tools']->name);
+        $this->assertNull($bySlug['tools']->name);
+        $this->assertSame('tools', $bySlug['tools']->translation_key);
+        $this->assertSame('Herramientas', $bySlug['tools']->localizedName());
+        $this->assertSame('Electrodomésticos', $bySlug['appliances']->localizedName('es-ES'));
         $this->assertSame(InventoryCategoryKind::Object, $bySlug['tools']->kind);
-        $this->assertSame('Electrodomésticos', $bySlug['appliances']->name);
         $this->assertSame(InventoryCategoryKind::Asset, $bySlug['appliances']->kind);
         $this->assertSame(InventoryCategoryKind::Consumable, $bySlug['consumables']->kind);
         $this->assertSame(InventoryCategoryKind::Accessory, $bySlug['accessories']->kind);
         $this->assertSame(InventoryCategoryKind::Spare, $bySlug['spares']->kind);
+        $this->assertSame([
+            'technical',
+            'acquisition',
+            'warranties',
+            'installation',
+            'maintenance',
+            'documents',
+        ], $bySlug['tools']->suggested_blocks);
+        $this->assertSame(
+            ['acquisition', 'restock', 'consumables', 'documents'],
+            $bySlug['consumables']->suggested_blocks,
+        );
+        $this->assertSame(
+            ['acquisition', 'restock', 'consumables', 'components'],
+            $bySlug['spares']->suggested_blocks,
+        );
+        $this->assertSame(
+            ['technical', 'acquisition', 'components', 'documents'],
+            $bySlug['accessories']->suggested_blocks,
+        );
 
         foreach ($categories as $category) {
             $this->assertNotEmpty($category->icon);
@@ -73,21 +95,27 @@ class HouseholdInventoryDefaultsTest extends TestCase
         $this->assertMatchesRegularExpression('/^LOC-HOM-\d{2,}$/', $root->qr_code);
     }
 
-    public function test_seeding_action_is_idempotent_and_uses_english_names_in_english(): void
+    public function test_global_category_seeding_is_idempotent_and_localizes_names(): void
     {
         App::setLocale('en-US');
+        $action = app(SeedGlobalInventoryCategories::class);
+        $action->execute();
+        $action->execute();
+
+        $this->assertSame(9, InventoryCategory::query()->count());
+        $this->assertSame('Tools', InventoryCategory::query()->where('slug', 'tools')->firstOrFail()->localizedName('en-US'));
+        $this->assertSame('Herramientas', InventoryCategory::query()->where('slug', 'tools')->firstOrFail()->localizedName('es-ES'));
+        $this->assertSame('Consumables and cleaning', InventoryCategory::query()->where('slug', 'consumables')->firstOrFail()->localizedName('en-US'));
+        $this->assertSame('Consumibles y limpieza', InventoryCategory::query()->where('slug', 'consumables')->firstOrFail()->localizedName('es-ES'));
+    }
+
+    public function test_household_defaults_action_is_idempotent_and_only_creates_the_root_location(): void
+    {
         $household = Household::factory()->create(['name' => 'Backfill Home']);
         $action = app(SeedHouseholdInventoryDefaults::class);
 
-        $this->assertSame(0, InventoryCategory::query()->where('household_id', $household->id)->count());
-
         $action->execute($household);
         $action->execute($household);
-
-        $categories = InventoryCategory::query()->where('household_id', $household->id)->get();
-        $this->assertCount(9, $categories);
-        $this->assertSame('Tools', $categories->firstWhere('slug', 'tools')?->name);
-        $this->assertSame('Consumables and cleaning', $categories->firstWhere('slug', 'consumables')?->name);
 
         $roots = InventoryLocation::query()
             ->where('household_id', $household->id)

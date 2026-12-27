@@ -2,58 +2,30 @@
 
 namespace Tests\Feature\Api\V1\Inventory;
 
+use App\Models\InventoryCategory;
 use App\Models\InventoryItemUnit;
+use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Sanctum;
 
 class InventoryCategoriesAndScanApiTest extends InventoryApiTestCase
 {
-    public function test_categories_crud_and_usage_counts(): void
+    public function test_categories_index_is_read_only_and_reports_usage_counts(): void
     {
         [$household, $user] = $this->makeAdminInventoryHousehold();
         Sanctum::actingAs($user);
 
-        $this->getJson(route('api.v1.households.inventory.categories.index', $household))
-            ->assertOk()
-            ->assertJsonStructure(['data' => [['id', 'name', 'slug', 'icon', 'color', 'kind', 'items_count']]]);
+        $this->assertFalse(Route::has('api.v1.households.inventory.categories.store'));
+        $this->assertFalse(Route::has('api.v1.households.inventory.categories.update'));
+        $this->assertFalse(Route::has('api.v1.households.inventory.categories.destroy'));
 
-        $created = $this->postJson(route('api.v1.households.inventory.categories.store', $household), [
-            'name' => 'Camping',
-            'icon' => 'Tent',
-            'color' => '#123456',
-            'kind' => 'spare',
-            'sort_order' => 5,
-        ])->assertCreated()
-            ->assertJsonPath('data.name', 'Camping')
-            ->assertJsonPath('data.slug', 'camping')
-            ->assertJsonPath('data.kind', 'spare');
-
-        $categoryId = $created->json('data.id');
-        $this->makeItem($household, $user, ['name' => 'Tienda', 'category_id' => $categoryId]);
-
-        $this->postJson(route('api.v1.households.inventory.categories.store', $household), [
-            'name' => 'camping',
-        ])->assertStatus(422)->assertJsonValidationErrors('name');
-
-        $this->putJson(route('api.v1.households.inventory.categories.update', [$household, $categoryId]), [
-            'name' => 'Camping & Outdoor',
-            'kind' => 'object',
-        ])->assertOk()
-            ->assertJsonPath('data.name', 'Camping & Outdoor')
-            ->assertJsonPath('data.slug', 'camping-outdoor');
+        $category = InventoryCategory::query()->where('slug', 'tools')->firstOrFail();
+        $this->makeItem($household, $user, ['name' => 'Martillo', 'category_id' => $category->id]);
 
         $listed = $this->getJson(route('api.v1.households.inventory.categories.index', $household))->assertOk();
-        $entry = collect($listed->json('data'))->firstWhere('id', $categoryId);
+        $entry = collect($listed->json('data'))->firstWhere('id', $category->id);
+        $this->assertNotNull($entry);
         $this->assertSame(1, $entry['items_count']);
-
-        $this->deleteJson(route('api.v1.households.inventory.categories.destroy', [$household, $categoryId]))
-            ->assertStatus(422)->assertJsonValidationErrors('category');
-
-        $empty = $this->postJson(route('api.v1.households.inventory.categories.store', $household), [
-            'name' => 'Vacía',
-        ])->assertCreated();
-
-        $this->deleteJson(route('api.v1.households.inventory.categories.destroy', [$household, $empty->json('data.id')]))
-            ->assertNoContent();
+        $this->assertSame('Tools', $entry['name']);
     }
 
     public function test_scan_resolves_items_locations_units_and_errors(): void

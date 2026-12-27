@@ -21,6 +21,7 @@ use App\Models\InventoryItemUnit;
 use App\Models\InventoryLoan;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\Feature\Inventory\Concerns\InteractsWithInventory;
 use Tests\TestCase;
@@ -74,10 +75,9 @@ class InventoryItemActionsTest extends TestCase
     {
         [$household, $user, , $root] = $this->makeInventoryHousehold();
         [$otherHousehold, $otherUser, $otherMember, $otherRoot] = $this->makeInventoryHousehold();
-        $foreignCategory = $this->makeCategory($otherHousehold);
 
         $cases = [
-            [['category_id' => $foreignCategory->id], 'category_id'],
+            [['category_id' => (string) Str::uuid()], 'category_id'],
             [['location_id' => $otherRoot->id], 'location_id'],
             [['owner_type' => 'member', 'owner_member_id' => $otherMember->id], 'owner_member_id'],
             [['owner_type' => 'member'], 'owner_member_id'],

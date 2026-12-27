@@ -98,6 +98,23 @@ return [
             'title' => 'delete categories',
             'description' => 'Delete categories',
         ],
+
+        'admin.inventory-categories.index' => [
+            'title' => 'list inventory categories',
+            'description' => 'View the global inventory category catalogue',
+        ],
+        'admin.inventory-categories.store' => [
+            'title' => 'create inventory categories',
+            'description' => 'Create global inventory categories',
+        ],
+        'admin.inventory-categories.update' => [
+            'title' => 'edit inventory categories',
+            'description' => 'Update global inventory categories',
+        ],
+        'admin.inventory-categories.destroy' => [
+            'title' => 'delete inventory categories',
+            'description' => 'Delete global inventory categories',
+        ],
         'admin.categories.edit' => [
             'title' => 'edit categories',
             'description' => 'Edit category form',
@@ -1117,18 +1134,6 @@ return [
         'households.inventory.categories.index' => [
             'title' => 'list inventory categories',
             'description' => 'List the household inventory categories',
-        ],
-        'households.inventory.categories.store' => [
-            'title' => 'store inventory categories',
-            'description' => 'Create a new inventory category',
-        ],
-        'households.inventory.categories.update' => [
-            'title' => 'update inventory categories',
-            'description' => 'Update an existing inventory category',
-        ],
-        'households.inventory.categories.destroy' => [
-            'title' => 'delete inventory categories',
-            'description' => 'Delete an inventory category',
         ],
         'households.inventory.loans.index' => [
             'title' => 'list inventory loans',

@@ -98,6 +98,23 @@ return [
             'title' => 'Eliminar categorías',
             'description' => 'Eliminar categorías',
         ],
+
+        'admin.inventory-categories.index' => [
+            'title' => 'Listar categorías de inventario',
+            'description' => 'Ver el catálogo global de categorías de inventario',
+        ],
+        'admin.inventory-categories.store' => [
+            'title' => 'Crear categorías de inventario',
+            'description' => 'Crear categorías globales de inventario',
+        ],
+        'admin.inventory-categories.update' => [
+            'title' => 'Editar categorías de inventario',
+            'description' => 'Actualizar categorías globales de inventario',
+        ],
+        'admin.inventory-categories.destroy' => [
+            'title' => 'Eliminar categorías de inventario',
+            'description' => 'Eliminar categorías globales de inventario',
+        ],
         'admin.categories.edit' => [
             'title' => 'Formulario editar categoría',
             'description' => 'Formulario editar categoría',
@@ -1117,18 +1134,6 @@ return [
         'households.inventory.categories.index' => [
             'title' => 'listar categorías del inventario',
             'description' => 'Listar las categorías de inventario del hogar',
-        ],
-        'households.inventory.categories.store' => [
-            'title' => 'guardar categorías del inventario',
-            'description' => 'Crear una nueva categoría de inventario',
-        ],
-        'households.inventory.categories.update' => [
-            'title' => 'actualizar categorías del inventario',
-            'description' => 'Actualizar una categoría de inventario existente',
-        ],
-        'households.inventory.categories.destroy' => [
-            'title' => 'eliminar categorías del inventario',
-            'description' => 'Eliminar una categoría de inventario',
         ],
         'households.inventory.loans.index' => [
             'title' => 'listar préstamos del inventario',

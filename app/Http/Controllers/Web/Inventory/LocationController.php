@@ -40,12 +40,12 @@ final class LocationController extends Controller
 
     public function index(Household $household): RedirectResponse
     {
-        return to_route('households.inventory.storage.index', $household);
+        return to_route('households.inventory.index', $household);
     }
 
     public function create(Household $household): RedirectResponse
     {
-        return to_route('households.inventory.storage.index', $household);
+        return to_route('households.inventory.index', $household);
     }
 
     public function store(
@@ -87,7 +87,7 @@ final class LocationController extends Controller
             'household' => $props->household($household),
             'location' => $props->locationDetail($node, $request),
             'locations' => $props->flatLocations($tree, $request),
-            'categories' => $props->categories($household, $request),
+            'categories' => $props->categories($request),
             'items_for_assign' => $props->pickerItems($household, $request, null, true),
             'can' => $props->can($user, $household),
             'qr' => [
@@ -179,7 +179,7 @@ final class LocationController extends Controller
 
         $this->flashToast(__('inventory.toasts.location_deleted'));
 
-        return to_route('households.inventory.storage.index', $household);
+        return to_route('households.inventory.index', $household);
     }
 
     public function move(

@@ -22,9 +22,9 @@ class InventoryWebMutationsTest extends InventoryWebTestCase
         $item = $this->makeItem($household, $user, ['name' => 'Tornillos', 'quantity' => 4]);
 
         $this->actingAs($user)->get(route('households.inventory.locations.index', $household))
-            ->assertRedirect(route('households.inventory.storage.index', $household));
+            ->assertRedirect(route('households.inventory.index', $household));
         $this->actingAs($user)->get(route('households.inventory.locations.create', $household))
-            ->assertRedirect(route('households.inventory.storage.index', $household));
+            ->assertRedirect(route('households.inventory.index', $household));
         $this->actingAs($user)->get(route('households.inventory.locations.edit', [$household, $room]))
             ->assertRedirect(route('households.inventory.locations.show', [$household, $room]));
 
@@ -66,7 +66,7 @@ class InventoryWebMutationsTest extends InventoryWebTestCase
 
         $empty = $this->makeLocation($household, $user, $root, 'Vacía', InventoryLocationType::Box);
         $this->actingAs($user)->delete(route('households.inventory.locations.destroy', [$household, $empty]))
-            ->assertRedirect(route('households.inventory.storage.index', $household))
+            ->assertRedirect(route('households.inventory.index', $household))
             ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('inventory.toasts.location_deleted')]);
         $this->assertDatabaseMissing('inventory_locations', ['id' => $empty->id]);
     }
@@ -245,34 +245,10 @@ class InventoryWebMutationsTest extends InventoryWebTestCase
         $this->assertDatabaseMissing('inventory_item_relations', ['id' => $relation->id]);
     }
 
-    public function test_categories_and_loans_web_flows(): void
+    public function test_loans_web_flows(): void
     {
         [$household, $user, , $root] = $this->makeAdminHousehold();
         $item = $this->makeItem($household, $user, ['name' => 'Proyector', 'quantity' => 4]);
-
-        $this->actingAs($user)->post(route('households.inventory.categories.store', $household), [
-            'name' => 'Jardinería',
-            'icon' => 'Sprout',
-            'color' => '#22C55E',
-            'kind' => 'object',
-            'sort_order' => 3,
-        ])->assertRedirect(route('households.inventory.categories.index', $household))
-            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('inventory.toasts.category_created')]);
-        $category = $household->inventoryCategories()->where('name', 'Jardinería')->firstOrFail();
-
-        $this->actingAs($user)->put(route('households.inventory.categories.update', [$household, $category]), [
-            'name' => 'Jardín',
-            'icon' => 'TreeDeciduous',
-            'color' => '#16A34A',
-            'kind' => 'object',
-        ])->assertRedirect(route('households.inventory.categories.index', $household))
-            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('inventory.toasts.category_updated')]);
-        $this->assertSame('Jardín', $category->refresh()->name);
-
-        $this->actingAs($user)->delete(route('households.inventory.categories.destroy', [$household, $category]))
-            ->assertRedirect(route('households.inventory.categories.index', $household))
-            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('inventory.toasts.category_deleted')]);
-        $this->assertDatabaseMissing('inventory_categories', ['id' => $category->id]);
 
         $this->actingAs($user)->post(route('households.inventory.loans.store', $household), [
             'inventory_item_id' => $item->id,

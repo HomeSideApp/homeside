@@ -40,7 +40,7 @@ final class InventoryController extends Controller
             'tree' => InventoryLocationResource::collection($tree)->resolve($request),
             'selected_location' => $selectedNode !== null ? $props->locationDetail($selectedNode, $request) : null,
             'locations' => $props->flatLocations($tree, $request),
-            'categories' => $props->categories($household, $request),
+            'categories' => $props->categories($request),
             'items' => [
                 'data' => InventoryItemResource::collection($items->items())->resolve($request),
                 'meta' => [
@@ -64,23 +64,9 @@ final class InventoryController extends Controller
         ]);
     }
 
-    public function storage(Request $request, Household $household, ListInventoryLocations $locations): Response
+    public function storage(Request $request, Household $household): RedirectResponse
     {
-        $user = $this->authenticatedUser($request);
-        $props = $this->props();
-        $tree = $locations->execute($household, $user);
-        $requestedId = $request->query('location_id');
-        $selectedNode = $props->findLocationNode($tree, is_string($requestedId) ? $requestedId : null);
-
-        return Inertia::render('inventory/Storage', [
-            'household' => $props->household($household),
-            'tree' => InventoryLocationResource::collection($tree)->resolve($request),
-            'selected_location' => $selectedNode !== null ? $props->locationDetail($selectedNode, $request) : null,
-            'locations' => $props->flatLocations($tree, $request),
-            'categories' => $props->categories($household, $request),
-            'stats' => $props->storageStats($household),
-            'can' => $props->can($user, $household),
-        ]);
+        return to_route('households.inventory.index', $household);
     }
 
     public function scan(Request $request, Household $household, ResolveInventoryCode $resolver): RedirectResponse

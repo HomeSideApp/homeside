@@ -19,13 +19,14 @@ final class InventoryCategoryResource extends JsonResource
 
         return [
             'id' => $this->id,
-            'household_id' => $this->household_id,
-            'name' => $this->name,
+            'translation_key' => $this->translation_key,
+            'name' => $this->localizedName(),
             'slug' => $this->slug,
             'icon' => $this->icon,
             'color' => $this->color,
             'kind' => $this->kind->value,
             'kind_label' => __('inventory.category_kinds.'.$this->kind->value),
+            'suggested_blocks' => $this->suggested_blocks,
             'sort_order' => $this->sort_order,
             'items_count' => (int) $itemsCount,
             'created_at' => $this->created_at?->toISOString(),

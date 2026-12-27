@@ -2,24 +2,35 @@
 
 namespace Tests\Feature\Inventory;
 
+use App\Enums\HouseholdAccessProfile;
+use App\Models\InventoryCategory;
+use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 class InventoryCategoryPaginationTest extends InventoryWebTestCase
 {
-    public function test_categories_page_returns_paginated_shape_ordering_and_search(): void
+    private function makeAdmin(): User
     {
-        [$household, $user] = $this->makeAdminHousehold();
-        $household->inventoryCategories()->delete();
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
 
-        $beta = $this->makeCategory($household, ['name' => 'Beta', 'sort_order' => 2, 'kind' => 'object']);
-        $zeta = $this->makeCategory($household, ['name' => 'Zeta', 'sort_order' => 1, 'kind' => 'object']);
-        $alfa = $this->makeCategory($household, ['name' => 'Alfa', 'sort_order' => 1, 'kind' => 'object']);
-        $consumable = $this->makeCategory($household, ['name' => 'Menaje', 'sort_order' => 3, 'kind' => 'consumable']);
+        return $admin;
+    }
 
-        $this->actingAs($user)->get(route('households.inventory.categories.index', $household))
+    public function test_admin_categories_page_returns_paginated_shape_ordering_and_search(): void
+    {
+        $admin = $this->makeAdmin();
+        InventoryCategory::query()->delete();
+
+        $beta = $this->makeCategory(null, ['name' => 'Beta', 'slug' => 'beta', 'sort_order' => 2, 'kind' => 'object']);
+        $zeta = $this->makeCategory(null, ['name' => 'Zeta', 'slug' => 'zeta', 'sort_order' => 1, 'kind' => 'object']);
+        $alfa = $this->makeCategory(null, ['name' => 'Alfa', 'slug' => 'alfa', 'sort_order' => 1, 'kind' => 'object']);
+        $consumable = $this->makeCategory(null, ['name' => 'Menaje', 'slug' => 'menaje', 'sort_order' => 3, 'kind' => 'consumable']);
+
+        $this->actingAs($admin)->get(route('admin.inventory-categories.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page): Assert => $page
-                ->component('inventory/Categories/Index')
+                ->component('admin/InventoryCategories/Index')
                 ->has('categories.data', 4)
                 ->where('categories.meta.current_page', 1)
                 ->where('categories.meta.last_page', 1)
@@ -38,41 +49,38 @@ class InventoryCategoryPaginationTest extends InventoryWebTestCase
                 ->where('filters.search', '')
                 ->where('filters.per_page', 10)
                 ->where('can_manage', true)
-                ->where('can.admin', true)
             );
 
-        $this->actingAs($user)->get(route('households.inventory.categories.index', [
-            'household' => $household,
-            'search' => 'consu',
-        ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
-            ->has('categories.data', 1)
-            ->where('categories.data.0.id', $consumable->id)
-            ->where('filters.search', 'consu')
-        );
+        $this->actingAs($admin)->get(route('admin.inventory-categories.index', ['search' => 'consu']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->has('categories.data', 1)
+                ->where('categories.data.0.id', $consumable->id)
+                ->where('filters.search', 'consu')
+            );
 
-        $this->actingAs($user)->get(route('households.inventory.categories.index', [
-            'household' => $household,
-            'search' => 'mena',
-        ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
-            ->has('categories.data', 1)
-            ->where('categories.data.0.id', $consumable->id)
-        );
+        $this->actingAs($admin)->get(route('admin.inventory-categories.index', ['search' => 'mena']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->has('categories.data', 1)
+                ->where('categories.data.0.id', $consumable->id)
+            );
     }
 
-    public function test_categories_page_supports_server_pagination_and_caps_per_page(): void
+    public function test_admin_categories_page_supports_server_pagination_and_caps_per_page(): void
     {
-        [$household, $user] = $this->makeAdminHousehold();
-        $household->inventoryCategories()->delete();
+        $admin = $this->makeAdmin();
+        InventoryCategory::query()->delete();
 
         for ($i = 1; $i <= 12; $i++) {
-            $this->makeCategory($household, [
+            $this->makeCategory(null, [
                 'name' => sprintf('Categoría %02d', $i),
+                'slug' => sprintf('categoria-%02d', $i),
                 'sort_order' => $i,
             ]);
         }
 
-        $this->actingAs($user)->get(route('households.inventory.categories.index', [
-            'household' => $household,
+        $this->actingAs($admin)->get(route('admin.inventory-categories.index', [
             'per_page' => 5,
             'page' => 3,
         ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
@@ -86,12 +94,28 @@ class InventoryCategoryPaginationTest extends InventoryWebTestCase
             ->where('filters.per_page', 5)
         );
 
-        $this->actingAs($user)->get(route('households.inventory.categories.index', [
-            'household' => $household,
+        $this->actingAs($admin)->get(route('admin.inventory-categories.index', [
             'per_page' => 500,
         ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
             ->where('filters.per_page', 100)
             ->where('categories.meta.per_page', 100)
         );
+    }
+
+    public function test_household_users_cannot_access_admin_categories(): void
+    {
+        [$household, $user] = $this->makeAdminHousehold();
+        $reader = $this->addMember($household, HouseholdAccessProfile::Reader);
+        $default = InventoryCategory::query()->where('slug', 'tools')->firstOrFail();
+
+        foreach ([$user, $reader] as $actor) {
+            $this->actingAs($actor)->get(route('admin.inventory-categories.index'))->assertForbidden();
+            $this->actingAs($actor)->post(route('admin.inventory-categories.store'), ['name' => 'No permitido'])->assertForbidden();
+            $this->actingAs($actor)->put(route('admin.inventory-categories.update', $default), ['name' => 'No permitido'])->assertForbidden();
+            $this->actingAs($actor)->delete(route('admin.inventory-categories.destroy', $default))->assertForbidden();
+        }
+
+        $this->assertDatabaseMissing('inventory_categories', ['name' => 'No permitido']);
+        $this->assertSame('tools', $default->refresh()->slug);
     }
 }

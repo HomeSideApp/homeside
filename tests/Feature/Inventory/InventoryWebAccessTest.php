@@ -19,11 +19,11 @@ class InventoryWebAccessTest extends InventoryWebTestCase
         $reader = $this->addMember($household, HouseholdAccessProfile::Reader);
 
         $this->actingAs($reader)->get(route('households.inventory.index', $household))->assertOk();
-        $this->actingAs($reader)->get(route('households.inventory.storage.index', $household))->assertOk();
+        $this->actingAs($reader)->get(route('households.inventory.storage.index', $household))
+            ->assertRedirect(route('households.inventory.index', $household));
         $this->actingAs($reader)->get(route('households.inventory.locations.show', [$household, $room]))->assertOk();
         $this->actingAs($reader)->get(route('households.inventory.items.show', [$household, $item]))->assertOk();
         $this->actingAs($reader)->get(route('households.inventory.loans.index', $household))->assertOk();
-        $this->actingAs($reader)->get(route('households.inventory.categories.index', $household))->assertOk();
 
         $this->actingAs($reader)->post(route('households.inventory.items.store', $household), ['name' => 'No permitido'])->assertForbidden();
         $this->actingAs($reader)->put(route('households.inventory.items.update', [$household, $item]), ['name' => 'No permitido'])->assertForbidden();
@@ -41,15 +41,13 @@ class InventoryWebAccessTest extends InventoryWebTestCase
             'quantity' => 1,
             'borrower_name' => 'Luis',
         ])->assertForbidden();
-        $this->actingAs($reader)->post(route('households.inventory.categories.store', $household), ['name' => 'No permitido'])->assertForbidden();
-        $this->assertDatabaseMissing('inventory_categories', ['name' => 'No permitido']);
         $this->assertSame(1, InventoryItem::query()->where('household_id', $household->id)->count());
     }
 
-    public function test_member_can_write_items_but_categories_are_admin_only(): void
+    public function test_member_can_write_items_using_global_categories(): void
     {
-        [$household, $admin, , $root] = $this->makeAdminHousehold();
-        $category = $this->makeCategory($household, ['name' => 'Herramientas']);
+        [$household, $admin] = $this->makeAdminHousehold();
+        $category = InventoryCategory::query()->where('slug', 'tools')->firstOrFail();
         $member = $this->addMember($household, HouseholdAccessProfile::Member);
 
         $this->actingAs($member)->post(route('households.inventory.items.store', $household), [
@@ -60,22 +58,15 @@ class InventoryWebAccessTest extends InventoryWebTestCase
         ])->assertRedirect();
         $this->assertDatabaseHas('inventory_items', ['household_id' => $household->id, 'name' => 'Martillo']);
 
-        $this->actingAs($member)->post(route('households.inventory.categories.store', $household), [
+        $this->actingAs($member)->post(route('admin.inventory-categories.store'), [
             'name' => 'Solo admin',
         ])->assertForbidden();
-        $this->actingAs($member)->put(route('households.inventory.categories.update', [$household, $category]), [
-            'name' => 'Cambio prohibido',
-        ])->assertForbidden();
-        $this->actingAs($member)->delete(route('households.inventory.categories.destroy', [$household, $category]))
-            ->assertForbidden();
-
-        $this->assertSame('Herramientas', $category->refresh()->name);
         $this->assertDatabaseMissing('inventory_categories', ['name' => 'Solo admin']);
     }
 
     public function test_disabled_module_blocks_every_inventory_route(): void
     {
-        [$household, $user, , $root] = $this->makeAdminHousehold();
+        [$household, $user] = $this->makeAdminHousehold();
         $item = $this->makeItem($household, $user, ['name' => 'Taladro', 'quantity' => 1]);
 
         $household->modules()->where('module', 'inventory')->update(['enabled' => false]);
@@ -83,7 +74,6 @@ class InventoryWebAccessTest extends InventoryWebTestCase
 
         $this->actingAs($user)->get(route('households.inventory.index', $household))->assertNotFound();
         $this->actingAs($user)->get(route('households.inventory.storage.index', $household))->assertNotFound();
-        $this->actingAs($user)->get(route('households.inventory.categories.index', $household))->assertNotFound();
         $this->actingAs($user)->post(route('households.inventory.items.store', $household), [
             'name' => 'Bloqueado',
             'quantity' => 1,
@@ -97,11 +87,10 @@ class InventoryWebAccessTest extends InventoryWebTestCase
 
     public function test_cross_household_reads_are_not_found_and_writes_are_forbidden(): void
     {
-        [$household, $user, , $root] = $this->makeAdminHousehold();
+        [$household, $user] = $this->makeAdminHousehold();
         [$otherHousehold, $otherUser, , $otherRoot] = $this->makeAdminHousehold();
         $foreignItem = $this->makeItem($otherHousehold, $otherUser, ['name' => 'Ajena', 'quantity' => 2]);
         $foreignLocation = $this->makeLocation($otherHousehold, $otherUser, $otherRoot, 'Sala ajena');
-        $foreignCategory = $this->makeCategory($otherHousehold, ['name' => 'Ajena']);
         $foreignLoan = InventoryLoan::factory()->create([
             'inventory_item_id' => $foreignItem->id,
             'quantity' => 1,
@@ -117,14 +106,10 @@ class InventoryWebAccessTest extends InventoryWebTestCase
         ])->assertForbidden();
         $this->actingAs($user)->post(route('households.inventory.items.archive', [$household, $foreignItem]), [])->assertForbidden();
         $this->actingAs($user)->delete(route('households.inventory.locations.destroy', [$household, $foreignLocation]))->assertForbidden();
-        $this->actingAs($user)->put(route('households.inventory.categories.update', [$household, $foreignCategory]), [
-            'name' => 'Hackeada',
-        ])->assertForbidden();
         $this->actingAs($user)->post(route('households.inventory.loans.return', [$household, $foreignLoan]), [])->assertForbidden();
 
         $this->assertSame('Ajena', $foreignItem->refresh()->name);
         $this->assertSame('Sala ajena', InventoryLocation::query()->findOrFail($foreignLocation->id)->name);
-        $this->assertSame('Ajena', InventoryCategory::query()->findOrFail($foreignCategory->id)->name);
         $this->assertNull($foreignLoan->refresh()->returned_at);
     }
 
@@ -175,17 +160,6 @@ class InventoryWebAccessTest extends InventoryWebTestCase
                 'quantity' => 0,
                 'borrower_name' => 'Luis',
             ])->assertStatus(422)->assertJsonValidationErrors('quantity');
-
-        $this->actingAs($user)->withPrecognition()->withHeaders($handled)
-            ->postJson(route('households.inventory.categories.store', $household), [
-                'name' => 'Nueva categoría',
-                'kind' => 'object',
-            ])->assertSuccessfulPrecognition();
-        $this->assertDatabaseMissing('inventory_categories', ['name' => 'Nueva categoría']);
-
-        $this->actingAs($user)->withPrecognition()->withHeaders($handled)
-            ->postJson(route('households.inventory.categories.store', $household), ['name' => ''])
-            ->assertStatus(422)->assertJsonValidationErrors('name');
 
         $reader = $this->addMember($household, HouseholdAccessProfile::Reader);
         $this->actingAs($reader)->withPrecognition()->withHeaders($handled)
