@@ -5,7 +5,6 @@ namespace Tests\Feature\Inventory;
 use App\Actions\Inventory\ListInventoryLocations;
 use App\Actions\Inventory\UpdateRestockRule;
 use App\Data\Inventory\InventoryRestockRuleData;
-use App\Enums\HouseholdAccessProfile;
 use App\Enums\Inventory\InventoryIncidentImpact;
 use App\Enums\Inventory\InventoryIncidentStatus;
 use App\Enums\Inventory\InventoryRelationType;
@@ -23,7 +22,6 @@ use App\Http\Resources\Inventory\InventoryLocationResource;
 use App\Http\Resources\Inventory\InventoryMaintenanceTaskResource;
 use App\Http\Resources\Inventory\InventoryWarrantyResource;
 use App\Models\EconomicTransaction;
-use App\Models\HouseholdMember;
 use App\Models\InventoryIncident;
 use App\Models\InventoryItemPhoto;
 use App\Models\InventoryItemRelation;
@@ -119,6 +117,9 @@ class InventoryRequestsAndResourcesTest extends TestCase
 
         $categoryData = (new InventoryCategoryResource($category))->resolve(Request::create('/'));
         $this->assertArrayHasKey('items_count', $categoryData);
+        $this->assertArrayHasKey('translation_key', $categoryData);
+        $this->assertArrayHasKey('suggested_blocks', $categoryData);
+        $this->assertArrayNotHasKey('household_id', $categoryData);
         $this->assertSame($category->slug, $categoryData['slug']);
 
         $tree = app(ListInventoryLocations::class)->execute($household);
@@ -183,16 +184,11 @@ class InventoryRequestsAndResourcesTest extends TestCase
     public function test_form_requests_validate_precognitively_and_authorize_household_scope(): void
     {
         [$household, $user, , $root] = $this->makeInventoryHousehold();
-        $reader = HouseholdMember::factory()->create([
-            'household_id' => $household->id,
-            'access_profile' => HouseholdAccessProfile::Reader,
-        ]);
         [$otherHousehold, $otherUser, , $otherRoot] = $this->makeInventoryHousehold();
         $foreignItem = $this->makeItem($otherHousehold, $otherUser);
         $foreignLoan = InventoryLoan::factory()->create(['inventory_item_id' => $foreignItem->id]);
-        $foreignCategory = $this->makeCategory($otherHousehold);
 
-        Route::middleware('web')->post('/__inventory_test/categories/{household}', fn (StoreInventoryCategoryRequest $request) => response()->json($request->validated()));
+        Route::middleware('web')->post('/__inventory_test/categories', fn (StoreInventoryCategoryRequest $request) => response()->json($request->validated()));
         Route::middleware('web')->post('/__inventory_test/locations/{household}', fn (StoreInventoryLocationRequest $request) => response()->json($request->validated()));
         Route::middleware('web')->post('/__inventory_test/items/{household}', fn (StoreInventoryItemRequest $request) => response()->json($request->validated()));
         Route::middleware('web')->put('/__inventory_test/items/{household}/{item}', fn (UpdateInventoryItemRequest $request) => response()->json($request->validated()));
@@ -201,14 +197,14 @@ class InventoryRequestsAndResourcesTest extends TestCase
         $this->actingAs($user)
             ->withPrecognition()
             ->withHeader('Accept', 'application/json')
-            ->postJson('/__inventory_test/categories/'.$household->id, ['name' => 'Practicables'])
+            ->postJson('/__inventory_test/categories', ['name' => 'Practicables'])
             ->assertSuccessfulPrecognition();
         $this->assertDatabaseMissing('inventory_categories', ['name' => 'Practicables']);
 
         $this->actingAs($user)
             ->withPrecognition()
             ->withHeader('Accept', 'application/json')
-            ->postJson('/__inventory_test/categories/'.$household->id, ['name' => ''])
+            ->postJson('/__inventory_test/categories', ['name' => ''])
             ->assertStatus(422)
             ->assertJsonValidationErrors('name');
 
@@ -228,7 +224,7 @@ class InventoryRequestsAndResourcesTest extends TestCase
         $this->actingAs($user)
             ->withPrecognition()
             ->withHeader('Accept', 'application/json')
-            ->postJson('/__inventory_test/items/'.$household->id, ['name' => 'Objeto', 'category_id' => $foreignCategory->id])
+            ->postJson('/__inventory_test/items/'.$household->id, ['name' => 'Objeto', 'category_id' => '00000000-0000-0000-0000-000000000000'])
             ->assertStatus(422)
             ->assertJsonValidationErrors('category_id');
 
@@ -240,11 +236,6 @@ class InventoryRequestsAndResourcesTest extends TestCase
         $this->actingAs($user)
             ->withHeader('Accept', 'application/json')
             ->postJson('/__inventory_test/loans/'.$household->id.'/'.$foreignLoan->id.'/return', [])
-            ->assertForbidden();
-
-        $this->actingAs($reader->user)
-            ->withHeader('Accept', 'application/json')
-            ->postJson('/__inventory_test/categories/'.$household->id, ['name' => 'No'])
             ->assertForbidden();
     }
 }

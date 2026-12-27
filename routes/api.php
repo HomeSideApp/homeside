@@ -578,9 +578,6 @@ Route::prefix('v1/households/{household}/inventory')->as('api.v1.households.inve
     Route::post('loans/{loan}/return', [InventoryLoanController::class, 'return'])->name('loans.return');
 
     Route::get('categories', [InventoryCategoryController::class, 'index'])->name('categories.index');
-    Route::post('categories', [InventoryCategoryController::class, 'store'])->name('categories.store');
-    Route::match(['put', 'patch'], 'categories/{category}', [InventoryCategoryController::class, 'update'])->name('categories.update');
-    Route::delete('categories/{category}', [InventoryCategoryController::class, 'destroy'])->name('categories.destroy');
 
     Route::get('scan', [InventoryScanController::class, 'scan'])->name('scan');
     Route::get('units/{unit}/qr', [InventoryUnitController::class, 'qr'])->name('units.qr');

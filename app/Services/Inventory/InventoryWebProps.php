@@ -47,11 +47,12 @@ final class InventoryWebProps
         $access = app(HouseholdAccess::class);
         $write = $access->allows($user, $household, 'inventory', true);
         $admin = $access->manages($user, $household);
+        $canManageGlobalCategories = $user->getPermissionRouteNames()->contains('admin.inventory-categories.index');
 
         return [
             'manage_items' => $write,
             'manage_locations' => $write,
-            'manage_categories' => $write && $admin,
+            'manage_categories' => $canManageGlobalCategories,
             'manage_loans' => $write,
             'admin' => $admin,
         ];
@@ -120,9 +121,9 @@ final class InventoryWebProps
     }
 
     /** @return list<array<string, mixed>> */
-    public function categories(Household $household, Request $request): array
+    public function categories(Request $request): array
     {
-        $categories = app(ListInventoryCategories::class)->execute($household);
+        $categories = app(ListInventoryCategories::class)->execute();
 
         return array_values(InventoryCategoryResource::collection($categories)->resolve($request));
     }

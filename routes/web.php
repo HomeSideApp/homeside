@@ -16,6 +16,7 @@ use App\Http\Controllers\HouseholdOwnershipController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\InviteLinkController;
 use App\Http\Controllers\ProductSearchController;
+use App\Http\Controllers\Web\Admin\InventoryCategoryController as AdminInventoryCategoryController;
 use App\Http\Controllers\Web\AiProviderController;
 use App\Http\Controllers\Web\AiUsageController;
 use App\Http\Controllers\Web\AssistantController;
@@ -38,7 +39,6 @@ use App\Http\Controllers\Web\HouseholdEconomicAccountController;
 use App\Http\Controllers\Web\HouseholdJoinController;
 use App\Http\Controllers\Web\HouseholdRecipeController;
 use App\Http\Controllers\Web\ImageController;
-use App\Http\Controllers\Web\Inventory\CategoryController as InventoryCategoryController;
 use App\Http\Controllers\Web\Inventory\DocumentController as InventoryDocumentController;
 use App\Http\Controllers\Web\Inventory\IncidentController as InventoryIncidentController;
 use App\Http\Controllers\Web\Inventory\InventoryController;
@@ -254,6 +254,14 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
         Route::post('categories', [AdminCategoryController::class, 'store'])->middleware('permission:admin.categories.store')->name('categories.store');
         Route::put('categories/{category}', [AdminCategoryController::class, 'update'])->middleware('permission:admin.categories.update')->name('categories.update');
         Route::delete('categories/{category}', [AdminCategoryController::class, 'destroy'])->middleware('permission:admin.categories.destroy')->name('categories.destroy');
+    });
+
+    // Admin: Categorías globales de inventario (no necesitan household)
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('inventory-categories', [AdminInventoryCategoryController::class, 'index'])->middleware('permission:admin.inventory-categories.index')->name('inventory-categories.index');
+        Route::post('inventory-categories', [AdminInventoryCategoryController::class, 'store'])->middleware('permission:admin.inventory-categories.store')->name('inventory-categories.store');
+        Route::match(['put', 'patch'], 'inventory-categories/{category}', [AdminInventoryCategoryController::class, 'update'])->middleware('permission:admin.inventory-categories.update')->name('inventory-categories.update');
+        Route::delete('inventory-categories/{category}', [AdminInventoryCategoryController::class, 'destroy'])->middleware('permission:admin.inventory-categories.destroy')->name('inventory-categories.destroy');
     });
 
     // Admin: Traducciones (no necesitan household)
@@ -612,11 +620,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
                 Route::post('loans', [InventoryLoanController::class, 'store'])->middleware('permission:households.inventory.loans.store')->name('loans.store');
                 Route::post('loans/{loan}/return', [InventoryLoanController::class, 'return'])->middleware('permission:households.inventory.loans.return')->name('loans.return');
 
-                // Categorías
-                Route::get('categories', [InventoryCategoryController::class, 'index'])->middleware('permission:households.inventory.categories.index')->name('categories.index');
-                Route::post('categories', [InventoryCategoryController::class, 'store'])->middleware('permission:households.inventory.categories.store')->name('categories.store');
-                Route::match(['put', 'patch'], 'categories/{category}', [InventoryCategoryController::class, 'update'])->middleware('permission:households.inventory.categories.update')->name('categories.update');
-                Route::delete('categories/{category}', [InventoryCategoryController::class, 'destroy'])->middleware('permission:households.inventory.categories.destroy')->name('categories.destroy');
             });
 
             // Productos

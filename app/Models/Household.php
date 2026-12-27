@@ -197,12 +197,6 @@ class Household extends Model
         return $this->hasMany(HouseholdInviteLink::class);
     }
 
-    /** @return HasMany<InventoryCategory, $this> */
-    public function inventoryCategories(): HasMany
-    {
-        return $this->hasMany(InventoryCategory::class);
-    }
-
     /** @return HasMany<InventoryLocation, $this> */
     public function inventoryLocations(): HasMany
     {

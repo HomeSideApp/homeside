@@ -52,7 +52,7 @@ class InventoryModelsTest extends TestCase
     public function test_item_casts_relations_and_scopes(): void
     {
         $household = Household::factory()->create();
-        $category = InventoryCategory::factory()->forHousehold($household)->create([
+        $category = InventoryCategory::factory()->create([
             'kind' => InventoryCategoryKind::Asset,
         ]);
         $item = InventoryItem::factory()->forHousehold($household)->create([

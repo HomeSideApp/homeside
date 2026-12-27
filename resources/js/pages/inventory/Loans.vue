@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, setLayoutProps, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     CalendarClock,
@@ -9,7 +9,7 @@ import {
     Plus,
     Undo2,
 } from '@lucide/vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import LoanCreateModal from '@/components/inventory/LoanCreateModal.vue';
 import LoanReturnModal from '@/components/inventory/LoanReturnModal.vue';
@@ -27,6 +27,7 @@ import {
     formatDate,
     formatQuantity,
     inventoryItemUrl,
+    inventoryLoansUrl,
     inventoryUrl,
 } from '@/lib/inventory';
 import type {
@@ -50,6 +51,21 @@ const props = defineProps<{
 
 const { t, locale } = useI18n();
 const page = usePage();
+
+watchEffect(() => {
+    setLayoutProps({
+        breadcrumbs: [
+            {
+                title: t('sidebar.inventory'),
+                href: inventoryUrl(props.household.id),
+            },
+            {
+                title: t('inventory.loans.title'),
+                href: inventoryLoansUrl(props.household.id),
+            },
+        ],
+    });
+});
 
 const createOpen = ref(false);
 const preselectItemId = ref<string | null>(null);

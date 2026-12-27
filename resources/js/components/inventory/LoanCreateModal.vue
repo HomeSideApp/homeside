@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import {
     Dialog,
     DialogContent,
@@ -486,10 +487,12 @@ function submit(): void {
                         <Label for="loan-loaned-at">
                             {{ t('inventory.loans.create.loanedAt') }}
                         </Label>
-                        <Input
+                        <DatePicker
                             id="loan-loaned-at"
                             v-model="form.loaned_at"
-                            type="date"
+                            :aria-invalid="
+                                Boolean(form.errors.loaned_at) || undefined
+                            "
                         />
                         <InputError :message="errors.loaned_at" />
                     </div>
@@ -497,10 +500,14 @@ function submit(): void {
                         <Label for="loan-expected-return">
                             {{ t('inventory.loans.create.expectedReturnAt') }}
                         </Label>
-                        <Input
+                        <DatePicker
                             id="loan-expected-return"
                             v-model="form.expected_return_at"
-                            type="date"
+                            :min="form.loaned_at || undefined"
+                            :aria-invalid="
+                                Boolean(form.errors.expected_return_at) ||
+                                undefined
+                            "
                         />
                         <InputError :message="errors.expected_return_at" />
                     </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import {
     Check,
     ClipboardList,
@@ -16,7 +16,7 @@ import {
     TriangleAlert,
     Wrench,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ArchiveItemModal from '@/components/inventory/ArchiveItemModal.vue';
 import IncidentModal from '@/components/inventory/IncidentModal.vue';
@@ -43,6 +43,8 @@ import {
     formatMoney,
     formatQuantity,
     inventoryItemUrl,
+    inventoryLoansUrl,
+    inventoryLocationUrl,
     inventoryUrl,
     numberOf,
 } from '@/lib/inventory';
@@ -101,7 +103,7 @@ const isArchived = computed(() => props.item.lifecycle_status === 'archived');
 const editUrl = computed(() =>
     inventoryItemUrl(props.household.id, props.item.id, 'edit'),
 );
-const loansUrl = computed(() => inventoryUrl(props.household.id, 'loans'));
+const loansUrl = computed(() => inventoryLoansUrl(props.household.id));
 const economyUrl = computed(() => `/households/${props.household.id}/economy`);
 const loansWithItemUrl = computed(
     () => `${loansUrl.value}?item=${props.item.id}&new=1`,
@@ -152,6 +154,83 @@ const primaryLocationPath = computed(() =>
         ? props.item.primary_location.breadcrumb_names.join(' > ')
         : t('inventory.show.noLocation'),
 );
+
+interface DetailBreadcrumb {
+    key: string;
+    label: string;
+    href?: string;
+    mono?: boolean;
+}
+
+const categoryFilterUrl = computed(() => {
+    const base = inventoryUrl(props.household.id);
+
+    return props.item.category
+        ? `${base}?category_id=${encodeURIComponent(props.item.category.id)}`
+        : base;
+});
+
+const detailBreadcrumbs = computed<DetailBreadcrumb[]>(() => {
+    const crumbs: DetailBreadcrumb[] = [
+        {
+            key: 'inventory',
+            label: t('inventory.index.title'),
+            href: inventoryUrl(props.household.id),
+        },
+    ];
+
+    if (props.item.category) {
+        crumbs.push({
+            key: 'category',
+            label: props.item.category.name,
+            href: categoryFilterUrl.value,
+        });
+    }
+
+    const location = props.item.primary_location ?? props.item.location;
+
+    if (location) {
+        if (location.breadcrumb.length > 0) {
+            for (const entry of location.breadcrumb) {
+                crumbs.push({
+                    key: `location-${entry.id}`,
+                    label: entry.name,
+                    href: inventoryLocationUrl(props.household.id, entry.id),
+                });
+            }
+        } else {
+            crumbs.push({
+                key: `location-${location.id}`,
+                label: location.name,
+                href: inventoryLocationUrl(props.household.id, location.id),
+            });
+        }
+    } else {
+        crumbs.push({
+            key: 'no-location',
+            label: t('inventory.show.noLocation'),
+        });
+    }
+
+    crumbs.push({ key: 'code', label: props.item.code, mono: true });
+
+    return crumbs;
+});
+
+watchEffect(() => {
+    setLayoutProps({
+        breadcrumbs: [
+            {
+                title: t('sidebar.inventory'),
+                href: inventoryUrl(props.household.id),
+            },
+            {
+                title: props.item.name,
+                href: inventoryItemUrl(props.household.id, props.item.id),
+            },
+        ],
+    });
+});
 const editTransactionLink = (transactionId: string): string =>
     `/households/${props.household.id}/economy/${transactionId}`;
 
@@ -332,20 +411,30 @@ function roleLabel(role: string): string {
                 <nav
                     class="flex flex-wrap items-center gap-1 font-caption text-caption text-muted-foreground"
                 >
-                    <Link
-                        :href="inventoryUrl(household.id)"
-                        class="hover:text-foreground"
+                    <template
+                        v-for="(crumb, index) in detailBreadcrumbs"
+                        :key="crumb.key"
                     >
-                        {{ t('inventory.index.title') }}
-                    </Link>
-                    <span>/</span>
-                    <template v-if="item.category">
-                        <span>{{ item.category.name }}</span>
-                        <span>·</span>
+                        <Link
+                            v-if="crumb.href"
+                            :href="crumb.href"
+                            class="max-w-[220px] truncate hover:text-foreground"
+                        >
+                            {{ crumb.label }}
+                        </Link>
+                        <span
+                            v-else
+                            :class="crumb.mono ? 'font-mono' : 'truncate'"
+                        >
+                            {{ crumb.label }}
+                        </span>
+                        <span
+                            v-if="index < detailBreadcrumbs.length - 1"
+                            aria-hidden="true"
+                        >
+                            /
+                        </span>
                     </template>
-                    <span class="truncate">{{ primaryLocationPath }}</span>
-                    <span>·</span>
-                    <span class="font-mono">{{ item.code }}</span>
                 </nav>
 
                 <div class="flex flex-wrap items-start justify-between gap-3">

@@ -23,7 +23,11 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { formatQuantity, inventoryItemUrl, numberOf } from '@/lib/inventory';
-import type { InventoryRestockRule, InventoryShoppingList } from '@/types';
+import type {
+    InventoryRestockRule,
+    InventoryRestockRuleDraft,
+    InventoryShoppingList,
+} from '@/types';
 
 const NONE_VALUE = '__none__';
 
@@ -31,17 +35,22 @@ const props = withDefaults(
     defineProps<{
         open: boolean;
         householdId: string;
-        itemId: string;
+        itemId?: string | null;
         rule?: InventoryRestockRule | null;
         shoppingLists?: InventoryShoppingList[];
         currentStock?: number | string;
         unitLabel?: string;
+        draft?: boolean;
+        draftValue?: InventoryRestockRuleDraft | null;
     }>(),
     {
+        itemId: null,
         rule: null,
         shoppingLists: () => [],
         currentStock: 0,
         unitLabel: '',
+        draft: false,
+        draftValue: null,
     },
 );
 
@@ -49,6 +58,8 @@ const emit = defineEmits<{
     'update:open': [value: boolean];
     saved: [];
     deleted: [];
+    draftSaved: [payload: InventoryRestockRuleDraft];
+    draftDeleted: [];
 }>();
 
 const { t } = useI18n();
@@ -56,7 +67,9 @@ const { t } = useI18n();
 const confirmingDelete = ref(false);
 
 const ruleUrl = computed(() =>
-    inventoryItemUrl(props.householdId, props.itemId, 'restock-rule'),
+    props.itemId
+        ? inventoryItemUrl(props.householdId, props.itemId, 'restock-rule')
+        : '',
 );
 
 const form = useForm({
@@ -72,10 +85,12 @@ const errors = computed(
     () => form.errors as unknown as Record<string, string | undefined>,
 );
 
-const hasRule = computed(() => props.rule !== null);
+const hasRule = computed(() =>
+    props.draft ? props.draftValue !== null : props.rule !== null,
+);
 
 watch(
-    () => [props.open, props.rule?.id] as const,
+    () => [props.open, props.rule?.id, props.draftValue] as const,
     ([open]) => {
         if (!open) {
             return;
@@ -85,21 +100,22 @@ watch(
         form.reset();
         form.clearErrors();
 
-        if (props.rule) {
-            form.min_quantity = String(numberOf(props.rule.min_quantity));
+        const source = props.draft ? props.draftValue : props.rule;
+
+        if (source) {
+            form.min_quantity = String(numberOf(source.min_quantity));
             form.target_quantity =
-                props.rule.target_quantity !== null
-                    ? String(numberOf(props.rule.target_quantity))
+                source.target_quantity !== null
+                    ? String(numberOf(source.target_quantity))
                     : '';
             form.warning_threshold =
-                props.rule.warning_threshold !== null
-                    ? String(numberOf(props.rule.warning_threshold))
+                source.warning_threshold !== null
+                    ? String(numberOf(source.warning_threshold))
                     : '';
             form.default_shopping_list_id =
-                props.rule.default_shopping_list_id ?? '';
-            form.alerts_enabled = props.rule.alerts_enabled;
-            form.auto_add_to_shopping_list =
-                props.rule.auto_add_to_shopping_list;
+                source.default_shopping_list_id ?? '';
+            form.alerts_enabled = source.alerts_enabled;
+            form.auto_add_to_shopping_list = source.auto_add_to_shopping_list;
         }
     },
     { immediate: true },
@@ -109,9 +125,8 @@ function close(): void {
     emit('update:open', false);
 }
 
-function submit(): void {
-    form.clearErrors();
-    form.transform(() => ({
+function buildPayload(): InventoryRestockRuleDraft {
+    return {
         min_quantity: Number(form.min_quantity || 0),
         target_quantity:
             form.target_quantity === '' ? null : Number(form.target_quantity),
@@ -122,7 +137,35 @@ function submit(): void {
         default_shopping_list_id: form.default_shopping_list_id || null,
         alerts_enabled: form.alerts_enabled,
         auto_add_to_shopping_list: form.auto_add_to_shopping_list,
-    })).put(ruleUrl.value, {
+    };
+}
+
+function submit(): void {
+    form.clearErrors();
+
+    if (
+        form.min_quantity === '' ||
+        Number.isNaN(Number(form.min_quantity)) ||
+        Number(form.min_quantity) < 0
+    ) {
+        form.setError(
+            'min_quantity',
+            t('inventory.restockModal.minQuantityRequired'),
+        );
+
+        return;
+    }
+
+    const payload = buildPayload();
+
+    if (props.draft) {
+        emit('draftSaved', payload);
+        close();
+
+        return;
+    }
+
+    form.transform(() => payload).put(ruleUrl.value, {
         preserveScroll: true,
         onSuccess: () => {
             emit('saved');
@@ -134,6 +177,13 @@ function submit(): void {
 function deleteRule(): void {
     if (!confirmingDelete.value) {
         confirmingDelete.value = true;
+
+        return;
+    }
+
+    if (props.draft) {
+        emit('draftDeleted');
+        close();
 
         return;
     }

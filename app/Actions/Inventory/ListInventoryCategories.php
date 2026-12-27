@@ -2,71 +2,81 @@
 
 namespace App\Actions\Inventory;
 
-use App\Models\Household;
 use App\Models\InventoryCategory;
-use App\Models\User;
-use App\Services\Inventory\InventoryGuard;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Lists the inventory categories of a household with their usage counts.
+ * Lists the platform-level inventory categories with their usage counts.
  */
 final class ListInventoryCategories
 {
-    public function __construct(private readonly InventoryGuard $guard) {}
-
     /** @return Collection<int, InventoryCategory> */
-    public function execute(Household|string $household, ?User $actor = null): Collection
+    public function execute(): Collection
     {
-        $householdModel = $this->guard->resolveHousehold($household);
-        if ($actor !== null) {
-            $this->guard->assertRead($actor, $householdModel);
-        }
-
         return InventoryCategory::query()
-            ->forHousehold($householdModel->id)
             ->ordered()
             ->withCount('items')
             ->get();
     }
 
     /**
-     * Paginate the household categories with optional name/slug/kind search.
+     * Paginate the global categories with optional localized name/slug/kind search.
      *
      * @return LengthAwarePaginator<int, InventoryCategory>
      */
     public function paginate(
-        Household|string $household,
-        ?User $actor = null,
         string $search = '',
         int $perPage = 10,
         int $page = 1,
     ): LengthAwarePaginator {
-        $householdModel = $this->guard->resolveHousehold($household);
-        if ($actor !== null) {
-            $this->guard->assertRead($actor, $householdModel);
-        }
-
-        $query = InventoryCategory::query()
-            ->forHousehold($householdModel->id)
-            ->withCount('items');
+        $query = InventoryCategory::query()->withCount('items');
 
         $search = trim($search);
         if ($search !== '') {
             $needle = '%'.$search.'%';
-            $query->where(function (Builder $nested) use ($needle): void {
+            $matchingKeys = $this->matchingDefaultTranslationKeys($search);
+            $query->where(function (Builder $nested) use ($needle, $matchingKeys): void {
                 $nested->where('name', 'like', $needle)
                     ->orWhere('slug', 'like', $needle)
-                    ->orWhere('kind', 'like', $needle);
+                    ->orWhere('kind', 'like', $needle)
+                    ->orWhere('translation_key', 'like', $needle);
+                if ($matchingKeys !== []) {
+                    $nested->orWhereIn('translation_key', $matchingKeys);
+                }
             });
         }
 
         return $query
             ->orderBy('sort_order')
-            ->orderBy('name')
+            ->orderByRaw('LOWER(COALESCE(name, translation_key))')
             ->paginate(max(1, min(100, $perPage)), ['*'], 'page', max(1, $page))
             ->withQueryString();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function matchingDefaultTranslationKeys(string $search): array
+    {
+        $locale = app()->getLocale();
+        $needle = mb_strtolower($search);
+        $matches = [];
+
+        /** @var array<string, mixed> $translations */
+        $translations = require lang_path($locale.'/inventory.php');
+        $defaultNames = $translations['default_categories'] ?? [];
+        if (! is_array($defaultNames)) {
+            return [];
+        }
+
+        foreach ($defaultNames as $key => $translatedName) {
+            if (is_string($key) && is_string($translatedName) && str_contains(mb_strtolower($translatedName), $needle)) {
+                $matches[] = $key;
+            }
+        }
+
+        return $matches;
     }
 }

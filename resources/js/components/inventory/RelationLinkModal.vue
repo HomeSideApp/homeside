@@ -29,32 +29,44 @@ import {
     inventoryItemUrl,
     numberOf,
 } from '@/lib/inventory';
-import type { InventoryItem, InventoryItemRelation } from '@/types';
+import type {
+    InventoryItem,
+    InventoryItemRelation,
+    InventoryRelationDraft,
+} from '@/types';
 
 const props = withDefaults(
     defineProps<{
         open: boolean;
         householdId: string;
-        itemId: string;
+        itemId?: string | null;
         items: InventoryItem[];
         mode?: 'component' | 'consumable';
         existingRelations?: InventoryItemRelation[];
+        draft?: boolean;
+        draftValue?: InventoryRelationDraft | null;
     }>(),
     {
+        itemId: null,
         mode: 'component',
         existingRelations: () => [],
+        draft: false,
+        draftValue: null,
     },
 );
 
 const emit = defineEmits<{
     'update:open': [value: boolean];
     linked: [];
+    draftSaved: [payload: InventoryRelationDraft];
 }>();
 
 const { t } = useI18n();
 
 const relationUrl = computed(() =>
-    inventoryItemUrl(props.householdId, props.itemId, 'relations'),
+    props.itemId
+        ? inventoryItemUrl(props.householdId, props.itemId, 'relations')
+        : '',
 );
 
 const typeOptions = computed(() =>
@@ -80,7 +92,7 @@ const candidateItems = computed(() =>
 );
 
 watch(
-    () => [props.open, props.mode] as const,
+    () => [props.open, props.mode, props.draftValue] as const,
     ([open, mode]) => {
         if (!open) {
             return;
@@ -89,6 +101,20 @@ watch(
         form.reset();
         form.clearErrors();
         form.type = mode === 'consumable' ? 'consumable' : 'part_of';
+
+        const source = props.draft ? props.draftValue : null;
+
+        if (source) {
+            form.related_item_id = source.related_item_id;
+            form.type = source.type;
+            form.quantity =
+                source.quantity !== null ? String(source.quantity) : '';
+            form.replacement_interval_days =
+                source.replacement_interval_days !== null
+                    ? String(source.replacement_interval_days)
+                    : '';
+            form.notes = source.notes ?? '';
+        }
     },
     { immediate: true },
 );
@@ -114,9 +140,8 @@ function itemLabel(item: InventoryItem): string {
     return parts.join(' · ');
 }
 
-function submit(): void {
-    form.clearErrors();
-    form.transform(() => ({
+function buildPayload(): InventoryRelationDraft {
+    return {
         related_item_id: form.related_item_id,
         type: form.type,
         quantity: form.quantity === '' ? null : Number(form.quantity),
@@ -125,7 +150,28 @@ function submit(): void {
                 ? Number(form.replacement_interval_days)
                 : null,
         notes: form.notes.trim() || null,
-    })).post(relationUrl.value, {
+    };
+}
+
+function submit(): void {
+    form.clearErrors();
+
+    if (form.related_item_id === '') {
+        form.setError('related_item_id', t('inventory.relations.itemRequired'));
+
+        return;
+    }
+
+    const payload = buildPayload();
+
+    if (props.draft) {
+        emit('draftSaved', payload);
+        close();
+
+        return;
+    }
+
+    form.transform(() => payload).post(relationUrl.value, {
         preserveScroll: true,
         onSuccess: () => {
             emit('linked');

@@ -13,6 +13,7 @@ use App\Data\Inventory\AdjustInventoryStockData;
 use App\Data\Inventory\IndividualizeInventoryUnitsData;
 use App\Data\Inventory\InventoryArchiveData;
 use App\Data\Inventory\InventoryItemData;
+use App\Data\Inventory\InventoryItemDetailsData;
 use App\Data\Inventory\MoveInventoryItemData;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Web\Inventory\Concerns\InteractsWithInventoryWeb;
@@ -53,10 +54,12 @@ final class ItemController extends Controller
         Household $household,
         CreateInventoryItem $action,
     ): RedirectResponse {
+        $validated = $request->validated();
         $item = $action->execute(
             $household,
-            InventoryItemData::fromArray($request->validated()),
+            InventoryItemData::fromArray($validated),
             $this->authenticatedUser($request),
+            InventoryItemDetailsData::fromArray($validated),
         );
 
         $this->flashToast(__('inventory.toasts.item_created'));
@@ -201,7 +204,7 @@ final class ItemController extends Controller
 
         return [
             'household' => $props->household($household),
-            'categories' => $props->categories($household, $request),
+            'categories' => $props->categories($request),
             'locations' => $props->flatLocations($tree, $request),
             'members' => $props->members($household, $request),
             'items' => $props->pickerItems($household, $request, $itemId),

@@ -3,7 +3,6 @@
 namespace Database\Factories;
 
 use App\Enums\Inventory\InventoryCategoryKind;
-use App\Models\Household;
 use App\Models\InventoryCategory;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -23,19 +22,15 @@ class InventoryCategoryFactory extends Factory
         $name = ucfirst(fake()->unique()->word().' '.fake()->unique()->word());
 
         return [
-            'household_id' => Household::factory(),
+            'translation_key' => null,
             'name' => $name,
-            'slug' => Str::slug($name),
+            'slug' => Str::slug($name).'-'.fake()->unique()->numberBetween(1, 99999),
             'icon' => 'Package',
             'color' => '#64748B',
             'kind' => fake()->randomElement(InventoryCategoryKind::cases()),
+            'suggested_blocks' => null,
             'sort_order' => 0,
         ];
-    }
-
-    public function forHousehold(Household $household): static
-    {
-        return $this->state(fn (): array => ['household_id' => $household->id]);
     }
 
     public function ofKind(InventoryCategoryKind $kind): static

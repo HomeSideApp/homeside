@@ -1680,21 +1680,6 @@ export default {
                 page: 'Página {current} de {last}',
             },
         },
-        storage: {
-            title: 'Almacenamiento',
-            description:
-                'Explora la estructura de almacenamiento de tu vivienda, consulta la ocupación y gestiona estancias, muebles y cajas.',
-            newLocation: 'Nueva ubicación',
-            emptyTitle: 'Sin ubicación seleccionada',
-            emptyDescription:
-                'Crea una ubicación o selecciona una en el árbol para ver su contenido.',
-            kpis: {
-                locations: 'Ubicaciones',
-                boxes: 'Cajas',
-                rooms: 'Habitaciones',
-                containers: 'Contenedores',
-            },
-        },
         tree: {
             title: 'Estructura de la vivienda',
             allHome: 'Ver toda la vivienda',
@@ -1813,6 +1798,23 @@ export default {
             cancel: 'Cancelar',
             noLocation: 'Sin ubicación',
             inLocation: 'En: {path}',
+        },
+        barcodeScan: {
+            title: 'Escanear código de barras',
+            description:
+                'Apunta la cámara al código de barras o escríbelo manualmente. El código se añadirá al campo de código de barras.',
+            cameraActive: 'Cámara activa · Esperando código de barras',
+            cameraStarting: 'Iniciando cámara…',
+            cameraUnsupported:
+                'Este navegador no puede escanear con la cámara. Introduce el código manualmente.',
+            cameraError:
+                'No se pudo iniciar la cámara. Introduce el código manualmente.',
+            manualLabel: 'Código de barras o código',
+            manualPlaceholder: 'Ej. 4242005289412',
+            useCode: 'Usar código',
+            codeRequired: 'Introduce un código de barras o código.',
+            close: 'Cerrar',
+            cameraPreview: 'Vista previa de la cámara',
         },
         scanner: {
             title: 'Escanear QR o código',
@@ -1968,54 +1970,6 @@ export default {
                 empty: 'Todavía no hay actividad registrada en esta ubicación.',
             },
         },
-        categories: {
-            title: 'Categorías de inventario',
-            description:
-                'Organiza los objetos del hogar con categorías personalizadas.',
-            count: '{count} categoría | {count} categorías',
-            create: 'Nueva categoría',
-            searchPlaceholder: 'Buscar categoría…',
-            columns: {
-                name: 'Nombre',
-                kind: 'Tipo',
-                usage: 'Uso',
-                actions: 'Acciones',
-            },
-            usage: '{count} objeto | {count} objetos',
-            kinds: {
-                object: 'Objeto',
-                asset: 'Activo',
-                consumable: 'Consumible',
-                spare: 'Recambio',
-                accessory: 'Accesorio',
-            },
-            form: {
-                createTitle: 'Nueva categoría',
-                editTitle: 'Editar categoría',
-                description:
-                    'Define el nombre, tipo, icono y color de la categoría.',
-                name: 'Nombre',
-                namePlaceholder: 'Ej. Herramientas de jardín',
-                kind: 'Tipo',
-                icon: 'Icono',
-                iconNone: 'Sin icono',
-                color: 'Color',
-                sortOrder: 'Orden',
-                sortOrderPlaceholder: '0',
-                save: 'Guardar categoría',
-                saving: 'Guardando…',
-                cancel: 'Cancelar',
-            },
-            delete: {
-                title: 'Eliminar categoría',
-                description:
-                    '¿Seguro que quieres eliminar «{name}»? Solo se puede eliminar si no tiene objetos asignados.',
-                confirm: 'Sí, eliminar',
-                cancel: 'Cancelar',
-                errorFallback: 'No se pudo eliminar la categoría.',
-            },
-        },
-
         units: {
             unit: 'Unidades',
             box: 'Cajas',
@@ -2124,6 +2078,9 @@ export default {
             providerPlaceholder: 'Ej. Tienda o fabricante',
             startsAt: 'Fecha de inicio',
             expiresAt: 'Fecha de vencimiento',
+            nameRequired: 'El nombre de la garantía es obligatorio.',
+            expiresBeforeStart:
+                'La fecha de vencimiento no puede ser anterior a la de inicio.',
             coverageTerms: 'Condiciones de cobertura y contacto',
             coverageTermsPlaceholder: 'Qué cubre la garantía y cómo reclamar',
             reminderDays: 'Avisar antes del vencimiento (días)',
@@ -2164,6 +2121,8 @@ export default {
             reminderDays: 'Avisar antes (días)',
             notes: 'Notas',
             notesPlaceholder: 'Instrucciones o detalles de la tarea',
+            nameRequired: 'El nombre de la tarea es obligatorio.',
+            intervalRequired: 'Introduce un intervalo de al menos 1.',
             active: 'Activa',
             activeHint: 'Las tareas inactivas no generan avisos.',
             save: 'Guardar tarea',
@@ -2248,6 +2207,7 @@ export default {
             saving: 'Guardando…',
             deleteRule: 'Eliminar regla',
             confirmDelete: 'Confirmar eliminación',
+            minQuantityRequired: 'Introduce una cantidad mínima de 0 o más.',
         },
         restockSummary: {
             active: 'Regla de reposición activa',
@@ -2265,8 +2225,8 @@ export default {
                 'Consumibles, filtros o recambios compatibles.',
             linkExisting: 'Vincular existente',
             createNew: 'Crear nuevo',
-            saveFirst:
-                'Guarda primero el elemento para vincular componentes, consumibles y documentos.',
+            edit: 'Editar relación',
+            itemRequired: 'Selecciona un elemento para vincular.',
             emptyComponents: 'Todavía no hay componentes relacionados.',
             emptyConsumables:
                 'Todavía no hay consumibles o recambios vinculados.',
@@ -2446,7 +2406,7 @@ export default {
             tagsPlaceholder: 'Escribe una etiqueta y pulsa Enter',
             tagsHint: 'Separa las etiquetas con comas. Hasta 30 etiquetas.',
             removeTag: 'Quitar etiqueta {tag}',
-            barcode: 'Código de barras / EAN / UPC',
+            barcode: 'Código identificativo / Código de barras (EAN / UPC)',
             barcodePlaceholder: 'Ej. 4242005289412',
             barcodeHint:
                 'El código QR interno de HomeSide se genera automáticamente al guardar para evitar colisiones.',
@@ -2456,7 +2416,25 @@ export default {
                 'Añade solo los bloques que necesites. No hay campos obligatorios aquí.',
             activeBlocks: '{count} bloque activo | {count} bloques activos',
             suggestedFor: 'Sugerido para {category}',
+            suggestedForPrefix: 'Sugerido para',
             activateSuggested: 'Activar sugeridos',
+            scan: 'Escanear',
+            configuredBadge: 'Configurado',
+            inactiveBadge: 'Inactiva',
+            addBlockTitle: 'Añadir bloque',
+            reminderBefore: 'Aviso {days} días antes',
+            deferredCreateLinkedHint:
+                'Guarda primero el elemento para crear y vincular un elemento nuevo.',
+            documentsDropTitle: 'Arrastra archivos aquí o haz clic para subir',
+            removeLinkedDocument: 'Quitar documento vinculado',
+            errorsSummaryTitle: 'Revisa los campos marcados',
+            addPhotography: 'Añadir fotografía',
+            photosHint:
+                'JPG, PNG o WebP · Hasta 10 fotografías de 2 MB como máximo. La primera es la principal.',
+            photosLimit: 'Puedes adjuntar hasta 10 fotografías.',
+            photoTooLarge: '«{name}» supera los 2 MB.',
+            documentsLimit: 'Puedes adjuntar hasta 10 documentos.',
+            documentTooLarge: '«{name}» supera los 10 MB.',
             hideBlock: 'Ocultar',
             showBlock: 'Mostrar',
             manufacturer: 'Fabricante',
@@ -2486,11 +2464,93 @@ export default {
             installerName: 'Profesional o empresa instaladora',
             installationCost: 'Coste de instalación',
             installationEconomyLink: 'Gasto de instalación relacionado',
-            saveFirstBlock:
-                'Guarda primero el elemento para gestionar este bloque desde su ficha.',
             unifiedTitle: 'Inventario unificado',
             unifiedDescription:
                 'No necesitas clasificar si es un objeto, activo o consumible: añade solo la información que necesites en cada momento.',
+            errorFields: {
+                category_id: 'Categoría',
+                name: 'Nombre',
+                description: 'Descripción',
+                barcode: 'Código de barras',
+                quantity: 'Cantidad',
+                unit: 'Unidad',
+                condition: 'Estado de conservación',
+                owner_type: 'Propietario',
+                owner_member_id: 'Propietario',
+                tags: 'Etiquetas',
+                manufacturer: 'Fabricante',
+                model: 'Modelo',
+                serial_number: 'Número de serie',
+                manufacturer_ref: 'Referencia fabricante',
+                manufactured_at: 'Fecha de fabricación',
+                manufacturer_url: 'Enlace del fabricante',
+                specs: 'Características',
+                acquired_at: 'Fecha de adquisición',
+                purchase_price_minor: 'Precio de compra',
+                currency: 'Moneda',
+                supplier: 'Proveedor',
+                acquisition_method: 'Método de adquisición',
+                condition_at_acquisition: 'Estado al adquirir',
+                economic_transaction_id: 'Gasto vinculado',
+                new_expense: 'Nuevo gasto',
+                installed_at: 'Fecha de instalación',
+                commissioned_at: 'Puesta en funcionamiento',
+                installer_name: 'Instalador',
+                installation_cost_minor: 'Coste de instalación',
+                installation_economic_transaction_id: 'Gasto de instalación',
+                installation_new_expense: 'Nuevo gasto de instalación',
+                notes: 'Notas',
+                last_reviewed_at: 'Última revisión',
+                location_id: 'Ubicación',
+                form: 'Formulario',
+                provider: 'Proveedor',
+                starts_at: 'Fecha de inicio',
+                expires_at: 'Fecha de vencimiento',
+                coverage_terms: 'Condiciones de cobertura',
+                reminder_days_before: 'Días de aviso',
+                is_active: 'Activa',
+                document_id: 'Documento',
+                frequency: 'Frecuencia',
+                interval_value: 'Intervalo',
+                interval_unit: 'Unidad del intervalo',
+                next_due_at: 'Próxima fecha',
+                responsible_member_id: 'Responsable',
+                min_quantity: 'Cantidad mínima',
+                target_quantity: 'Cantidad objetivo',
+                warning_threshold: 'Umbral de aviso',
+                default_shopping_list_id: 'Lista de compra',
+                alerts_enabled: 'Avisos',
+                auto_add_to_shopping_list: 'Añadir a la lista de compra',
+                related_item_id: 'Elemento relacionado',
+                type: 'Tipo de relación',
+                replacement_interval_days: 'Intervalo de sustitución',
+                linked_document_type: 'Tipo de origen',
+                linked_document_id: 'Documento de origen',
+                kind: 'Tipo de documento',
+                title: 'Título',
+                file: 'Archivo',
+                photos: 'Fotografías',
+                documents: 'Documentos',
+                document_meta: 'Metadatos del documento',
+                warranties: 'Garantías',
+                maintenance_tasks: 'Tareas de mantenimiento',
+                restock_rule: 'Regla de reposición',
+                relations: 'Relaciones',
+                linked_documents: 'Documentos vinculados',
+            },
+            errorGroups: {
+                warranties: 'Garantías',
+                maintenance_tasks: 'Tareas de mantenimiento',
+                restock_rule: 'Regla de reposición',
+                relations: 'Relaciones',
+                linked_documents: 'Documentos vinculados',
+                photos: 'Fotografías',
+                documents: 'Documentos',
+                document_meta: 'Metadatos del documento',
+                new_expense: 'Nuevo gasto',
+                installation_new_expense: 'Nuevo gasto de instalación',
+                specs: 'Características',
+            },
             blocks: {
                 technical: {
                     title: 'Información técnica',
@@ -2515,7 +2575,7 @@ export default {
                 documents: {
                     title: 'Documentación',
                     description:
-                        'Facturas, manuales, certificados y fotografías.',
+                        'Facturas, tickets, manuales, certificados, garantías o fichas.',
                 },
                 maintenance: {
                     title: 'Mantenimiento',
@@ -2528,9 +2588,9 @@ export default {
                         'Partes y accesorios vinculados a este elemento.',
                 },
                 consumables: {
-                    title: 'Consumibles y recambios',
+                    title: 'Consumibles y recambios compatibles',
                     description:
-                        'Consumibles compatibles y piezas de repuesto.',
+                        'Filtros, cepillos, detergentes o recambios vinculados del inventario.',
                 },
                 restock: {
                     title: 'Control de existencias y reposición',
@@ -2783,7 +2843,7 @@ export default {
 
     sidebar: {
         inventory: 'Inventario',
-        storage: 'Almacenamiento',
+        loans: 'Préstamos',
         dashboard: 'Dashboard',
         shoppingLists: 'Listas de compra',
         householdRecipes: 'Recetas del hogar',
@@ -2801,6 +2861,7 @@ export default {
         assistant: 'Assistant',
         aiConfig: 'Config. IA',
         admin: 'Admin',
+        inventoryCategories: 'Categorías de inventario',
         permissions: 'Permisos',
         users: 'Usuarios',
         roles: 'Roles',
@@ -3002,6 +3063,63 @@ export default {
             deleteTitle: '¿Eliminar categoría?',
             deleteDescription:
                 '¿Estás seguro de que quieres eliminar la categoría {name}? Esta acción no se puede deshacer.',
+        },
+        inventoryCategories: {
+            indexTitle: 'Categorías de inventario',
+            heading: 'Categorías de inventario',
+            description:
+                'Configura las categorías globales del inventario y los bloques sugeridos que se aplican a todos los hogares.',
+            count: '{count} categoría | {count} categorías',
+            create: 'Nueva categoría',
+            searchPlaceholder: 'Buscar categoría…',
+            columns: {
+                name: 'Nombre',
+                kind: 'Tipo',
+                suggestedBlocks: 'Bloques sugeridos',
+                usage: 'Uso',
+                actions: 'Acciones',
+            },
+            noSuggestedBlocks: '—',
+            defaultBadge: 'Por defecto',
+            usage: '{count} objeto | {count} objetos',
+            kinds: {
+                object: 'Objeto',
+                asset: 'Activo',
+                consumable: 'Consumible',
+                spare: 'Recambio',
+                accessory: 'Accesorio',
+            },
+            form: {
+                createTitle: 'Nueva categoría',
+                editTitle: 'Editar categoría',
+                description:
+                    'Define el nombre, tipo, icono, color y bloques sugeridos opcionales. Los nombres por defecto siguen el idioma de la interfaz.',
+                name: 'Nombre',
+                namePlaceholder: 'Ej. Herramientas de jardín',
+                nameDefaultHint:
+                    'Las categorías por defecto se traducen automáticamente. Guardar otro nombre la convierte en categoría personalizada.',
+                kind: 'Tipo',
+                icon: 'Icono',
+                iconNone: 'Sin icono',
+                color: 'Color',
+                sortOrder: 'Orden',
+                sortOrderPlaceholder: '0',
+                suggestedBlocks: 'Bloques sugeridos',
+                suggestedBlocksPlaceholder: 'Selecciona bloques sugeridos',
+                suggestedBlocksHint:
+                    'Bloques que el formulario del elemento recomendará y activará para esta categoría.',
+                save: 'Guardar categoría',
+                saving: 'Guardando…',
+                cancel: 'Cancelar',
+            },
+            delete: {
+                title: 'Eliminar categoría',
+                description:
+                    '¿Seguro que quieres eliminar «{name}»? Solo se puede eliminar si no tiene objetos asignados.',
+                confirm: 'Sí, eliminar',
+                cancel: 'Cancelar',
+                errorFallback: 'No se pudo eliminar la categoría.',
+            },
         },
         products: {
             indexTitle: 'Gestión de Productos',
@@ -3553,6 +3671,23 @@ export default {
                 'admin.categories.update': {
                     title: 'Actualizar categorías',
                     description: 'Actualizar categorías',
+                },
+                'admin.inventory-categories.index': {
+                    title: 'Listar categorías de inventario',
+                    description:
+                        'Ver el catálogo global de categorías de inventario',
+                },
+                'admin.inventory-categories.store': {
+                    title: 'Crear categorías de inventario',
+                    description: 'Crear categorías globales de inventario',
+                },
+                'admin.inventory-categories.update': {
+                    title: 'Editar categorías de inventario',
+                    description: 'Actualizar categorías globales de inventario',
+                },
+                'admin.inventory-categories.destroy': {
+                    title: 'Eliminar categorías de inventario',
+                    description: 'Eliminar categorías globales de inventario',
                 },
                 'admin.payment-methods.destroy': {
                     title: 'Eliminar métodos de pago globales',
@@ -4592,19 +4727,6 @@ export default {
                     title: 'listar categorías del inventario',
                     description:
                         'Listar las categorías de inventario del hogar',
-                },
-                'households.inventory.categories.store': {
-                    title: 'guardar categorías del inventario',
-                    description: 'Crear una nueva categoría de inventario',
-                },
-                'households.inventory.categories.update': {
-                    title: 'actualizar categorías del inventario',
-                    description:
-                        'Actualizar una categoría de inventario existente',
-                },
-                'households.inventory.categories.destroy': {
-                    title: 'eliminar categorías del inventario',
-                    description: 'Eliminar una categoría de inventario',
                 },
                 'households.inventory.loans.index': {
                     title: 'listar préstamos del inventario',

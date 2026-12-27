@@ -6,6 +6,7 @@ use App\Enums\HouseholdAccessProfile;
 use App\Enums\Inventory\InventoryLocationType;
 use App\Models\Contact;
 use App\Models\EconomicTransaction;
+use App\Models\InventoryCategory;
 use App\Models\InventoryItemPhoto;
 use App\Models\InventoryLoan;
 use App\Models\ShoppingList;
@@ -17,7 +18,7 @@ class InventoryWebPagesTest extends InventoryWebTestCase
     public function test_index_page_renders_contract_props_and_filters(): void
     {
         [$household, $user, , $root] = $this->makeAdminHousehold();
-        $household->inventoryCategories()->delete();
+        InventoryCategory::query()->delete();
         $room = $this->makeLocation($household, $user, $root, 'Sala');
         $box = $this->makeLocation($household, $user, $room, 'Caja azul', InventoryLocationType::Box);
         $category = $this->makeCategory($household, ['name' => 'Herramientas']);
@@ -61,7 +62,7 @@ class InventoryWebPagesTest extends InventoryWebTestCase
             ->where('stats.active_loans_count', 1)
             ->where('can.manage_items', true)
             ->where('can.manage_locations', true)
-            ->where('can.manage_categories', true)
+            ->where('can.manage_categories', false)
             ->where('can.admin', true)
         );
 
@@ -86,7 +87,7 @@ class InventoryWebPagesTest extends InventoryWebTestCase
         );
     }
 
-    public function test_storage_and_location_show_pages_expose_expected_props(): void
+    public function test_storage_redirects_to_dashboard_and_location_show_pages_expose_expected_props(): void
     {
         [$household, $user, , $root] = $this->makeAdminHousehold();
         $room = $this->makeLocation($household, $user, $root, 'Trastero');
@@ -95,25 +96,11 @@ class InventoryWebPagesTest extends InventoryWebTestCase
         $item = $this->makeItem($household, $user, ['name' => 'Cables', 'quantity' => 3, 'location_id' => $shelf->id]);
 
         $this->actingAs($user)->get(route('households.inventory.storage.index', $household))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page): Assert => $page
-                ->component('inventory/Storage')
-                ->where('household.id', $household->id)
-                ->has('tree', 1)
-                ->has('selected_location')
-                ->has('locations', 4)
-                ->where('stats.locations_count', 4)
-                ->where('stats.boxes_count', 1)
-                ->where('can.manage_locations', true)
-            );
-
+            ->assertRedirect(route('households.inventory.index', $household));
         $this->actingAs($user)->get(route('households.inventory.storage.index', [
             'household' => $household,
             'location_id' => $room->id,
-        ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
-            ->where('selected_location.id', $room->id)
-            ->where('selected_location.children.0.id', $box->id)
-        );
+        ]))->assertRedirect(route('households.inventory.index', $household));
 
         $this->actingAs($user)->get(route('households.inventory.locations.show', [$household, $shelf]))
             ->assertOk()
@@ -145,7 +132,7 @@ class InventoryWebPagesTest extends InventoryWebTestCase
     public function test_item_create_edit_and_show_pages_expose_form_props(): void
     {
         [$household, $user, , $root] = $this->makeAdminHousehold();
-        $household->inventoryCategories()->delete();
+        InventoryCategory::query()->delete();
         $room = $this->makeLocation($household, $user, $root, 'Taller');
         $category = $this->makeCategory($household, ['name' => 'Herramientas']);
         $this->addMember($household, HouseholdAccessProfile::Member);
@@ -213,7 +200,7 @@ class InventoryWebPagesTest extends InventoryWebTestCase
             );
     }
 
-    public function test_loans_and_categories_pages_expose_expected_props(): void
+    public function test_loans_page_exposes_expected_props(): void
     {
         [$household, $user, , $root] = $this->makeAdminHousehold();
         $room = $this->makeLocation($household, $user, $root, 'Sala');
@@ -275,39 +262,5 @@ class InventoryWebPagesTest extends InventoryWebTestCase
                 ->where('can.manage_loans', true)
             );
 
-        $household->inventoryCategories()->delete();
-        $category = $this->makeCategory($household, ['name' => 'Electrónica']);
-        $this->actingAs($user)->get(route('households.inventory.categories.index', $household))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page): Assert => $page
-                ->component('inventory/Categories/Index')
-                ->where('household.id', $household->id)
-                ->has('categories.data', 1)
-                ->where('categories.data.0.id', $category->id)
-                ->where('categories.meta.total', 1)
-                ->where('categories.meta.per_page', 10)
-                ->where('filters.search', '')
-                ->where('filters.per_page', 10)
-                ->where('can_manage', true)
-                ->where('can.admin', true)
-            );
-
-        $this->actingAs($user)->get(route('households.inventory.categories.index', [
-            'household' => $household,
-            'search' => 'Electr',
-        ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
-            ->has('categories.data', 1)
-            ->where('categories.data.0.id', $category->id)
-            ->where('filters.search', 'Electr')
-        );
-
-        $reader = $this->addMember($household, HouseholdAccessProfile::Reader);
-        $this->actingAs($reader)->get(route('households.inventory.categories.index', $household))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page): Assert => $page
-                ->where('can_manage', false)
-                ->where('can.manage_items', false)
-                ->where('can.admin', false)
-            );
     }
 }

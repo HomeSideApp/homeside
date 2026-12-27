@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, setLayoutProps, usePage } from '@inertiajs/vue3';
 import {
     Archive,
     Boxes,
+    HandCoins,
     LayoutGrid,
     List,
     Package,
@@ -13,7 +14,7 @@ import {
     TriangleAlert,
     X,
 } from '@lucide/vue';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ArchiveItemModal from '@/components/inventory/ArchiveItemModal.vue';
 import BulkMoveItemsModal from '@/components/inventory/BulkMoveItemsModal.vue';
@@ -64,6 +65,7 @@ import {
 import {
     formatQuantity,
     inventoryItemUrl,
+    inventoryLoansUrl,
     inventoryUrl,
     numberOf,
     postInventoryWebAction,
@@ -94,6 +96,17 @@ const props = defineProps<{
 
 const { t } = useI18n();
 const page = usePage();
+
+watchEffect(() => {
+    setLayoutProps({
+        breadcrumbs: [
+            {
+                title: t('sidebar.inventory'),
+                href: inventoryUrl(props.household.id),
+            },
+        ],
+    });
+});
 
 const scanError = computed(
     () =>
@@ -496,6 +509,12 @@ function changePerPage(value: unknown): void {
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+                <Button as-child variant="outline">
+                    <Link :href="inventoryLoansUrl(household.id)">
+                        <HandCoins aria-hidden="true" />
+                        {{ t('sidebar.loans') }}
+                    </Link>
+                </Button>
                 <Button
                     type="button"
                     variant="outline"

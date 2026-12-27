@@ -59,17 +59,12 @@ class InventoryApiAccessTest extends InventoryApiTestCase
         $this->postJson(route('api.v1.households.inventory.items.store', $household), [
             'name' => 'Taladro',
         ])->assertForbidden();
-
-        $this->postJson(route('api.v1.households.inventory.categories.store', $household), [
-            'name' => 'Camping',
-        ])->assertForbidden();
     }
 
-    public function test_member_can_write_inventory_but_not_categories(): void
+    public function test_member_can_write_inventory_items_and_locations(): void
     {
         [$household, $admin, , $root] = $this->makeAdminInventoryHousehold();
         $member = $this->addMember($household, HouseholdAccessProfile::Member);
-        $category = $this->makeCategory($household, ['name' => 'Herramientas']);
         Sanctum::actingAs($member);
 
         $locationResponse = $this->postJson(route('api.v1.households.inventory.locations.store', $household), [
@@ -83,16 +78,7 @@ class InventoryApiAccessTest extends InventoryApiTestCase
             'location_id' => $locationResponse->json('data.id'),
         ])->assertCreated();
 
-        $this->postJson(route('api.v1.households.inventory.categories.store', $household), [
-            'name' => 'Camping',
-        ])->assertForbidden();
-
-        $this->putJson(route('api.v1.households.inventory.categories.update', [$household, $category]), [
-            'name' => 'Otra',
-        ])->assertForbidden();
-
-        $this->deleteJson(route('api.v1.households.inventory.categories.destroy', [$household, $category]))
-            ->assertForbidden();
+        $this->getJson(route('api.v1.households.inventory.categories.index', $household))->assertOk();
 
         Sanctum::actingAs($admin);
     }

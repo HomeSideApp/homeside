@@ -67,7 +67,7 @@ class InventoryItemResource extends JsonResource
             'name' => $item->name,
             'category' => $category === null ? null : [
                 'id' => $category->id,
-                'name' => $category->name,
+                'name' => $category->localizedName(),
                 'slug' => $category->slug,
                 'kind' => $category->kind->value,
                 'icon' => $category->icon,

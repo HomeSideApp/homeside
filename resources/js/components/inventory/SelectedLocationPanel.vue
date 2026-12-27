@@ -6,7 +6,12 @@ import { useI18n } from 'vue-i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { locationIcon, numberOf } from '@/lib/inventory';
+import {
+    inventoryLocationUrl,
+    inventoryUrl,
+    locationIcon,
+    numberOf,
+} from '@/lib/inventory';
 import type { InventoryLocation, InventoryLocationDetail } from '@/types';
 
 const props = withDefaults(
@@ -52,17 +57,23 @@ const sublocationLabel = computed(() =>
     >
         <div class="flex flex-col gap-2">
             <nav
-                v-if="location.breadcrumb.length > 0"
                 class="flex flex-wrap items-center gap-1 font-caption text-caption text-muted-foreground"
                 :aria-label="t('inventory.detail.breadcrumbAria')"
             >
+                <Link
+                    :href="inventoryUrl(householdId)"
+                    class="hover:text-foreground"
+                >
+                    {{ t('inventory.index.title') }}
+                </Link>
+                <span aria-hidden="true">/</span>
                 <template
                     v-for="(entry, index) in location.breadcrumb"
                     :key="entry.id"
                 >
                     <Link
                         v-if="index < location.breadcrumb.length - 1"
-                        :href="`/households/${householdId}/inventory/locations/${entry.id}`"
+                        :href="inventoryLocationUrl(householdId, entry.id)"
                         class="hover:text-foreground"
                     >
                         {{ entry.name }}
@@ -72,7 +83,7 @@ const sublocationLabel = computed(() =>
                         v-if="index < location.breadcrumb.length - 1"
                         aria-hidden="true"
                     >
-                        ›
+                        /
                     </span>
                 </template>
             </nav>
@@ -143,7 +154,9 @@ const sublocationLabel = computed(() =>
                     </Button>
                     <Button as-child size="sm">
                         <Link
-                            :href="`/households/${householdId}/inventory/locations/${location.id}`"
+                            :href="
+                                inventoryLocationUrl(householdId, location.id)
+                            "
                         >
                             <ArrowUpRight aria-hidden="true" />
                             {{ detailText }}
@@ -216,7 +229,7 @@ const sublocationLabel = computed(() =>
                 <Link
                     v-for="child in children"
                     :key="child.id"
-                    :href="`/households/${householdId}/inventory/locations/${child.id}`"
+                    :href="inventoryLocationUrl(householdId, child.id)"
                     class="flex flex-col gap-1.5 rounded-md border border-border bg-background p-3 transition-colors hover:border-primary/40"
                 >
                     <div class="flex items-center gap-2">

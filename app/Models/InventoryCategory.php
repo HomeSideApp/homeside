@@ -8,24 +8,23 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Per-household category for inventory items.
+ * Platform-level (global) inventory category shared by every household.
  *
  * @property string $id
- * @property string $household_id
- * @property string $name
+ * @property string|null $translation_key
  * @property string $slug
+ * @property string|null $name
  * @property string|null $icon
  * @property string|null $color
  * @property InventoryCategoryKind $kind
+ * @property list<string>|null $suggested_blocks
  * @property int $sort_order
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read Household $household
  *
  * @mixin Model
  */
@@ -34,7 +33,30 @@ class InventoryCategory extends Model
     /** @use HasFactory<InventoryCategoryFactory> */
     use HasFactory, HasUuids;
 
-    protected $fillable = ['household_id', 'name', 'slug', 'icon', 'color', 'kind', 'sort_order'];
+    /** @var list<string> */
+    public const array SUGGESTED_BLOCK_KEYS = [
+        'technical',
+        'acquisition',
+        'warranties',
+        'installation',
+        'documents',
+        'maintenance',
+        'components',
+        'consumables',
+        'restock',
+        'photos',
+    ];
+
+    protected $fillable = [
+        'translation_key',
+        'slug',
+        'name',
+        'icon',
+        'color',
+        'kind',
+        'suggested_blocks',
+        'sort_order',
+    ];
 
     /**
      * @return array<string, string>
@@ -43,14 +65,9 @@ class InventoryCategory extends Model
     {
         return [
             'kind' => InventoryCategoryKind::class,
+            'suggested_blocks' => 'array',
             'sort_order' => 'integer',
         ];
-    }
-
-    /** @return BelongsTo<Household, $this> */
-    public function household(): BelongsTo
-    {
-        return $this->belongsTo(Household::class);
     }
 
     /** @return HasMany<InventoryItem, $this> */
@@ -60,12 +77,18 @@ class InventoryCategory extends Model
     }
 
     /**
-     * @param  Builder<self>  $query
-     * @return Builder<self>
+     * Resolve the category display name in the given (or current) locale.
      */
-    public function scopeForHousehold(Builder $query, string $householdId): Builder
+    public function localizedName(?string $locale = null): string
     {
-        return $query->where('household_id', $householdId);
+        if ($this->translation_key !== null && $this->translation_key !== '') {
+            $translated = __('inventory.default_categories.'.$this->translation_key, [], $locale);
+            if (is_string($translated) && $translated !== 'inventory.default_categories.'.$this->translation_key) {
+                return $translated;
+            }
+        }
+
+        return (string) ($this->name ?? '');
     }
 
     /**
@@ -74,6 +97,8 @@ class InventoryCategory extends Model
      */
     public function scopeOrdered(Builder $query): Builder
     {
-        return $query->orderBy('sort_order')->orderBy('name');
+        return $query
+            ->orderBy('sort_order')
+            ->orderByRaw('LOWER(COALESCE(name, translation_key))');
     }
 }

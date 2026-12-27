@@ -193,7 +193,7 @@ final class UpdateInventoryItem
     private function validateReferences(Household $household, InventoryItemData $data): void
     {
         if ($data->categoryId !== null
-            && ! InventoryCategory::query()->where('household_id', $household->id)->whereKey($data->categoryId)->exists()) {
+            && ! InventoryCategory::query()->whereKey($data->categoryId)->exists()) {
             throw ValidationException::withMessages([
                 'category_id' => __('inventory.validation.category_invalid'),
             ]);

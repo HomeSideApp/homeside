@@ -69,9 +69,7 @@ class InventoryItemFactory extends Factory
     {
         return $this->afterMaking(function (InventoryItem $item): void {
             if ($item->category_id === null) {
-                $item->category_id = InventoryCategory::factory()->create([
-                    'household_id' => (string) $item->household_id,
-                ])->id;
+                $item->category_id = InventoryCategory::factory()->create()->id;
             }
         });
     }
@@ -84,7 +82,6 @@ class InventoryItemFactory extends Factory
     public function withCategory(InventoryCategory $category): static
     {
         return $this->state(fn (): array => [
-            'household_id' => $category->household_id,
             'category_id' => $category->id,
         ]);
     }

@@ -42,9 +42,9 @@ trait InteractsWithInventory
     }
 
     /** @param array<string, mixed> $attributes */
-    protected function makeCategory(Household $household, array $attributes = []): InventoryCategory
+    protected function makeCategory(?Household $household = null, array $attributes = []): InventoryCategory
     {
-        return InventoryCategory::factory()->forHousehold($household)->create($attributes);
+        return InventoryCategory::factory()->create($attributes);
     }
 
     /** @param array<string, mixed> $attributes */

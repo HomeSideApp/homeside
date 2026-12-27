@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import {
     ArrowUpRight,
     Check,
@@ -12,7 +12,7 @@ import {
     QrCode,
     Tag,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ArchiveItemModal from '@/components/inventory/ArchiveItemModal.vue';
 import ItemStatusBadges from '@/components/inventory/ItemStatusBadges.vue';
@@ -38,6 +38,7 @@ import {
     formatQuantity,
     inventoryIcon,
     inventoryItemUrl,
+    inventoryLocationUrl,
     inventoryUrl,
     locationIcon,
     numberOf,
@@ -63,6 +64,34 @@ const props = defineProps<{
 }>();
 
 const { t, locale } = useI18n();
+
+watchEffect(() => {
+    const locationCrumbs =
+        props.location.breadcrumb.length > 0
+            ? props.location.breadcrumb.map((entry) => ({
+                  title: entry.name,
+                  href: inventoryLocationUrl(props.household.id, entry.id),
+              }))
+            : [
+                  {
+                      title: props.location.name,
+                      href: inventoryLocationUrl(
+                          props.household.id,
+                          props.location.id,
+                      ),
+                  },
+              ];
+
+    setLayoutProps({
+        breadcrumbs: [
+            {
+                title: t('sidebar.inventory'),
+                href: inventoryUrl(props.household.id),
+            },
+            ...locationCrumbs,
+        ],
+    });
+});
 
 const activeTab = ref('summary');
 const copied = ref(false);
@@ -212,13 +241,20 @@ const createItemUrl = computed(
                 class="flex flex-wrap items-center gap-1 font-caption text-caption text-muted-foreground"
                 :aria-label="t('inventory.detail.breadcrumbAria')"
             >
+                <Link
+                    :href="inventoryUrl(household.id)"
+                    class="hover:text-foreground"
+                >
+                    {{ t('inventory.index.title') }}
+                </Link>
+                <span aria-hidden="true">/</span>
                 <template
                     v-for="(entry, index) in location.breadcrumb"
                     :key="entry.id"
                 >
                     <Link
                         v-if="index < location.breadcrumb.length - 1"
-                        :href="`/households/${household.id}/inventory/locations/${entry.id}`"
+                        :href="inventoryLocationUrl(household.id, entry.id)"
                         class="hover:text-foreground"
                     >
                         {{ entry.name }}
@@ -230,7 +266,7 @@ const createItemUrl = computed(
                         v-if="index < location.breadcrumb.length - 1"
                         aria-hidden="true"
                     >
-                        ›
+                        /
                     </span>
                 </template>
             </nav>
