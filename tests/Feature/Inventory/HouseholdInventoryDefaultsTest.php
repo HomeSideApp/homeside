@@ -21,6 +21,13 @@ class HouseholdInventoryDefaultsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        app(SeedGlobalInventoryCategories::class)->execute();
+    }
+
     public function test_create_household_seeds_only_the_root_location_and_categories_are_global(): void
     {
         App::setLocale('es-ES');

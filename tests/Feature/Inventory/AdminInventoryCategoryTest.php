@@ -15,6 +15,13 @@ class AdminInventoryCategoryTest extends TestCase
 {
     use InteractsWithInventory, RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        app(SeedGlobalInventoryCategories::class)->execute();
+    }
+
     private function makePlatformAdmin(?string $locale = null): User
     {
         $this->seed(RolesAndPermissionsSeeder::class);

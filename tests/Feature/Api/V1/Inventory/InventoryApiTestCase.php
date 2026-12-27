@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api\V1\Inventory;
 
+use App\Actions\Inventory\SeedGlobalInventoryCategories;
 use App\Enums\HouseholdAccessProfile;
 use App\Models\Household;
 use App\Models\HouseholdMember;
@@ -21,6 +22,7 @@ abstract class InventoryApiTestCase extends TestCase
         parent::setUp();
 
         $this->seed(RolesAndPermissionsSeeder::class);
+        app(SeedGlobalInventoryCategories::class)->execute();
     }
 
     /**

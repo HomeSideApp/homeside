@@ -5,6 +5,7 @@ namespace Tests\Feature\Inventory;
 use App\Actions\Inventory\CreateInventoryCategory;
 use App\Actions\Inventory\DeleteInventoryCategory;
 use App\Actions\Inventory\ListInventoryCategories;
+use App\Actions\Inventory\SeedGlobalInventoryCategories;
 use App\Actions\Inventory\UpdateInventoryCategory;
 use App\Data\Inventory\InventoryCategoryData;
 use App\Enums\Inventory\InventoryCategoryKind;
@@ -17,6 +18,13 @@ use Tests\TestCase;
 class InventoryCategoryActionsTest extends TestCase
 {
     use InteractsWithInventory, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        app(SeedGlobalInventoryCategories::class)->execute();
+    }
 
     public function test_create_list_update_and_delete_a_global_category(): void
     {

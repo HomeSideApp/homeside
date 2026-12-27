@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Inventory;
 
+use App\Actions\Inventory\SeedGlobalInventoryCategories;
 use App\Enums\HouseholdAccessProfile;
 use App\Models\Household;
 use App\Models\HouseholdMember;
@@ -24,6 +25,7 @@ abstract class InventoryWebTestCase extends TestCase
         $this->withoutVite();
         config(['inertia.testing.ensure_pages_exist' => false]);
         $this->seed(RolesAndPermissionsSeeder::class);
+        app(SeedGlobalInventoryCategories::class)->execute();
     }
 
     /**
