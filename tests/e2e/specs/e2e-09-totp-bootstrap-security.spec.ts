@@ -33,7 +33,7 @@ const INVALID_MESSAGE =
     'This enrolment link is invalid, expired or already used. Sign in to continue.';
 const NOT_READY_MESSAGE = 'Your account is not ready yet. Sign in to continue.';
 const LINK_SENT_MESSAGE =
-    'If an account is waiting for two-factor enrolment, we have sent it a new link.';
+    'If your account is pending two-step activation, we have just sent you a new link.';
 
 test.describe('E2E-09 TOTP and bootstrap security @critical', () => {
     test.beforeEach(async () => {

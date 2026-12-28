@@ -73,16 +73,20 @@ export default {
         confirmPassword: 'Confirm password',
         newPassword: 'New password',
         backToLogin: 'Back to login',
+        backToSignIn: 'Back to sign in',
+        footer: 'HomeSide · Open-source home management',
+        orContinueWith: 'or continue with',
         login: {
             title: 'Log in to your account',
-            description: 'Enter your email and password below to log in',
+            description: 'Enter your email and password to access your home',
             head: 'Log in',
-            remember: 'Remember me',
+            remember: 'Remember me on this device',
             submit: 'Log in',
             google: 'Continue with Google',
-            forgotOtp: 'Forgot your OTP?',
+            forgotOtp: 'Forgot your OTP code?',
             forgotPassword: 'Forgot your password?',
-            noEnrolmentLink: 'No enrolment link?',
+            noEnrolmentLink: 'No activation link?',
+            passwordPlaceholder: 'Your password',
         },
         confirm: {
             title: 'Confirm password',
@@ -90,15 +94,14 @@ export default {
                 'This is a secure area of the application. Confirm your password before continuing.',
         },
         forgotPassword: {
-            title: 'Forgot password',
-            description: 'Enter your email to receive a password reset link',
-            submit: 'Email password reset link',
-            return: 'Or, return to',
-            login: 'log in',
+            title: 'Forgot your password?',
+            description: 'Enter your email address to receive a recovery link',
+            submit: 'Send recovery link',
         },
         forgotOtp: {
             title: 'Reset OTP',
-            description: 'Enter your email to receive an OTP reset link',
+            description:
+                'Enter your email address to receive a two-step verification reset link',
             submit: 'Send OTP reset link',
         },
         resendEnrolment: {
@@ -107,13 +110,11 @@ export default {
                 'Your registration is not finished yet. Request a new link to set up your authenticator app.',
             expiredBody:
                 'The link you opened is no longer valid because too much time passed. Request a new one and it will arrive by email.',
-            requestTitle: 'Request an enrolment link',
+            requestTitle: 'Request activation link',
             requestDescription:
-                'Enter your email and, if your account still needs two-factor authentication, we will send you a new link.',
+                'Enter your email address and, if your account still needs two-step verification activated, we will send you a new link.',
             resend: 'Resend link',
             submit: 'Send me a link',
-            return: 'Or, return to',
-            login: 'log in',
         },
         resetPassword: {
             title: 'Reset password',
@@ -122,13 +123,15 @@ export default {
         },
         setPassword: {
             title: 'Set password',
-            description: 'Create your password to access HomeShop',
+            description:
+                'Complete your profile and create your password to access HomeSide',
             google: 'Continue with Google',
             greeting: 'Hello, {name}',
             linkGreeting: 'Join {household} with your new account',
+            invitation: 'Invitation for {email}',
             account: 'Account: {email}',
             nameLabel: 'Your name',
-            namePlaceholder: 'What should we call you?',
+            namePlaceholder: "How you'll appear in the household",
             submit: 'Set password',
         },
         inviteLink: {

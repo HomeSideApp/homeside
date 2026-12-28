@@ -73,17 +73,21 @@ export default {
         confirmPassword: 'Confirmar contraseña',
         newPassword: 'Nueva contraseña',
         backToLogin: 'Volver al inicio de sesión',
+        backToSignIn: 'Volver a iniciar sesión',
+        footer: 'HomeSide · Gestión del hogar de código abierto',
+        orContinueWith: 'o continúa con',
         login: {
             title: 'Inicia sesión en tu cuenta',
             description:
-                'Introduce tu correo electrónico y contraseña para iniciar sesión',
+                'Introduce tu correo y contraseña para acceder a tu hogar',
             head: 'Iniciar sesión',
-            remember: 'Recordarme',
+            remember: 'Recuérdame en este dispositivo',
             submit: 'Iniciar sesión',
             google: 'Continuar con Google',
-            forgotOtp: '¿Has olvidado tu OTP?',
-            forgotPassword: '¿Has olvidado tu contraseña?',
-            noEnrolmentLink: '¿No tienes enlace de inscripción?',
+            forgotOtp: '¿Olvidaste tu código OTP?',
+            forgotPassword: '¿Olvidaste tu contraseña?',
+            noEnrolmentLink: '¿No tienes enlace de activación?',
+            passwordPlaceholder: 'Tu contraseña',
         },
         confirm: {
             title: 'Confirmar contraseña',
@@ -91,18 +95,16 @@ export default {
                 'Esta es una zona segura de la aplicación. Confirma tu contraseña antes de continuar.',
         },
         forgotPassword: {
-            title: 'Contraseña olvidada',
+            title: '¿Olvidaste tu contraseña?',
             description:
-                'Introduce tu correo para recibir un enlace de restablecimiento',
-            submit: 'Enviar enlace de restablecimiento',
-            return: 'O vuelve a',
-            login: 'iniciar sesión',
+                'Introduce tu correo electrónico para recibir un enlace de recuperación',
+            submit: 'Enviar enlace de recuperación',
         },
         forgotOtp: {
             title: 'Restablecer OTP',
             description:
-                'Introduce tu correo para recibir un enlace de restablecimiento del OTP',
-            submit: 'Enviar enlace de restablecimiento del OTP',
+                'Introduce tu correo electrónico para recibir un enlace de restablecimiento de verificación en dos pasos',
+            submit: 'Enviar enlace de restablecimiento OTP',
         },
         resendEnrolment: {
             expiredTitle: 'Este enlace de inscripción ha caducado',
@@ -110,13 +112,11 @@ export default {
                 'Tu registro aún no ha terminado. Solicita un enlace nuevo para configurar tu aplicación de autenticación.',
             expiredBody:
                 'El enlace que has abierto ya no es válido porque ha pasado demasiado tiempo. Solicita uno nuevo y lo recibirás por correo.',
-            requestTitle: 'Solicitar un enlace de inscripción',
+            requestTitle: 'Solicitar enlace de activación',
             requestDescription:
-                'Introduce tu correo y, si tu cuenta aún necesita la verificación en dos pasos, te enviaremos un enlace nuevo.',
+                'Introduce tu correo electrónico y, si tu cuenta aún necesita activar la verificación en dos pasos, te enviaremos un nuevo enlace.',
             resend: 'Reenviar enlace',
             submit: 'Enviarme un enlace',
-            return: 'O vuelve a',
-            login: 'iniciar sesión',
         },
         resetPassword: {
             title: 'Restablecer contraseña',
@@ -125,13 +125,15 @@ export default {
         },
         setPassword: {
             title: 'Establecer contraseña',
-            description: 'Crea tu contraseña para acceder a HomeShop',
+            description:
+                'Completa tu perfil y crea tu contraseña para acceder a HomeSide',
             google: 'Continuar con Google',
             greeting: 'Hola, {name}',
             linkGreeting: 'Únete a {household} con tu nueva cuenta',
+            invitation: 'Invitación para {email}',
             account: 'Cuenta: {email}',
             nameLabel: 'Tu nombre',
-            namePlaceholder: 'Cómo quieres que te llamemos',
+            namePlaceholder: 'Cómo te verás en el hogar',
             submit: 'Establecer contraseña',
         },
         inviteLink: {

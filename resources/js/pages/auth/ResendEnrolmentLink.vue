@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
-import { computed, watchEffect } from 'vue';
+import { Form, Head } from '@inertiajs/vue3';
+import { ArrowLeft, Send } from '@lucide/vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import AuthShellLayout from '@/layouts/auth/AuthShellLayout.vue';
 import { login } from '@/routes';
 
 /**
@@ -28,6 +30,10 @@ const props = defineProps<{
     status?: string | null;
 }>();
 
+defineOptions({
+    layout: AuthShellLayout,
+});
+
 const { t } = useI18n();
 
 const title = computed(() =>
@@ -41,37 +47,44 @@ const description = computed(() =>
         ? t('auth.resendEnrolment.expiredDescription')
         : t('auth.resendEnrolment.requestDescription'),
 );
-
-watchEffect(() => {
-    setLayoutProps({ title: title.value, description: description.value });
-});
 </script>
 
 <template>
     <Head :title="title" />
 
+    <header class="flex flex-col gap-1.5 text-center">
+        <h1 class="font-headline text-headline-sm text-balance text-foreground">
+            {{ title }}
+        </h1>
+        <p class="font-body text-body-sm text-pretty text-muted-foreground">
+            {{ description }}
+        </p>
+    </header>
+
     <div
         v-if="status"
-        class="mb-4 text-center text-sm font-medium text-success"
+        role="status"
+        class="flex items-start gap-2.5 rounded-lg border border-border bg-accent/40 p-3.5"
         data-test="resend-enrolment-status"
     >
-        {{ status }}
+        <Send class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+        <p class="font-body text-body-sm text-foreground">{{ status }}</p>
     </div>
 
-    <div class="space-y-6">
+    <div v-if="mode === 'expired'" class="flex flex-col gap-4">
         <p
-            v-if="mode === 'expired'"
-            class="text-sm text-muted-foreground"
+            class="font-body text-body-sm text-muted-foreground"
             data-test="resend-enrolment-expired"
         >
             {{ t('auth.resendEnrolment.expiredBody') }}
         </p>
 
         <Form
-            v-if="mode === 'expired' && resendUrl"
+            v-if="resendUrl"
             :action="resendUrl"
             method="POST"
             v-slot="{ processing }"
+            class="flex flex-col gap-4"
         >
             <Button
                 type="submit"
@@ -83,44 +96,47 @@ watchEffect(() => {
                 {{ t('auth.resendEnrolment.resend') }}
             </Button>
         </Form>
+    </div>
 
-        <Form
-            v-if="mode === 'request' && requestUrl"
-            :action="requestUrl"
-            method="POST"
-            v-slot="{ errors, processing }"
-        >
-            <div class="grid gap-2">
-                <Label for="email">{{ t('auth.email') }}</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    required
-                    autofocus
-                    autocomplete="email"
-                    placeholder="email@example.com"
-                />
-                <InputError :message="errors.email" />
-            </div>
-
-            <div class="my-6 flex items-center justify-start">
-                <Button
-                    class="w-full"
-                    :disabled="processing"
-                    data-test="resend-enrolment-request-submit"
-                >
-                    <Spinner v-if="processing" />
-                    {{ t('auth.resendEnrolment.submit') }}
-                </Button>
-            </div>
-        </Form>
-
-        <div class="space-x-1 text-center text-sm text-muted-foreground">
-            <span>{{ t('auth.resendEnrolment.return') }}</span>
-            <TextLink :href="login()">{{
-                t('auth.resendEnrolment.login')
-            }}</TextLink>
+    <Form
+        v-if="mode === 'request' && requestUrl"
+        :action="requestUrl"
+        method="POST"
+        v-slot="{ errors, processing }"
+        class="flex flex-col gap-4"
+    >
+        <div class="grid gap-2">
+            <Label for="email">{{ t('auth.email') }}</Label>
+            <Input
+                id="email"
+                type="email"
+                name="email"
+                required
+                autofocus
+                autocomplete="email"
+                placeholder="ana@hogar.es"
+                class="bg-card dark:bg-background"
+            />
+            <InputError :message="errors.email" />
         </div>
+
+        <Button
+            class="w-full"
+            :disabled="processing"
+            data-test="resend-enrolment-request-submit"
+        >
+            <Spinner v-if="processing" />
+            {{ t('auth.resendEnrolment.submit') }}
+        </Button>
+    </Form>
+
+    <div class="border-t border-border pt-1 text-center">
+        <TextLink
+            :href="login()"
+            class="inline-flex items-center justify-center gap-1.5 pt-3 font-body text-body-sm text-muted-foreground! decoration-transparent! hover:text-primary!"
+        >
+            <ArrowLeft class="size-4" aria-hidden="true" />
+            <span>{{ t('auth.backToSignIn') }}</span>
+        </TextLink>
     </div>
 </template>

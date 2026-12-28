@@ -34,7 +34,8 @@ import { ResendEnrolmentPage } from '../pages/ResendEnrolmentPage';
  *
  * The approval is performed through the panel, never with a database update.
  */
-const LINK_SENT_MESSAGE = 'If an account is waiting for two-factor enrolment, we have sent it a new link.';
+const LINK_SENT_MESSAGE =
+    'If your account is pending two-step activation, we have just sent you a new link.';
 
 test.describe('E2E-02 approval lifecycle across two real browser contexts', () => {
     test.beforeEach(async () => {
