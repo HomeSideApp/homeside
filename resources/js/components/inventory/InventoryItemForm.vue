@@ -25,7 +25,6 @@ import {
     Tag,
     Trash2,
     UploadCloud,
-    Wrench,
     X,
 } from '@lucide/vue';
 import type { Component } from 'vue';
@@ -36,12 +35,10 @@ import BarcodeScanModal from '@/components/inventory/BarcodeScanModal.vue';
 import EconomicLinkPicker from '@/components/inventory/EconomicLinkPicker.vue';
 import ItemDocumentsPanel from '@/components/inventory/ItemDocumentsPanel.vue';
 import ItemLocationPickerModal from '@/components/inventory/ItemLocationPickerModal.vue';
-import ItemMaintenanceSection from '@/components/inventory/ItemMaintenanceSection.vue';
 import ItemPhotosPanel from '@/components/inventory/ItemPhotosPanel.vue';
 import ItemRelationsBlock from '@/components/inventory/ItemRelationsBlock.vue';
 import ItemWarrantySection from '@/components/inventory/ItemWarrantySection.vue';
 import LinkExistingDocumentModal from '@/components/inventory/LinkExistingDocumentModal.vue';
-import MaintenanceTaskModal from '@/components/inventory/MaintenanceTaskModal.vue';
 import RelationLinkModal from '@/components/inventory/RelationLinkModal.vue';
 import RestockRuleModal from '@/components/inventory/RestockRuleModal.vue';
 import WarrantyModal from '@/components/inventory/WarrantyModal.vue';
@@ -88,7 +85,6 @@ import type {
     InventoryLinkableDocument,
     InventoryLinkedDocumentDraft,
     InventoryLocation,
-    InventoryMaintenanceTaskDraft,
     InventoryMember,
     InventoryPendingDocument,
     InventoryPendingPhoto,
@@ -325,7 +321,6 @@ const photoLocalError = ref<string | null>(null);
 const documentLocalError = ref<string | null>(null);
 
 const draftWarranties = ref<InventoryWarrantyDraft[]>([]);
-const draftMaintenanceTasks = ref<InventoryMaintenanceTaskDraft[]>([]);
 const draftRestockRule = ref<InventoryRestockRuleDraft | null>(null);
 const draftRelations = ref<InventoryRelationDraft[]>([]);
 const draftLinkedDocuments = ref<InventoryLinkedDocumentDraft[]>([]);
@@ -335,10 +330,6 @@ const pendingDocuments = ref<InventoryPendingDocument[]>([]);
 const warrantyModalOpen = ref(false);
 const editingWarrantyIndex = ref<number | null>(null);
 const editingWarrantyDraft = ref<InventoryWarrantyDraft | null>(null);
-
-const maintenanceModalOpen = ref(false);
-const editingTaskIndex = ref<number | null>(null);
-const editingTaskDraft = ref<InventoryMaintenanceTaskDraft | null>(null);
 
 const relationModalOpen = ref(false);
 const relationMode = ref<'component' | 'consumable'>('component');
@@ -359,7 +350,6 @@ function buildInitialBlocks(): Record<string, boolean> {
             warranties: false,
             installation: false,
             documents: false,
-            maintenance: false,
             components: false,
             consumables: false,
             restock: false,
@@ -396,7 +386,6 @@ function buildInitialBlocks(): Record<string, boolean> {
             item.installation_economic_transaction_id,
         ),
         documents: item.documents.length > 0,
-        maintenance: item.maintenance_tasks.length > 0,
         components: relationTypes.some((type) =>
             ['part_of', 'accessory', 'installed_with'].includes(type),
         ),
@@ -418,7 +407,6 @@ const BLOCK_ICONS: Record<string, Component> = {
     warranties: ShieldCheck,
     installation: HardHat,
     documents: FileText,
-    maintenance: Wrench,
     components: Layers,
     consumables: PackagePlus,
     restock: RefreshCw,
@@ -639,8 +627,6 @@ function blockConfigured(key: BlockKey): boolean {
                 );
             case 'documents':
                 return item.documents.length > 0;
-            case 'maintenance':
-                return item.maintenance_tasks.length > 0;
             case 'components':
                 return item.relations.some((relation) =>
                     (
@@ -698,8 +684,6 @@ function blockConfigured(key: BlockKey): boolean {
                 pendingDocuments.value.length > 0 ||
                 draftLinkedDocuments.value.length > 0
             );
-        case 'maintenance':
-            return draftMaintenanceTasks.value.length > 0;
         case 'components':
             return draftRelations.value.some((relation) =>
                 (
@@ -822,60 +806,6 @@ function onWarrantyDraftSaved(payload: InventoryWarrantyDraft): void {
 function removeDraftWarranty(index: number): void {
     draftWarranties.value = draftWarranties.value.filter(
         (_, current) => current !== index,
-    );
-}
-
-function openMaintenanceModal(index: number | null = null): void {
-    editingTaskIndex.value = index;
-    editingTaskDraft.value =
-        index !== null ? { ...draftMaintenanceTasks.value[index] } : null;
-    maintenanceModalOpen.value = true;
-}
-
-function onMaintenanceDraftSaved(payload: InventoryMaintenanceTaskDraft): void {
-    if (editingTaskIndex.value !== null) {
-        const next = [...draftMaintenanceTasks.value];
-        next[editingTaskIndex.value] = payload;
-        draftMaintenanceTasks.value = next;
-    } else {
-        draftMaintenanceTasks.value = [...draftMaintenanceTasks.value, payload];
-    }
-
-    editingTaskIndex.value = null;
-    editingTaskDraft.value = null;
-}
-
-function removeDraftTask(index: number): void {
-    draftMaintenanceTasks.value = draftMaintenanceTasks.value.filter(
-        (_, current) => current !== index,
-    );
-}
-
-function maintenanceFrequencyLabel(
-    task: InventoryMaintenanceTaskDraft,
-): string {
-    if (
-        task.frequency === 'custom' &&
-        task.interval_value !== null &&
-        task.interval_unit !== null
-    ) {
-        return t('inventory.maintenanceSection.customFrequency', {
-            value: task.interval_value,
-            unit: t(`inventory.intervalUnits.${task.interval_unit}`),
-        });
-    }
-
-    return t(`inventory.maintenanceFrequencies.${task.frequency}`);
-}
-
-function memberLabel(memberId: string | null): string {
-    if (!memberId) {
-        return t('inventory.maintenanceSection.sharedResponsible');
-    }
-
-    return (
-        props.members.find((member) => member.id === memberId)?.user.name ??
-        t('inventory.maintenanceSection.sharedResponsible')
     );
 }
 
@@ -1194,17 +1124,6 @@ function configureTransform(): void {
                 reminder_days_before: warranty.reminder_days_before,
                 is_active: warranty.is_active,
                 document_id: warranty.document_id,
-            })),
-            maintenance_tasks: draftMaintenanceTasks.value.map((task) => ({
-                name: task.name,
-                frequency: task.frequency,
-                interval_value: task.interval_value,
-                interval_unit: task.interval_unit,
-                next_due_at: task.next_due_at,
-                responsible_member_id: task.responsible_member_id,
-                reminder_days_before: task.reminder_days_before,
-                notes: task.notes,
-                is_active: task.is_active,
             })),
             ...(draftRestockRule.value
                 ? {
@@ -3164,194 +3083,6 @@ onBeforeUnmount(() => {
                                         </ul>
                                     </template>
 
-                                    <!-- Maintenance -->
-                                    <template v-if="key === 'maintenance'">
-                                        <ItemMaintenanceSection
-                                            v-if="isEdit && item"
-                                            :household-id="household.id"
-                                            :item-id="item.id"
-                                            :tasks="item.maintenance_tasks"
-                                            :logs="item.maintenance_logs"
-                                            :members="members"
-                                            :transactions="
-                                                economic_transactions
-                                            "
-                                            :currency="item.currency ?? 'EUR'"
-                                            :can-manage="
-                                                can.manage_items &&
-                                                item.permissions
-                                                    .can_manage_maintenance
-                                            "
-                                            :can-complete="
-                                                can.manage_items &&
-                                                item.permissions
-                                                    .can_manage_maintenance
-                                            "
-                                        />
-                                        <template v-else>
-                                            <ul
-                                                v-if="
-                                                    draftMaintenanceTasks.length >
-                                                    0
-                                                "
-                                                class="flex flex-col gap-2"
-                                            >
-                                                <li
-                                                    v-for="(
-                                                        task, index
-                                                    ) in draftMaintenanceTasks"
-                                                    :key="index"
-                                                    class="flex flex-col gap-2 rounded-md border border-border bg-card p-3 sm:flex-row sm:items-start sm:justify-between"
-                                                >
-                                                    <div class="min-w-0">
-                                                        <div
-                                                            class="flex flex-wrap items-center gap-2"
-                                                        >
-                                                            <p
-                                                                class="font-label text-label-md text-foreground"
-                                                            >
-                                                                {{ task.name }}
-                                                            </p>
-                                                            <span
-                                                                class="rounded-full bg-secondary px-2 py-0.5 font-caption text-caption text-secondary-foreground"
-                                                            >
-                                                                {{
-                                                                    t(
-                                                                        'inventory.form.configuredBadge',
-                                                                    )
-                                                                }}
-                                                            </span>
-                                                        </div>
-                                                        <p
-                                                            class="mt-0.5 font-caption text-caption text-muted-foreground"
-                                                        >
-                                                            {{
-                                                                maintenanceFrequencyLabel(
-                                                                    task,
-                                                                )
-                                                            }}
-                                                            <template
-                                                                v-if="
-                                                                    task.next_due_at
-                                                                "
-                                                            >
-                                                                ·
-                                                                {{
-                                                                    t(
-                                                                        'inventory.maintenanceSection.nextDue',
-                                                                        {
-                                                                            date: formatDate(
-                                                                                task.next_due_at,
-                                                                                locale,
-                                                                            ),
-                                                                        },
-                                                                    )
-                                                                }}
-                                                            </template>
-                                                            ·
-                                                            {{
-                                                                memberLabel(
-                                                                    task.responsible_member_id,
-                                                                )
-                                                            }}
-                                                        </p>
-                                                        <p
-                                                            v-if="task.notes"
-                                                            class="mt-1 font-body text-body-sm text-muted-foreground"
-                                                        >
-                                                            {{ task.notes }}
-                                                        </p>
-                                                    </div>
-                                                    <div
-                                                        class="flex shrink-0 items-center gap-1"
-                                                    >
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="icon-sm"
-                                                            :aria-label="
-                                                                t(
-                                                                    'inventory.maintenanceSection.editTask',
-                                                                )
-                                                            "
-                                                            @click="
-                                                                openMaintenanceModal(
-                                                                    index,
-                                                                )
-                                                            "
-                                                        >
-                                                            <Pencil
-                                                                aria-hidden="true"
-                                                            />
-                                                        </Button>
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="icon-sm"
-                                                            :aria-label="
-                                                                t(
-                                                                    'inventory.maintenanceSection.deleteTask',
-                                                                )
-                                                            "
-                                                            @click="
-                                                                removeDraftTask(
-                                                                    index,
-                                                                )
-                                                            "
-                                                        >
-                                                            <Trash2
-                                                                aria-hidden="true"
-                                                            />
-                                                        </Button>
-                                                    </div>
-                                                </li>
-                                            </ul>
-                                            <p
-                                                v-else
-                                                class="rounded-md border border-border px-3 py-4 text-center font-body text-body-sm text-muted-foreground"
-                                            >
-                                                {{
-                                                    t(
-                                                        'inventory.maintenanceSection.emptyTasks',
-                                                    )
-                                                }}
-                                            </p>
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                size="sm"
-                                                class="self-start"
-                                                @click="openMaintenanceModal()"
-                                            >
-                                                <Plus aria-hidden="true" />
-                                                {{
-                                                    t(
-                                                        'inventory.maintenanceSection.addTask',
-                                                    )
-                                                }}
-                                            </Button>
-                                        </template>
-                                        <ul
-                                            v-if="
-                                                errorsForPrefixes([
-                                                    'maintenance_tasks',
-                                                ]).length > 0
-                                            "
-                                            class="flex flex-col gap-1"
-                                        >
-                                            <li
-                                                v-for="entry in errorsForPrefixes(
-                                                    ['maintenance_tasks'],
-                                                )"
-                                                :key="entry.key"
-                                                class="font-caption text-caption text-destructive"
-                                            >
-                                                {{ entry.label }}:
-                                                {{ entry.message }}
-                                            </li>
-                                        </ul>
-                                    </template>
-
                                     <!-- Components -->
                                     <template v-if="key === 'components'">
                                         <ItemRelationsBlock
@@ -4177,18 +3908,6 @@ onBeforeUnmount(() => {
             draft
             :draft-value="editingWarrantyDraft"
             @draft-saved="onWarrantyDraftSaved"
-        />
-
-        <MaintenanceTaskModal
-            v-if="!isEdit"
-            v-model:open="maintenanceModalOpen"
-            :household-id="household.id"
-            :item-id="item?.id ?? ''"
-            :task="null"
-            :members="members"
-            draft
-            :draft-value="editingTaskDraft"
-            @draft-saved="onMaintenanceDraftSaved"
         />
 
         <RelationLinkModal

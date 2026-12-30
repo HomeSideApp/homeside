@@ -10,7 +10,6 @@ import {
     Info,
     MapPin,
     Pencil,
-    Plus,
     Printer,
     RefreshCw,
     TriangleAlert,
@@ -19,7 +18,6 @@ import {
 import { computed, ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ArchiveItemModal from '@/components/inventory/ArchiveItemModal.vue';
-import IncidentModal from '@/components/inventory/IncidentModal.vue';
 import IndividualizeUnitsModal from '@/components/inventory/IndividualizeUnitsModal.vue';
 import ItemDocumentsPanel from '@/components/inventory/ItemDocumentsPanel.vue';
 import ItemLabelModal from '@/components/inventory/ItemLabelModal.vue';
@@ -30,7 +28,6 @@ import ItemStatusBadges from '@/components/inventory/ItemStatusBadges.vue';
 import ItemWarrantySection from '@/components/inventory/ItemWarrantySection.vue';
 import MoveItemModal from '@/components/inventory/MoveItemModal.vue';
 import MoveUnitsModal from '@/components/inventory/MoveUnitsModal.vue';
-import ResolveIncidentModal from '@/components/inventory/ResolveIncidentModal.vue';
 import RestockRuleModal from '@/components/inventory/RestockRuleModal.vue';
 import StockAdjustModal from '@/components/inventory/StockAdjustModal.vue';
 import { Badge } from '@/components/ui/badge';
@@ -48,12 +45,12 @@ import {
     inventoryUrl,
     numberOf,
 } from '@/lib/inventory';
+import { incidentSeverityLabel, operationalStatusLabel } from '@/lib/tasks';
 import type {
     InventoryCan,
     InventoryCategory,
     InventoryEconomicTransaction,
     InventoryHousehold,
-    InventoryIncident,
     InventoryItem,
     InventoryItemDetail,
     InventoryLinkableDocument,
@@ -93,10 +90,6 @@ const stockOpen = ref(false);
 const restockOpen = ref(false);
 const archiveOpen = ref(false);
 const labelOpen = ref(false);
-const incidentOpen = ref(false);
-const editingIncident = ref<InventoryIncident | null>(null);
-const resolveOpen = ref(false);
-const resolvingIncident = ref<InventoryIncident | null>(null);
 
 const permissions = computed(() => props.item.permissions);
 const isArchived = computed(() => props.item.lifecycle_status === 'archived');
@@ -120,12 +113,6 @@ const canMove = computed(
         permissions.value.can_move &&
         !isArchived.value,
 );
-const canManageMaintenance = computed(
-    () =>
-        props.can.manage_items &&
-        permissions.value.can_manage_maintenance &&
-        !isArchived.value,
-);
 const canManageDocuments = computed(
     () =>
         props.can.manage_items &&
@@ -146,7 +133,9 @@ const canArchive = computed(
 );
 
 const openIncidents = computed(() =>
-    props.item.incidents.filter((incident) => incident.is_open),
+    props.item.linked_incidents.filter(
+        (incident) => incident.status === 'open',
+    ),
 );
 const availableBulk = computed(() => numberOf(props.item.quantity));
 const primaryLocationPath = computed(() =>
@@ -355,21 +344,6 @@ function goToTab(tab: string): void {
     }
 }
 
-function openCreateIncident(): void {
-    editingIncident.value = null;
-    incidentOpen.value = true;
-}
-
-function openEditIncident(incident: InventoryIncident): void {
-    editingIncident.value = incident;
-    incidentOpen.value = true;
-}
-
-function openResolveIncident(incident: InventoryIncident): void {
-    resolvingIncident.value = incident;
-    resolveOpen.value = true;
-}
-
 async function copyText(
     value: string,
     target: 'payload' | 'code' | 'barcode',
@@ -522,13 +496,14 @@ function roleLabel(role: string): string {
                         {{ t('inventory.show.lifecycle.individualize') }}
                     </Button>
                     <Button
-                        v-if="canEdit"
-                        type="button"
+                        v-if="canEdit && item.permissions.can_create_tasks"
+                        as-child
                         variant="ghost"
                         size="xs"
-                        @click="openCreateIncident"
                     >
-                        {{ t('inventory.show.lifecycle.incident') }}
+                        <Link :href="item.tasks_links.incident">
+                            {{ t('inventory.show.lifecycle.incident') }}
+                        </Link>
                     </Button>
                     <Button
                         v-if="canEdit"
@@ -586,7 +561,7 @@ function roleLabel(role: string): string {
                     >
                         {{
                             t('inventory.show.summary.tasksCount', {
-                                count: item.maintenance_tasks.length,
+                                count: item.linked_tasks.length,
                             })
                         }}
                     </span>
@@ -1118,14 +1093,18 @@ function roleLabel(role: string): string {
                                 {{ t('inventory.show.openIncidents.title') }}
                             </h2>
                             <Button
-                                v-if="canManageMaintenance"
-                                type="button"
+                                v-if="item.permissions.can_create_tasks"
+                                as-child
                                 variant="outline"
                                 size="xs"
-                                @click="openCreateIncident"
                             >
-                                <Plus aria-hidden="true" />
-                                {{ t('inventory.show.incidents.register') }}
+                                <Link :href="item.tasks_links.incident">
+                                    {{
+                                        t(
+                                            'inventory.show.linkedIncidents.registerIncident',
+                                        )
+                                    }}
+                                </Link>
                             </Button>
                         </div>
                         <ul class="grid gap-2">
@@ -1141,10 +1120,24 @@ function roleLabel(role: string): string {
                                         <p
                                             class="font-label text-label-md text-foreground"
                                         >
+                                            {{ incident.display_number }} ·
                                             {{ incident.title }}
                                         </p>
                                         <Badge variant="destructive">
-                                            {{ incident.impact_label }}
+                                            {{
+                                                incidentSeverityLabel(
+                                                    t,
+                                                    incident.severity,
+                                                )
+                                            }}
+                                        </Badge>
+                                        <Badge variant="outline">
+                                            {{
+                                                operationalStatusLabel(
+                                                    t,
+                                                    incident.operational_status,
+                                                )
+                                            }}
                                         </Badge>
                                     </div>
                                     <p
@@ -1152,27 +1145,20 @@ function roleLabel(role: string): string {
                                     >
                                         {{
                                             formatDate(
-                                                incident.occurred_at,
+                                                incident.detected_on,
                                                 locale,
                                             )
                                         }}
-                                        · {{ incident.status_label }}
-                                    </p>
-                                    <p
-                                        v-if="incident.description"
-                                        class="mt-1 font-body text-body-sm text-muted-foreground"
-                                    >
-                                        {{ incident.description }}
                                     </p>
                                 </div>
-                                <Button
-                                    v-if="canManageMaintenance"
-                                    type="button"
-                                    variant="outline"
-                                    size="xs"
-                                    @click="openResolveIncident(incident)"
-                                >
-                                    {{ t('inventory.show.incidents.resolve') }}
+                                <Button as-child variant="outline" size="xs">
+                                    <Link :href="incident.url">
+                                        {{
+                                            t(
+                                                'inventory.show.linkedIncidents.openIncident',
+                                            )
+                                        }}
+                                    </Link>
                                 </Button>
                             </li>
                         </ul>
@@ -1446,155 +1432,14 @@ function roleLabel(role: string): string {
                         class="rounded-lg border border-border bg-card p-4"
                     >
                         <ItemMaintenanceSection
-                            :household-id="household.id"
-                            :item-id="item.id"
-                            :tasks="item.maintenance_tasks"
-                            :logs="item.maintenance_logs"
-                            :members="members"
-                            :transactions="economic_transactions"
-                            :currency="item.currency ?? 'EUR'"
-                            :can-manage="canManageMaintenance"
-                            :can-complete="canManageMaintenance"
+                            :tasks="item.linked_tasks"
+                            :incidents="item.linked_incidents"
+                            :links="item.tasks_links"
+                            :can-view-tasks="item.permissions.can_view_tasks"
+                            :can-create-tasks="
+                                item.permissions.can_create_tasks
+                            "
                         />
-                    </section>
-
-                    <section
-                        class="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
-                    >
-                        <div
-                            class="flex flex-wrap items-start justify-between gap-2"
-                        >
-                            <div>
-                                <h2
-                                    class="font-title text-title-md text-foreground"
-                                >
-                                    {{ t('inventory.show.incidents.title') }}
-                                </h2>
-                                <p
-                                    class="font-caption text-caption text-muted-foreground"
-                                >
-                                    {{
-                                        t(
-                                            'inventory.show.incidents.description',
-                                        )
-                                    }}
-                                </p>
-                            </div>
-                            <Button
-                                v-if="canManageMaintenance"
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                @click="openCreateIncident"
-                            >
-                                <Plus aria-hidden="true" />
-                                {{ t('inventory.show.incidents.register') }}
-                            </Button>
-                        </div>
-
-                        <p
-                            v-if="item.incidents.length === 0"
-                            class="rounded-md border border-border px-3 py-4 text-center font-body text-body-sm text-muted-foreground"
-                        >
-                            {{ t('inventory.show.incidents.empty') }}
-                        </p>
-                        <ul v-else class="grid gap-2">
-                            <li
-                                v-for="incident in item.incidents"
-                                :key="incident.id"
-                                class="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-start sm:justify-between"
-                            >
-                                <div class="min-w-0">
-                                    <div
-                                        class="flex flex-wrap items-center gap-2"
-                                    >
-                                        <p
-                                            class="font-label text-label-md text-foreground"
-                                        >
-                                            {{ incident.title }}
-                                        </p>
-                                        <Badge
-                                            :variant="
-                                                incident.is_open
-                                                    ? 'destructive'
-                                                    : 'secondary'
-                                            "
-                                        >
-                                            {{ incident.status_label }}
-                                        </Badge>
-                                        <Badge variant="outline">
-                                            {{ incident.impact_label }}
-                                        </Badge>
-                                    </div>
-                                    <p
-                                        class="font-caption text-caption text-muted-foreground"
-                                    >
-                                        {{
-                                            formatDate(
-                                                incident.occurred_at,
-                                                locale,
-                                            )
-                                        }}
-                                        <template v-if="incident.cost_minor">
-                                            ·
-                                            {{
-                                                formatMoney(
-                                                    incident.cost_minor,
-                                                    incident.currency,
-                                                    locale,
-                                                )
-                                            }}
-                                        </template>
-                                    </p>
-                                    <p
-                                        v-if="incident.description"
-                                        class="mt-1 font-body text-body-sm text-muted-foreground"
-                                    >
-                                        {{ incident.description }}
-                                    </p>
-                                    <p
-                                        v-if="incident.resolution_notes"
-                                        class="mt-1 font-body text-body-sm text-muted-foreground"
-                                    >
-                                        {{
-                                            t(
-                                                'inventory.show.incidents.resolution',
-                                            )
-                                        }}:
-                                        {{ incident.resolution_notes }}
-                                    </p>
-                                </div>
-                                <div
-                                    v-if="canManageMaintenance"
-                                    class="flex shrink-0 items-center gap-1"
-                                >
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        :aria-label="
-                                            t('inventory.show.incidents.edit')
-                                        "
-                                        @click="openEditIncident(incident)"
-                                    >
-                                        <Pencil aria-hidden="true" />
-                                    </Button>
-                                    <Button
-                                        v-if="incident.is_open"
-                                        type="button"
-                                        variant="outline"
-                                        size="xs"
-                                        @click="openResolveIncident(incident)"
-                                    >
-                                        {{
-                                            t(
-                                                'inventory.show.incidents.resolve',
-                                            )
-                                        }}
-                                    </Button>
-                                </div>
-                            </li>
-                        </ul>
                     </section>
                 </TabsContent>
 
@@ -2266,23 +2111,5 @@ function roleLabel(role: string): string {
         />
 
         <ItemLabelModal v-model:open="labelOpen" :item="item" :qr="qr" />
-
-        <IncidentModal
-            v-model:open="incidentOpen"
-            :household-id="household.id"
-            :item-id="item.id"
-            :incident="editingIncident"
-            :transactions="economic_transactions"
-            :currency="item.currency ?? 'EUR'"
-        />
-
-        <ResolveIncidentModal
-            v-model:open="resolveOpen"
-            :household-id="household.id"
-            :item-id="item.id"
-            :incident="resolvingIncident"
-            :transactions="economic_transactions"
-            :currency="item.currency ?? 'EUR'"
-        />
     </div>
 </template>

@@ -308,7 +308,8 @@ export interface InventoryItemPermissions {
     can_archive: boolean;
     can_manage_loans: boolean;
     can_manage_documents: boolean;
-    can_manage_maintenance: boolean;
+    can_view_tasks: boolean;
+    can_create_tasks: boolean;
 }
 
 export interface InventoryItemLot {
@@ -378,81 +379,6 @@ export interface InventoryWarranty {
     is_expired: boolean;
     is_expiring_soon: boolean;
     days_until_expiry: number | null;
-    created_at: string | null;
-    updated_at: string | null;
-}
-
-export interface InventoryMaintenanceTask {
-    id: string;
-    inventory_item_id: string;
-    name: string;
-    frequency: string;
-    frequency_label: string;
-    interval_value: number | null;
-    interval_unit: string | null;
-    next_due_at: string | null;
-    responsible_member_id: string | null;
-    responsible_member: {
-        id: string;
-        user_id: string;
-        name: string | null;
-    } | null;
-    reminder_days_before: number;
-    notes: string | null;
-    is_active: boolean;
-    last_completed_at: string | null;
-    is_overdue: boolean;
-    days_until_due: number | null;
-    created_at: string | null;
-    updated_at: string | null;
-}
-
-export interface InventoryMaintenanceLog {
-    id: string;
-    inventory_item_id: string;
-    maintenance_task_id: string | null;
-    task: { id: string; name: string; frequency: string } | null;
-    completed_at: string;
-    completed_by: string | null;
-    completed_by_user: { id: string; name: string | null } | null;
-    cost_minor: number | null;
-    currency: string | null;
-    notes: string | null;
-    economic_transaction_id: string | null;
-    economic_transaction: {
-        id: string;
-        title: string;
-        amount_minor: number;
-        currency: string;
-    } | null;
-    created_at: string | null;
-    updated_at: string | null;
-}
-
-export interface InventoryIncident {
-    id: string;
-    inventory_item_id: string;
-    title: string;
-    occurred_at: string;
-    impact: string;
-    impact_label: string;
-    description: string | null;
-    status: string;
-    status_label: string;
-    is_open: boolean;
-    resolved_at: string | null;
-    resolution_notes: string | null;
-    cost_minor: number | null;
-    currency: string | null;
-    economic_transaction_id: string | null;
-    economic_transaction: {
-        id: string;
-        title: string;
-        amount_minor: number;
-        currency: string;
-    } | null;
-    reported_by: string | null;
-    reporter: { id: string; name: string | null } | null;
     created_at: string | null;
     updated_at: string | null;
 }
@@ -558,6 +484,39 @@ export interface InventoryItemSpec {
     value: string | null;
 }
 
+export interface InventoryLinkedTask {
+    id: string;
+    title: string;
+    kind: string;
+    state: string;
+    priority: string;
+    due_date: string | null;
+    maintenance_type: string | null;
+    assigned_member_id: string | null;
+    assigned_member_name: string | null;
+    url: string;
+    execution_url: string;
+}
+
+export interface InventoryLinkedIncident {
+    id: string;
+    number: string;
+    display_number: string;
+    title: string;
+    severity: string;
+    operational_status: string;
+    status: string;
+    detected_on: string;
+    url: string;
+}
+
+export interface InventoryTasksLinks {
+    index: string;
+    create: string;
+    maintenance: string;
+    incident: string;
+}
+
 export interface InventoryItemDetail extends InventoryItem {
     description: string | null;
     barcode: string | null;
@@ -585,9 +544,9 @@ export interface InventoryItemDetail extends InventoryItem {
     units: InventoryItemUnit[];
     relations: InventoryItemRelation[];
     warranties: InventoryWarranty[];
-    maintenance_tasks: InventoryMaintenanceTask[];
-    maintenance_logs: InventoryMaintenanceLog[];
-    incidents: InventoryIncident[];
+    linked_tasks: InventoryLinkedTask[];
+    linked_incidents: InventoryLinkedIncident[];
+    tasks_links: InventoryTasksLinks;
     loans: InventoryLoan[];
     restock_rule: InventoryRestockRule | null;
     documents: InventoryDocument[];
@@ -647,18 +606,6 @@ export interface InventoryWarrantyDraft {
     reminder_days_before: number;
     is_active: boolean;
     document_id: string | null;
-}
-
-export interface InventoryMaintenanceTaskDraft {
-    name: string;
-    frequency: string;
-    interval_value: number | null;
-    interval_unit: string | null;
-    next_due_at: string | null;
-    responsible_member_id: string | null;
-    reminder_days_before: number;
-    notes: string | null;
-    is_active: boolean;
 }
 
 export interface InventoryRestockRuleDraft {

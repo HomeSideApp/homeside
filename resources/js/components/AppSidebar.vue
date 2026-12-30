@@ -15,6 +15,7 @@ import {
     KeyRound,
     Languages,
     LayoutGrid,
+    ListChecks,
     MessageSquare,
     Package,
     PiggyBank,
@@ -349,6 +350,13 @@ const mainNavItems = computed<NavItem[]>(() => [
                   icon: Boxes,
                   permission: 'households.inventory.index',
                   module: 'inventory',
+              },
+              {
+                  title: t('sidebar.tasks'),
+                  href: `/households/${activeHousehold.value.id}/tasks`,
+                  icon: ListChecks,
+                  permission: 'households.tasks.index',
+                  module: 'tasks',
               },
               {
                   title: t('sidebar.assistant'),

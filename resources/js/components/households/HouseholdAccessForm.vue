@@ -32,6 +32,7 @@ const areas: HouseholdArea[] = [
     'economy',
     'contacts',
     'inventory',
+    'tasks',
 ];
 const profiles: HouseholdAccessProfile[] = [
     'admin',

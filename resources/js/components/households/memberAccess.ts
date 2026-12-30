@@ -11,6 +11,7 @@ export const HOUSEHOLD_AREAS: HouseholdArea[] = [
     'economy',
     'contacts',
     'inventory',
+    'tasks',
 ];
 
 export const HOUSEHOLD_ACCESS_LEVELS: HouseholdAccessLevel[] = [

@@ -351,28 +351,6 @@ export const INVENTORY_CONSUMABLE_RELATION_TYPES = [
     'spare',
 ] as const;
 
-export const INVENTORY_MAINTENANCE_FREQUENCIES = [
-    'monthly',
-    'quarterly',
-    'semiannual',
-    'annual',
-    'one_time',
-    'custom',
-] as const;
-
-export const INVENTORY_INTERVAL_UNITS = [
-    'day',
-    'week',
-    'month',
-    'year',
-] as const;
-
-export const INVENTORY_INCIDENT_IMPACTS = [
-    'out_of_service',
-    'limited',
-    'preventive',
-] as const;
-
 export const INVENTORY_DOCUMENT_KINDS = [
     'invoice',
     'manual',
@@ -395,7 +373,6 @@ export const BLOCK_KEYS = [
     'warranties',
     'installation',
     'documents',
-    'maintenance',
     'components',
     'consumables',
     'restock',
@@ -410,7 +387,6 @@ export const INVENTORY_SUGGESTED_BLOCKS: Record<string, readonly string[]> = {
         'acquisition',
         'warranties',
         'installation',
-        'maintenance',
         'documents',
     ],
     asset: [
@@ -418,7 +394,6 @@ export const INVENTORY_SUGGESTED_BLOCKS: Record<string, readonly string[]> = {
         'acquisition',
         'warranties',
         'installation',
-        'maintenance',
         'documents',
     ],
     consumable: ['acquisition', 'restock', 'consumables', 'documents'],

@@ -3,6 +3,7 @@ import {
     AlertCircle,
     Boxes,
     ChefHat,
+    ListChecks,
     Receipt,
     ShoppingCart,
 } from '@lucide/vue';
@@ -56,6 +57,7 @@ const moduleIconMap: Record<string, any> = {
     ChefHat,
     Receipt,
     Boxes,
+    ListChecks,
 };
 
 function getModuleIcon(icon: string) {
