@@ -11,6 +11,7 @@ enum HouseholdModule: string
     case Recipes = 'recipes';
     case Economy = 'economy';
     case Inventory = 'inventory';
+    case Tasks = 'tasks';
 
     /**
      * Get the human-readable label for the module.
@@ -24,6 +25,7 @@ enum HouseholdModule: string
             self::Recipes => 'Recipes',
             self::Economy => 'Economy',
             self::Inventory => 'Inventory',
+            self::Tasks => 'Tasks',
         };
     }
 
@@ -39,6 +41,7 @@ enum HouseholdModule: string
             self::Recipes => 'Manage recipes and generate lists from them',
             self::Economy => 'Analyse receipts and manage expenses',
             self::Inventory => 'Manage household inventory and storage locations',
+            self::Tasks => 'Manage household tasks, routines and maintenance',
         };
     }
 
@@ -54,6 +57,7 @@ enum HouseholdModule: string
             self::Recipes => 'ChefHat',
             self::Economy => 'Receipt',
             self::Inventory => 'Boxes',
+            self::Tasks => 'ListChecks',
         };
     }
 }

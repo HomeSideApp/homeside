@@ -30,9 +30,9 @@ final class InventoryLocationDetailResource extends JsonResource
                 'units',
                 'photos',
                 'loans',
-                'incidents',
+                'taskIncidents',
+                'tasks',
                 'warranties',
-                'maintenanceTasks',
                 'ownerMember.user',
             ])
             ->where(function ($query) use ($location): void {

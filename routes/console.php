@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\GenerateRecurringEconomicTransactions;
+use App\Console\Commands\NotifyDueTasks;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -31,5 +32,10 @@ Schedule::command('economy:sync-crypto-prices')
 
 Schedule::command('inventory:notify-due')
     ->daily()
+    ->onOneServer()
+    ->withoutOverlapping();
+
+Schedule::command(NotifyDueTasks::class)
+    ->everyMinute()
     ->onOneServer()
     ->withoutOverlapping();

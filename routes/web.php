@@ -40,12 +40,10 @@ use App\Http\Controllers\Web\HouseholdJoinController;
 use App\Http\Controllers\Web\HouseholdRecipeController;
 use App\Http\Controllers\Web\ImageController;
 use App\Http\Controllers\Web\Inventory\DocumentController as InventoryDocumentController;
-use App\Http\Controllers\Web\Inventory\IncidentController as InventoryIncidentController;
 use App\Http\Controllers\Web\Inventory\InventoryController;
 use App\Http\Controllers\Web\Inventory\ItemController as InventoryItemController;
 use App\Http\Controllers\Web\Inventory\LoanController as InventoryLoanController;
 use App\Http\Controllers\Web\Inventory\LocationController as InventoryLocationController;
-use App\Http\Controllers\Web\Inventory\MaintenanceTaskController as InventoryMaintenanceTaskController;
 use App\Http\Controllers\Web\Inventory\PhotoController as InventoryPhotoController;
 use App\Http\Controllers\Web\Inventory\QrController as InventoryQrController;
 use App\Http\Controllers\Web\Inventory\RelationController as InventoryRelationController;
@@ -68,6 +66,15 @@ use App\Http\Controllers\Web\RecipeImportController;
 use App\Http\Controllers\Web\RecipeShoppingListController;
 use App\Http\Controllers\Web\SettlementController;
 use App\Http\Controllers\Web\ShoppingListController;
+use App\Http\Controllers\Web\Tasks\CommentController as TasksCommentController;
+use App\Http\Controllers\Web\Tasks\ExecutionController as TasksExecutionController;
+use App\Http\Controllers\Web\Tasks\FamilyController as TasksFamilyController;
+use App\Http\Controllers\Web\Tasks\HistoryController as TasksHistoryController;
+use App\Http\Controllers\Web\Tasks\IncidentController as TasksIncidentController;
+use App\Http\Controllers\Web\Tasks\MaintenanceController as TasksMaintenanceController;
+use App\Http\Controllers\Web\Tasks\RoutineController as TasksRoutineController;
+use App\Http\Controllers\Web\Tasks\TaskController as TasksTaskController;
+use App\Http\Controllers\Web\Tasks\TemplateController as TasksTemplateController;
 use App\Http\Middleware\EnsureRegistrationInvitationsEnabled;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -580,18 +587,6 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
                 Route::match(['put', 'patch'], 'items/{item}/warranties/{warranty}', [InventoryWarrantyController::class, 'update'])->middleware('permission:households.inventory.items.update')->name('items.warranties.update');
                 Route::delete('items/{item}/warranties/{warranty}', [InventoryWarrantyController::class, 'destroy'])->middleware('permission:households.inventory.items.update')->name('items.warranties.destroy');
 
-                // Mantenimiento
-                Route::post('items/{item}/maintenance-tasks', [InventoryMaintenanceTaskController::class, 'store'])->middleware('permission:households.inventory.items.update')->name('items.maintenance-tasks.store');
-                Route::match(['put', 'patch'], 'items/{item}/maintenance-tasks/{task}', [InventoryMaintenanceTaskController::class, 'update'])->middleware('permission:households.inventory.items.update')->name('items.maintenance-tasks.update');
-                Route::delete('items/{item}/maintenance-tasks/{task}', [InventoryMaintenanceTaskController::class, 'destroy'])->middleware('permission:households.inventory.items.update')->name('items.maintenance-tasks.destroy');
-                Route::post('items/{item}/maintenance-tasks/{task}/complete', [InventoryMaintenanceTaskController::class, 'complete'])->middleware('permission:households.inventory.items.update')->name('items.maintenance-tasks.complete');
-                Route::delete('items/{item}/maintenance-logs/{log}', [InventoryMaintenanceTaskController::class, 'destroyLog'])->middleware('permission:households.inventory.items.update')->name('items.maintenance-logs.destroy');
-
-                // Incidencias
-                Route::post('items/{item}/incidents', [InventoryIncidentController::class, 'store'])->middleware('permission:households.inventory.items.update')->name('items.incidents.store');
-                Route::match(['put', 'patch'], 'items/{item}/incidents/{incident}', [InventoryIncidentController::class, 'update'])->middleware('permission:households.inventory.items.update')->name('items.incidents.update');
-                Route::post('items/{item}/incidents/{incident}/resolve', [InventoryIncidentController::class, 'resolve'])->middleware('permission:households.inventory.items.update')->name('items.incidents.resolve');
-
                 // Regla de reposición
                 Route::match(['put', 'post'], 'items/{item}/restock-rule', [InventoryRestockRuleController::class, 'update'])->middleware('permission:households.inventory.items.update')->name('items.restock-rule.update');
                 Route::delete('items/{item}/restock-rule', [InventoryRestockRuleController::class, 'destroy'])->middleware('permission:households.inventory.items.update')->name('items.restock-rule.destroy');
@@ -620,6 +615,91 @@ Route::middleware(['auth', 'verified', 'account.active'])->group(function () {
                 Route::post('loans', [InventoryLoanController::class, 'store'])->middleware('permission:households.inventory.loans.store')->name('loans.store');
                 Route::post('loans/{loan}/return', [InventoryLoanController::class, 'return'])->middleware('permission:households.inventory.loans.return')->name('loans.return');
 
+            });
+
+            // Tareas de la casa (requiere módulo tasks activo)
+            Route::middleware('module:tasks')->prefix('tasks')->name('tasks.')->group(function () {
+                Route::get('/', [TasksTaskController::class, 'index'])->middleware('permission:households.tasks.index')->name('index');
+                Route::get('calendar', [TasksTaskController::class, 'calendar'])->middleware('permission:households.tasks.calendar')->name('calendar');
+                Route::get('create', [TasksTaskController::class, 'create'])->middleware('permission:households.tasks.create')->name('create');
+                Route::post('/', [TasksTaskController::class, 'store'])->middleware(['precognitive', 'permission:households.tasks.store'])->name('store');
+
+                // Rutinas
+                Route::get('routines', [TasksRoutineController::class, 'index'])->middleware('permission:households.tasks.routines.index')->name('routines.index');
+                Route::get('routines/{task}', [TasksRoutineController::class, 'show'])->middleware('permission:households.tasks.routines.show')->name('routines.show');
+                Route::post('routines/{task}/start', [TasksRoutineController::class, 'start'])->middleware(['precognitive', 'permission:households.tasks.routines.start'])->name('routines.start');
+                Route::post('routines/{task}/pause', [TasksRoutineController::class, 'pause'])->middleware(['precognitive', 'permission:households.tasks.routines.pause'])->name('routines.pause');
+                Route::post('routines/{task}/resume', [TasksRoutineController::class, 'resume'])->middleware(['precognitive', 'permission:households.tasks.routines.resume'])->name('routines.resume');
+                Route::post('routines/{task}/finish', [TasksRoutineController::class, 'finish'])->middleware(['precognitive', 'permission:households.tasks.routines.finish'])->name('routines.finish');
+                Route::post('routines/{task}/archive', [TasksRoutineController::class, 'archive'])->middleware(['precognitive', 'permission:households.tasks.routines.archive'])->name('routines.archive');
+                Route::post('routines/{task}/duplicate', [TasksRoutineController::class, 'duplicate'])->middleware(['precognitive', 'permission:households.tasks.routines.duplicate'])->name('routines.duplicate');
+                Route::post('routines/{task}/steps/{step}/complete', [TasksRoutineController::class, 'completeStep'])->middleware(['precognitive', 'permission:households.tasks.executions.complete'])->name('routines.steps.complete');
+
+                // Mantenimiento, familia e historial
+                Route::get('maintenance', [TasksMaintenanceController::class, 'index'])->middleware('permission:households.tasks.maintenance.index')->name('maintenance.index');
+                Route::get('family', [TasksFamilyController::class, 'index'])->middleware('permission:households.tasks.family.index')->name('family.index');
+                Route::get('history', [TasksHistoryController::class, 'index'])->middleware('permission:households.tasks.history.index')->name('history.index');
+                Route::get('history/{occurrence}', [TasksHistoryController::class, 'show'])->middleware('permission:households.tasks.history.show')->name('history.show');
+
+                // Plantillas
+                Route::get('templates', [TasksTemplateController::class, 'index'])->middleware('permission:households.tasks.templates.index')->name('templates.index');
+                Route::get('templates/create', [TasksTemplateController::class, 'create'])->middleware('permission:households.tasks.templates.create')->name('templates.create');
+                Route::post('templates', [TasksTemplateController::class, 'store'])->middleware(['precognitive', 'permission:households.tasks.templates.store'])->name('templates.store');
+                Route::get('templates/{template}', [TasksTemplateController::class, 'show'])->middleware('permission:households.tasks.templates.show')->name('templates.show');
+                Route::get('templates/{template}/edit', [TasksTemplateController::class, 'edit'])->middleware('permission:households.tasks.templates.edit')->name('templates.edit');
+                Route::match(['put', 'patch'], 'templates/{template}', [TasksTemplateController::class, 'update'])->middleware(['precognitive', 'permission:households.tasks.templates.update'])->name('templates.update');
+                Route::delete('templates/{template}', [TasksTemplateController::class, 'destroy'])->middleware(['precognitive', 'permission:households.tasks.templates.destroy'])->name('templates.destroy');
+                Route::get('templates/{template}/preview', [TasksTemplateController::class, 'preview'])->middleware('permission:households.tasks.templates.preview')->name('templates.preview');
+                Route::post('templates/{template}/use', [TasksTemplateController::class, 'use'])->middleware(['precognitive', 'permission:households.tasks.templates.use'])->name('templates.use');
+
+                // Ejecuciones y finalización
+                Route::get('executions/{task}', [TasksExecutionController::class, 'show'])->middleware('permission:households.tasks.executions.show')->name('executions.show');
+                Route::post('executions/{task}/start', [TasksExecutionController::class, 'start'])->middleware(['precognitive', 'permission:households.tasks.executions.start'])->name('executions.start');
+                Route::post('executions/{task}/pause', [TasksExecutionController::class, 'pause'])->middleware(['precognitive', 'permission:households.tasks.executions.pause'])->name('executions.pause');
+                Route::post('executions/{task}/resume', [TasksExecutionController::class, 'resume'])->middleware(['precognitive', 'permission:households.tasks.executions.resume'])->name('executions.resume');
+                Route::post('executions/{task}/complete', [TasksExecutionController::class, 'complete'])->middleware(['precognitive', 'permission:households.tasks.executions.complete'])->name('executions.complete');
+                Route::post('executions/{task}/progress', [TasksExecutionController::class, 'updateProgress'])->middleware(['precognitive', 'permission:households.tasks.executions.complete'])->name('executions.progress');
+                Route::post('executions/{task}/steps/{step}', [TasksExecutionController::class, 'updateStep'])->middleware(['precognitive', 'permission:households.tasks.executions.complete'])->name('executions.steps.update');
+                Route::post('executions/{task}/photos', [TasksExecutionController::class, 'uploadPhoto'])->middleware(['precognitive', 'permission:households.tasks.executions.complete'])->name('executions.photos.store');
+                Route::delete('executions/{task}/photos/{photo}', [TasksExecutionController::class, 'destroyPhoto'])->middleware(['precognitive', 'permission:households.tasks.executions.complete'])->name('executions.photos.destroy');
+                Route::get('executions/{task}/photos/{photo}', [TasksExecutionController::class, 'photo'])->middleware('permission:households.tasks.executions.show')->name('executions.photos.file');
+                Route::get('executions/{task}/finalize', [TasksExecutionController::class, 'finalizeShow'])->middleware('permission:households.tasks.executions.finalize')->name('executions.finalize.show');
+                Route::post('executions/{task}/finalize', [TasksExecutionController::class, 'finalize'])->middleware(['precognitive', 'permission:households.tasks.executions.finalize'])->name('executions.finalize');
+
+                // Incidencias
+                Route::get('incidents', [TasksIncidentController::class, 'index'])->middleware('permission:households.tasks.incidents.index')->name('incidents.index');
+                Route::get('incidents/create', [TasksIncidentController::class, 'create'])->middleware('permission:households.tasks.incidents.create')->name('incidents.create');
+                Route::post('incidents', [TasksIncidentController::class, 'store'])->middleware(['precognitive', 'permission:households.tasks.incidents.store'])->name('incidents.store');
+                Route::get('incidents/{incident}', [TasksIncidentController::class, 'show'])->middleware('permission:households.tasks.incidents.show')->name('incidents.show');
+                Route::get('incidents/{incident}/edit', [TasksIncidentController::class, 'edit'])->middleware('permission:households.tasks.incidents.edit')->name('incidents.edit');
+                Route::match(['put', 'patch'], 'incidents/{incident}', [TasksIncidentController::class, 'update'])->middleware(['precognitive', 'permission:households.tasks.incidents.update'])->name('incidents.update');
+                Route::post('incidents/{incident}/resolve', [TasksIncidentController::class, 'resolve'])->middleware(['precognitive', 'permission:households.tasks.incidents.resolve'])->name('incidents.resolve');
+                Route::delete('incidents/{incident}', [TasksIncidentController::class, 'destroy'])->middleware(['precognitive', 'permission:households.tasks.incidents.destroy'])->name('incidents.destroy');
+                Route::post('incidents/{incident}/comments', [TasksCommentController::class, 'storeForIncident'])->middleware(['precognitive', 'permission:households.tasks.comments.store'])->name('incidents.comments.store');
+                Route::post('incidents/{incident}/photos', [TasksIncidentController::class, 'storePhoto'])->middleware(['precognitive', 'permission:households.tasks.incidents.update'])->name('incidents.photos.store');
+                Route::delete('incidents/{incident}/photos/{photo}', [TasksIncidentController::class, 'destroyPhoto'])->middleware(['precognitive', 'permission:households.tasks.incidents.update'])->name('incidents.photos.destroy');
+                Route::get('incidents/{incident}/photos/{photo}', [TasksIncidentController::class, 'photo'])->middleware('permission:households.tasks.incidents.show')->name('incidents.photos.file');
+                Route::post('incidents/{incident}/tasks', [TasksIncidentController::class, 'linkTask'])->middleware(['precognitive', 'permission:households.tasks.incidents.update'])->name('incidents.tasks.store');
+                Route::delete('incidents/{incident}/tasks/{task}', [TasksIncidentController::class, 'unlinkTask'])->middleware(['precognitive', 'permission:households.tasks.incidents.update'])->name('incidents.tasks.destroy');
+
+                // Documentos descargables
+                Route::get('documents/{document}', [TasksTaskController::class, 'document'])->middleware('permission:households.tasks.show')->name('documents.file');
+
+                // Tareas (rutas dinámicas al final para no tapar las rutas estáticas)
+                Route::get('{task}', [TasksTaskController::class, 'show'])->middleware('permission:households.tasks.show')->name('show');
+                Route::get('{task}/edit', [TasksTaskController::class, 'edit'])->middleware('permission:households.tasks.edit')->name('edit');
+                Route::match(['put', 'patch'], '{task}', [TasksTaskController::class, 'update'])->middleware(['precognitive', 'permission:households.tasks.update'])->name('update');
+                Route::delete('{task}', [TasksTaskController::class, 'destroy'])->middleware(['precognitive', 'permission:households.tasks.destroy'])->name('destroy');
+                Route::post('{task}/complete', [TasksTaskController::class, 'complete'])->middleware(['precognitive', 'permission:households.tasks.complete'])->name('complete');
+                Route::post('{task}/start', [TasksTaskController::class, 'start'])->middleware(['precognitive', 'permission:households.tasks.start'])->name('start');
+                Route::post('{task}/pause', [TasksTaskController::class, 'pause'])->middleware(['precognitive', 'permission:households.tasks.pause'])->name('pause');
+                Route::post('{task}/resume', [TasksTaskController::class, 'resume'])->middleware(['precognitive', 'permission:households.tasks.resume'])->name('resume');
+                Route::post('{task}/archive', [TasksTaskController::class, 'archive'])->middleware(['precognitive', 'permission:households.tasks.archive'])->name('archive');
+                Route::post('{task}/duplicate', [TasksTaskController::class, 'duplicate'])->middleware(['precognitive', 'permission:households.tasks.duplicate'])->name('duplicate');
+                Route::post('{task}/reschedule', [TasksTaskController::class, 'reschedule'])->middleware(['precognitive', 'permission:households.tasks.reschedule'])->name('reschedule');
+                Route::post('{task}/reassign', [TasksTaskController::class, 'reassign'])->middleware(['precognitive', 'permission:households.tasks.reassign'])->name('reassign');
+                Route::put('{task}/rotation', [TasksTaskController::class, 'updateRotation'])->middleware(['precognitive', 'permission:households.tasks.rotations.update'])->name('rotations.update');
+                Route::post('{task}/comments', [TasksCommentController::class, 'storeForTask'])->middleware(['precognitive', 'permission:households.tasks.comments.store'])->name('comments.store');
             });
 
             // Productos

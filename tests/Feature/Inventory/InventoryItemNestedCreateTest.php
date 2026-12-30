@@ -48,17 +48,6 @@ class InventoryItemNestedCreateTest extends InventoryWebTestCase
                 'reminder_days_before' => 30,
                 'is_active' => true,
             ]],
-            'maintenance_tasks' => [[
-                'name' => 'Limpieza de filtros',
-                'frequency' => 'custom',
-                'interval_value' => 6,
-                'interval_unit' => 'month',
-                'next_due_at' => '2026-06-01',
-                'responsible_member_id' => null,
-                'reminder_days_before' => 7,
-                'notes' => 'Cambiar filtro',
-                'is_active' => true,
-            ]],
             'restock_rule' => [
                 'min_quantity' => 1,
                 'target_quantity' => 4,
@@ -104,13 +93,6 @@ class InventoryItemNestedCreateTest extends InventoryWebTestCase
         $this->assertSame('Garantía Bosch', $warranty->name);
         $this->assertSame('2027-01-01', $warranty->expires_at?->toDateString());
 
-        $this->assertSame(1, $item->maintenanceTasks()->count());
-        $task = $item->maintenanceTasks()->firstOrFail();
-        $this->assertSame('Limpieza de filtros', $task->name);
-        $this->assertSame(6, $task->interval_value);
-        $this->assertSame('month', $task->interval_unit?->value);
-        $this->assertSame('2026-06-01', $task->next_due_at?->toDateString());
-
         $rule = $item->restockRule()->firstOrFail();
         $this->assertSame(1.0, (float) $rule->min_quantity);
         $this->assertSame(4.0, (float) $rule->target_quantity);
@@ -142,7 +124,6 @@ class InventoryItemNestedCreateTest extends InventoryWebTestCase
 
         $this->assertDatabaseHas('inventory_activity_log', ['type' => 'item.created', 'subject_id' => $item->id]);
         $this->assertDatabaseHas('inventory_activity_log', ['type' => 'warranty.created', 'subject_id' => $item->id]);
-        $this->assertDatabaseHas('inventory_activity_log', ['type' => 'maintenance_task.created', 'subject_id' => $item->id]);
         $this->assertDatabaseHas('inventory_activity_log', ['type' => 'relation.created', 'subject_id' => $item->id]);
         $this->assertDatabaseHas('inventory_activity_log', ['type' => 'document.linked', 'subject_id' => $item->id]);
         $this->assertDatabaseHas('inventory_activity_log', ['type' => 'photo.uploaded', 'subject_id' => $item->id]);
@@ -153,7 +134,6 @@ class InventoryItemNestedCreateTest extends InventoryWebTestCase
                 ->component('inventory/Items/Show')
                 ->where('item.id', $item->id)
                 ->has('item.warranties', 1)
-                ->has('item.maintenance_tasks', 1)
                 ->has('item.relations', 1)
                 ->has('item.documents', 3)
                 ->has('item.photos', 2)

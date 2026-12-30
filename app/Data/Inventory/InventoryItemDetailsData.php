@@ -9,7 +9,6 @@ final readonly class InventoryItemDetailsData
 {
     /**
      * @param  list<InventoryWarrantyData>  $warranties
-     * @param  list<InventoryMaintenanceTaskData>  $maintenanceTasks
      * @param  list<CreateInventoryRelationData>  $relations
      * @param  list<LinkInventoryDocumentData>  $linkedDocuments
      * @param  list<UploadedFile>  $photos
@@ -17,7 +16,6 @@ final readonly class InventoryItemDetailsData
      */
     public function __construct(
         public array $warranties = [],
-        public array $maintenanceTasks = [],
         public ?InventoryRestockRuleData $restockRule = null,
         public array $relations = [],
         public array $linkedDocuments = [],
@@ -32,13 +30,6 @@ final readonly class InventoryItemDetailsData
         foreach ((array) ($data['warranties'] ?? []) as $warranty) {
             if (is_array($warranty)) {
                 $warranties[] = InventoryWarrantyData::fromArray($warranty);
-            }
-        }
-
-        $maintenanceTasks = [];
-        foreach ((array) ($data['maintenance_tasks'] ?? []) as $task) {
-            if (is_array($task)) {
-                $maintenanceTasks[] = InventoryMaintenanceTaskData::fromArray($task);
             }
         }
 
@@ -94,7 +85,6 @@ final readonly class InventoryItemDetailsData
 
         return new self(
             warranties: $warranties,
-            maintenanceTasks: $maintenanceTasks,
             restockRule: $restockRule,
             relations: $relations,
             linkedDocuments: $linkedDocuments,
@@ -106,7 +96,6 @@ final readonly class InventoryItemDetailsData
     public function isEmpty(): bool
     {
         return $this->warranties === []
-            && $this->maintenanceTasks === []
             && $this->restockRule === null
             && $this->relations === []
             && $this->linkedDocuments === []

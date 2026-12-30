@@ -90,6 +90,19 @@ return [
                 'link_economy' => 'Vincular costes con economía',
             ],
         ],
+        'tasks' => [
+            'label' => 'households.modules.tasks_label',
+            'description' => 'households.modules.tasks_description',
+            'icon' => 'ListChecks',
+            'dependencies' => [],
+            'features' => [
+                'manage_tasks' => 'Gestionar tareas',
+                'routines' => 'Rutinas compartidas',
+                'maintenance' => 'Mantenimiento e intervenciones',
+                'incidents' => 'Incidencias',
+                'templates' => 'Plantillas del hogar',
+            ],
+        ],
     ],
 
     /*

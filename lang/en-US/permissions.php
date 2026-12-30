@@ -14,6 +14,7 @@ return [
         'products' => 'Products',
         'recipes' => 'Recipes',
         'registrations' => 'Registrations',
+        'tasks' => 'Tasks',
         'saas' => 'SaaS',
     ],
 
@@ -1154,6 +1155,218 @@ return [
         'households.inventory.qr' => [
             'title' => 'view inventory QR codes',
             'description' => 'Generate QR codes for inventory items and locations',
+        ],
+        'households.tasks.index' => [
+            'title' => 'view household tasks hub',
+            'description' => 'View the household tasks hub, KPIs and lists',
+        ],
+        'households.tasks.calendar' => [
+            'title' => 'view tasks calendar',
+            'description' => 'View household task occurrences in the calendar',
+        ],
+        'households.tasks.create' => [
+            'title' => 'create task form',
+            'description' => 'Open the unified task creation form',
+        ],
+        'households.tasks.store' => [
+            'title' => 'store household tasks',
+            'description' => 'Create a task, routine or maintenance intervention',
+        ],
+        'households.tasks.show' => [
+            'title' => 'view household task',
+            'description' => 'View a task, routine or maintenance detail',
+        ],
+        'households.tasks.edit' => [
+            'title' => 'edit household task',
+            'description' => 'Open the unified edit form for a task',
+        ],
+        'households.tasks.update' => [
+            'title' => 'update household tasks',
+            'description' => 'Update a task, routine or maintenance intervention',
+        ],
+        'households.tasks.destroy' => [
+            'title' => 'delete household tasks',
+            'description' => 'Delete a task and its configuration',
+        ],
+        'households.tasks.complete' => [
+            'title' => 'complete household tasks',
+            'description' => 'Mark a task or occurrence as completed',
+        ],
+        'households.tasks.start' => [
+            'title' => 'start household tasks',
+            'description' => 'Start a task execution',
+        ],
+        'households.tasks.pause' => [
+            'title' => 'pause household tasks',
+            'description' => 'Pause a task or routine',
+        ],
+        'households.tasks.resume' => [
+            'title' => 'resume household tasks',
+            'description' => 'Resume a paused task or routine',
+        ],
+        'households.tasks.archive' => [
+            'title' => 'archive household tasks',
+            'description' => 'Archive a task, routine or template',
+        ],
+        'households.tasks.duplicate' => [
+            'title' => 'duplicate household tasks',
+            'description' => 'Duplicate a task or routine',
+        ],
+        'households.tasks.reschedule' => [
+            'title' => 'reschedule household tasks',
+            'description' => 'Reschedule one or future task occurrences',
+        ],
+        'households.tasks.reassign' => [
+            'title' => 'reassign household tasks',
+            'description' => 'Change the assigned member of a task',
+        ],
+        'households.tasks.rotations.update' => [
+            'title' => 'manage task rotations',
+            'description' => 'Update rotation members and next turn for a task',
+        ],
+        'households.tasks.comments.store' => [
+            'title' => 'comment on household tasks',
+            'description' => 'Post a threaded comment on a task or incident',
+        ],
+        'households.tasks.executions.show' => [
+            'title' => 'view task execution',
+            'description' => 'View the live execution page of a task or maintenance',
+        ],
+        'households.tasks.executions.start' => [
+            'title' => 'start task execution',
+            'description' => 'Start an execution occurrence',
+        ],
+        'households.tasks.executions.pause' => [
+            'title' => 'pause task execution',
+            'description' => 'Pause an execution occurrence',
+        ],
+        'households.tasks.executions.resume' => [
+            'title' => 'resume task execution',
+            'description' => 'Resume a paused execution occurrence',
+        ],
+        'households.tasks.executions.complete' => [
+            'title' => 'complete task execution',
+            'description' => 'Mark an execution occurrence completed with details',
+        ],
+        'households.tasks.executions.finalize' => [
+            'title' => 'finalize maintenance intervention',
+            'description' => 'Confirm the final intervention data, stock and economics',
+        ],
+        'households.tasks.routines.index' => [
+            'title' => 'list routines',
+            'description' => 'List household routines and their status',
+        ],
+        'households.tasks.routines.show' => [
+            'title' => 'view routine',
+            'description' => 'View routine progress and its steps',
+        ],
+        'households.tasks.routines.start' => [
+            'title' => 'start routine',
+            'description' => 'Start a routine execution',
+        ],
+        'households.tasks.routines.pause' => [
+            'title' => 'pause routine',
+            'description' => 'Pause a running routine',
+        ],
+        'households.tasks.routines.resume' => [
+            'title' => 'resume routine',
+            'description' => 'Resume a paused routine',
+        ],
+        'households.tasks.routines.finish' => [
+            'title' => 'finish routine',
+            'description' => 'Finish a routine execution',
+        ],
+        'households.tasks.routines.archive' => [
+            'title' => 'archive routine',
+            'description' => 'Archive a household routine',
+        ],
+        'households.tasks.routines.duplicate' => [
+            'title' => 'duplicate routine',
+            'description' => 'Duplicate a household routine',
+        ],
+        'households.tasks.maintenance.index' => [
+            'title' => 'view maintenance',
+            'description' => 'View maintenance interventions and incidents summary',
+        ],
+        'households.tasks.family.index' => [
+            'title' => 'view family responsibilities',
+            'description' => 'View member workloads, next turns and rotations',
+        ],
+        'households.tasks.history.index' => [
+            'title' => 'view task history',
+            'description' => 'List historical task and maintenance executions',
+        ],
+        'households.tasks.history.show' => [
+            'title' => 'view execution history detail',
+            'description' => 'View a historical execution with measurements, materials and documents',
+        ],
+        'households.tasks.incidents.index' => [
+            'title' => 'list incidents',
+            'description' => 'List household incidents and their status',
+        ],
+        'households.tasks.incidents.create' => [
+            'title' => 'create incident form',
+            'description' => 'Open the incident registration form',
+        ],
+        'households.tasks.incidents.store' => [
+            'title' => 'store incidents',
+            'description' => 'Register a household incident with severity, operational status and photos',
+        ],
+        'households.tasks.incidents.show' => [
+            'title' => 'view incident',
+            'description' => 'View an incident detail, linked corrective tasks and comments',
+        ],
+        'households.tasks.incidents.edit' => [
+            'title' => 'edit incident form',
+            'description' => 'Open the incident edit form',
+        ],
+        'households.tasks.incidents.update' => [
+            'title' => 'update incidents',
+            'description' => 'Update an incident severity, operational status and details',
+        ],
+        'households.tasks.incidents.resolve' => [
+            'title' => 'resolve incidents',
+            'description' => 'Explicitly resolve a household incident',
+        ],
+        'households.tasks.incidents.destroy' => [
+            'title' => 'delete incidents',
+            'description' => 'Delete a household incident',
+        ],
+        'households.tasks.templates.index' => [
+            'title' => 'list task templates',
+            'description' => 'List household-scoped task templates',
+        ],
+        'households.tasks.templates.create' => [
+            'title' => 'create template form',
+            'description' => 'Open the task template creation form',
+        ],
+        'households.tasks.templates.store' => [
+            'title' => 'store task templates',
+            'description' => 'Create a household-scoped task template',
+        ],
+        'households.tasks.templates.show' => [
+            'title' => 'view task template',
+            'description' => 'View a task template detail',
+        ],
+        'households.tasks.templates.edit' => [
+            'title' => 'edit task template',
+            'description' => 'Open the task template edit form',
+        ],
+        'households.tasks.templates.update' => [
+            'title' => 'update task templates',
+            'description' => 'Update a household task template',
+        ],
+        'households.tasks.templates.destroy' => [
+            'title' => 'delete task templates',
+            'description' => 'Delete a household task template',
+        ],
+        'households.tasks.templates.preview' => [
+            'title' => 'preview task template',
+            'description' => 'Preview and customize a template before creating a routine',
+        ],
+        'households.tasks.templates.use' => [
+            'title' => 'use task template',
+            'description' => 'Create a routine in the household from a template',
         ],
     ],
 

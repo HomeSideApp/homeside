@@ -13,14 +13,14 @@ use App\Http\Resources\Inventory\InventoryLocationResource;
 use App\Models\Contact;
 use App\Models\EconomicTransaction;
 use App\Models\Household;
-use App\Models\InventoryIncident;
+use App\Models\Incident;
 use App\Models\InventoryItem;
 use App\Models\InventoryLoan;
 use App\Models\InventoryLocation;
-use App\Models\InventoryMaintenanceTask;
 use App\Models\InventoryRestockRule;
 use App\Models\InventoryWarranty;
 use App\Models\ShoppingList;
+use App\Models\Task;
 use App\Models\User;
 use App\Support\HouseholdAccess;
 use Illuminate\Database\Eloquent\Builder;
@@ -154,9 +154,9 @@ final class InventoryWebProps
                 'units',
                 'photos',
                 'loans',
-                'incidents',
+                'taskIncidents',
+                'tasks',
                 'warranties',
-                'maintenanceTasks',
                 'ownerMember.user',
             ])
             ->when($excludeItemId !== null, fn (Builder $builder): Builder => $builder->whereKeyNot($excludeItemId))
@@ -339,13 +339,13 @@ final class InventoryWebProps
         }
         if ($filters['out_of_service'] !== null) {
             if ($filters['out_of_service']) {
-                $query->whereHas('incidents', fn (Builder $incidents): Builder => $incidents
+                $query->whereHas('taskIncidents', fn (Builder $incidents): Builder => $incidents
                     ->where('status', 'open')
-                    ->where('impact', 'out_of_service'));
+                    ->where('operational_status', 'out_of_service'));
             } else {
-                $query->whereDoesntHave('incidents', fn (Builder $incidents): Builder => $incidents
+                $query->whereDoesntHave('taskIncidents', fn (Builder $incidents): Builder => $incidents
                     ->where('status', 'open')
-                    ->where('impact', 'out_of_service'));
+                    ->where('operational_status', 'out_of_service'));
             }
         }
 
@@ -367,9 +367,9 @@ final class InventoryWebProps
             'units',
             'photos',
             'loans',
-            'incidents',
+            'taskIncidents',
+            'tasks',
             'warranties',
-            'maintenanceTasks',
             'ownerMember.user',
         ];
     }
@@ -406,24 +406,25 @@ final class InventoryWebProps
         })->count();
         $warrantiesExpired = $warranties->filter(fn (InventoryWarranty $warranty): bool => $warranty->expires_at !== null && $warranty->expires_at->lt($today))->count();
 
-        $tasks = InventoryMaintenanceTask::query()
-            ->forHousehold($household->id)
-            ->active()
-            ->whereHas('item', fn (Builder $items): Builder => $items->active())
+        $tasks = Task::query()
+            ->where('household_id', $household->id)
+            ->where('kind', 'maintenance')
+            ->whereNotIn('state', ['archived', 'cancelled', 'completed'])
+            ->whereHas('inventoryItem', fn (Builder $items): Builder => $items->active())
             ->get();
-        $maintenanceDue = $tasks->filter(function (InventoryMaintenanceTask $task): bool {
-            if ($task->next_due_at === null) {
+        $maintenanceDue = $tasks->filter(function (Task $task): bool {
+            if ($task->due_date === null) {
                 return false;
             }
 
-            return $task->next_due_at->lte(now()->addDays((int) $task->reminder_days_before));
+            return $task->due_date->lte(now()->addDays(30));
         })->count();
-        $maintenanceOverdue = $tasks->filter(fn (InventoryMaintenanceTask $task): bool => $task->next_due_at !== null && $task->next_due_at->lt(now()))->count();
+        $maintenanceOverdue = $tasks->filter(fn (Task $task): bool => $task->due_date !== null && $task->due_date->lt(now()->startOfDay()))->count();
 
-        $openIncidents = InventoryIncident::query()
-            ->forHousehold($household->id)
-            ->open()
-            ->whereHas('item', fn (Builder $items): Builder => $items->active())
+        $openIncidents = Incident::query()
+            ->where('household_id', $household->id)
+            ->where('status', 'open')
+            ->whereHas('inventoryItem', fn (Builder $items): Builder => $items->active())
             ->count();
 
         $lowStock = InventoryRestockRule::query()

@@ -115,6 +115,10 @@ class HouseholdModuleServiceTest extends TestCase
             $this->household,
             HouseholdModule::ShoppingLists
         ));
+        $this->assertTrue(HouseholdModuleService::isModuleEnabled(
+            $this->household,
+            HouseholdModule::Tasks
+        ));
     }
 
     public function test_is_module_enabled_returns_false_when_disabled(): void
@@ -147,12 +151,13 @@ class HouseholdModuleServiceTest extends TestCase
     {
         $modules = HouseholdModuleService::getModulesWithStatus($this->household);
 
-        $this->assertCount(4, $modules);
+        $this->assertCount(5, $modules);
         $moduleSlugs = array_column($modules->toArray(), 'module');
         $this->assertContains('shopping_lists', $moduleSlugs);
         $this->assertContains('recipes', $moduleSlugs);
         $this->assertContains('economy', $moduleSlugs);
         $this->assertContains('inventory', $moduleSlugs);
+        $this->assertContains('tasks', $moduleSlugs);
     }
 
     public function test_get_features_status_returns_array_structure(): void

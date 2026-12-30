@@ -5,6 +5,7 @@ namespace App\Actions\Households;
 use App\Actions\Inventory\SeedHouseholdInventoryDefaults;
 use App\Contracts\EntitlementGate;
 use App\Data\Households\CreateHouseholdData;
+use App\Enums\HouseholdModule;
 use App\Enums\HouseholdRole;
 use App\Models\Household;
 use App\Models\User;
@@ -71,6 +72,13 @@ final class CreateHousehold
                 'role' => HouseholdRole::Admin,
                 'joined_at' => now(),
             ]);
+
+            foreach (HouseholdModule::cases() as $module) {
+                $household->modules()->create([
+                    'module' => $module->value,
+                    'enabled' => true,
+                ]);
+            }
 
             app(SeedHouseholdInventoryDefaults::class)->execute($household);
 

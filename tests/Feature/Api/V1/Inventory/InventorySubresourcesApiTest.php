@@ -4,10 +4,7 @@ namespace Tests\Feature\Api\V1\Inventory;
 
 use App\Models\EconomicDocument;
 use App\Models\InventoryDocument;
-use App\Models\InventoryIncident;
 use App\Models\InventoryItemPhoto;
-use App\Models\InventoryMaintenanceLog;
-use App\Models\InventoryMaintenanceTask;
 use App\Models\InventoryWarranty;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -53,98 +50,6 @@ class InventorySubresourcesApiTest extends InventoryApiTestCase
             ->assertNoContent();
         $this->assertDatabaseMissing('inventory_warranties', ['id' => $warrantyId]);
         $this->assertSame(0, InventoryWarranty::query()->where('inventory_item_id', $item->id)->count());
-    }
-
-    public function test_maintenance_task_crud_complete_and_log_delete(): void
-    {
-        [$household, $user] = $this->makeAdminInventoryHousehold();
-        $item = $this->makeItem($household, $user, ['name' => 'Caldera']);
-        Sanctum::actingAs($user);
-
-        $created = $this->postJson(route('api.v1.households.inventory.items.maintenance-tasks.store', [$household, $item]), [
-            'name' => 'Revisar caldera',
-            'frequency' => 'monthly',
-            'reminder_days_before' => 5,
-        ])->assertCreated()
-            ->assertJsonPath('data.name', 'Revisar caldera')
-            ->assertJsonPath('data.frequency', 'monthly');
-
-        $this->assertNotNull($created->json('data.next_due_at'));
-        $taskId = $created->json('data.id');
-
-        $this->postJson(route('api.v1.households.inventory.items.maintenance-tasks.store', [$household, $item]), [
-            'name' => 'Custom sin intervalo',
-            'frequency' => 'custom',
-        ])->assertStatus(422)->assertJsonValidationErrors('interval_value');
-
-        $this->putJson(route('api.v1.households.inventory.items.maintenance-tasks.update', [$household, $item, $taskId]), [
-            'name' => 'Revisar caldera 2',
-            'frequency' => 'quarterly',
-        ])->assertOk()->assertJsonPath('data.name', 'Revisar caldera 2');
-
-        $completed = $this->postJson(route('api.v1.households.inventory.items.maintenance-tasks.complete', [$household, $item, $taskId]), [
-            'completed_at' => '2026-02-20 09:00:00',
-            'cost_minor' => 4500,
-            'currency' => 'EUR',
-            'notes' => 'Cambio de filtro',
-        ])->assertCreated()
-            ->assertJsonPath('data.cost_minor', 4500)
-            ->assertJsonPath('data.completed_by', $user->id);
-
-        $logId = $completed->json('data.id');
-        $this->assertDatabaseHas('inventory_maintenance_logs', ['id' => $logId, 'maintenance_task_id' => $taskId]);
-
-        $this->deleteJson(route('api.v1.households.inventory.items.maintenance-logs.destroy', [$household, $item, $logId]))
-            ->assertNoContent();
-        $this->assertDatabaseMissing('inventory_maintenance_logs', ['id' => $logId]);
-        $this->assertSame(0, InventoryMaintenanceLog::query()->where('inventory_item_id', $item->id)->count());
-
-        $this->deleteJson(route('api.v1.households.inventory.items.maintenance-tasks.destroy', [$household, $item, $taskId]))
-            ->assertNoContent();
-        $this->assertDatabaseMissing('inventory_maintenance_tasks', ['id' => $taskId]);
-        $this->assertSame(0, InventoryMaintenanceTask::query()->where('inventory_item_id', $item->id)->count());
-    }
-
-    public function test_incident_create_update_resolve_and_out_of_service_effect(): void
-    {
-        [$household, $user] = $this->makeAdminInventoryHousehold();
-        $item = $this->makeItem($household, $user, ['name' => 'Frigorífico', 'condition' => 'good']);
-        Sanctum::actingAs($user);
-
-        $created = $this->postJson(route('api.v1.households.inventory.items.incidents.store', [$household, $item]), [
-            'title' => 'No enfría',
-            'impact' => 'out_of_service',
-            'description' => 'Compresor raro',
-        ])->assertCreated()
-            ->assertJsonPath('data.status', 'open')
-            ->assertJsonPath('data.is_open', true)
-            ->assertJsonPath('data.impact', 'out_of_service');
-
-        $incidentId = $created->json('data.id');
-
-        $this->getJson(route('api.v1.households.inventory.items.show', [$household, $item]))
-            ->assertOk()
-            ->assertJsonPath('data.effective_condition', 'out_of_service')
-            ->assertJsonPath('data.has_open_incident', true);
-
-        $this->putJson(route('api.v1.households.inventory.items.incidents.update', [$household, $item, $incidentId]), [
-            'title' => 'No enfría (revisado)',
-            'impact' => 'limited',
-        ])->assertOk()->assertJsonPath('data.impact', 'limited');
-
-        $this->postJson(route('api.v1.households.inventory.items.incidents.resolve', [$household, $item, $incidentId]), [
-            'resolution_notes' => 'Cambio de compresor',
-            'cost_minor' => 9000,
-            'currency' => 'EUR',
-        ])->assertOk()
-            ->assertJsonPath('data.status', 'resolved')
-            ->assertJsonPath('data.resolution_notes', 'Cambio de compresor')
-            ->assertJsonPath('data.cost_minor', 9000);
-
-        $this->postJson(route('api.v1.households.inventory.items.incidents.resolve', [$household, $item, $incidentId]), [])
-            ->assertStatus(422)->assertJsonValidationErrors('incident');
-
-        $this->assertSame(1, InventoryIncident::query()->where('inventory_item_id', $item->id)->count());
     }
 
     public function test_relations_and_restock_rule_endpoints(): void

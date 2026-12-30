@@ -40,11 +40,6 @@ class InventoryItemNestedCreateApiTest extends InventoryApiTestCase
                 'expires_at' => '2027-01-01',
                 'reminder_days_before' => 15,
             ]],
-            'maintenance_tasks' => [[
-                'name' => 'Revisión API',
-                'frequency' => 'monthly',
-                'reminder_days_before' => 5,
-            ]],
             'restock_rule' => [
                 'min_quantity' => 1,
                 'target_quantity' => 3,
@@ -69,8 +64,6 @@ class InventoryItemNestedCreateApiTest extends InventoryApiTestCase
             ->assertJsonPath('data.name', 'Taladro API')
             ->assertJsonCount(1, 'data.warranties')
             ->assertJsonPath('data.warranties.0.name', 'Garantía API')
-            ->assertJsonCount(1, 'data.maintenance_tasks')
-            ->assertJsonPath('data.maintenance_tasks.0.name', 'Revisión API')
             ->assertJsonPath('data.restock_rule.min_quantity', 1)
             ->assertJsonCount(1, 'data.relations')
             ->assertJsonPath('data.relations.0.related_item_id', $related->id)
@@ -79,7 +72,6 @@ class InventoryItemNestedCreateApiTest extends InventoryApiTestCase
 
         $item = InventoryItem::query()->where('household_id', $household->id)->where('name', 'Taladro API')->firstOrFail();
         $this->assertSame(1, $item->warranties()->count());
-        $this->assertSame(1, $item->maintenanceTasks()->count());
         $this->assertSame(1, $item->itemRelations()->count());
         $this->assertSame(1, $item->documents()->count());
         $this->assertNotNull($item->restockRule);

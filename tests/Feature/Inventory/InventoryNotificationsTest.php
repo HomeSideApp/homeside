@@ -5,13 +5,11 @@ namespace Tests\Feature\Inventory;
 use App\Actions\Inventory\UpdateRestockRule;
 use App\Data\Inventory\InventoryRestockRuleData;
 use App\Enums\HouseholdAccessProfile;
-use App\Enums\Inventory\InventoryMaintenanceFrequency;
 use App\Models\Household;
 use App\Models\HouseholdMember;
 use App\Models\InventoryAlertDispatch;
 use App\Models\InventoryItem;
 use App\Models\InventoryLoan;
-use App\Models\InventoryMaintenanceTask;
 use App\Models\InventoryRestockRule;
 use App\Models\InventoryWarranty;
 use App\Models\User;
@@ -59,22 +57,6 @@ class InventoryNotificationsTest extends InventoryWebTestCase
             'expires_at' => now()->subDay()->toDateString(),
             'reminder_days_before' => 30,
         ]);
-        $dueTask = InventoryMaintenanceTask::factory()->create([
-            'inventory_item_id' => $item->id,
-            'name' => 'Revisión anual',
-            'frequency' => InventoryMaintenanceFrequency::Annual,
-            'is_active' => true,
-            'next_due_at' => now()->addDays(2),
-            'reminder_days_before' => 7,
-        ]);
-        $overdueTask = InventoryMaintenanceTask::factory()->create([
-            'inventory_item_id' => $item->id,
-            'name' => 'Cambio de filtro',
-            'frequency' => InventoryMaintenanceFrequency::Monthly,
-            'is_active' => true,
-            'next_due_at' => now()->subDays(2),
-            'reminder_days_before' => 7,
-        ]);
         $loan = InventoryLoan::factory()->create([
             'inventory_item_id' => $item->id,
             'quantity' => 1,
@@ -93,19 +75,13 @@ class InventoryNotificationsTest extends InventoryWebTestCase
 
         $dispatched = app(InventoryAlertDispatcher::class)->dispatchDueForHousehold($household);
 
-        $this->assertSame(6, $dispatched);
-        $this->assertSame(6, InventoryAlertDispatch::query()->where('household_id', $household->id)->count());
+        $this->assertSame(4, $dispatched);
+        $this->assertSame(4, InventoryAlertDispatch::query()->where('household_id', $household->id)->count());
         $this->assertDatabaseHas('inventory_alert_dispatches', [
             'alert_key' => 'warranty:'.$expiring->id.':'.now()->addDays(5)->toDateString().':upcoming',
         ]);
         $this->assertDatabaseHas('inventory_alert_dispatches', [
             'alert_key' => 'warranty:'.$expired->id.':'.now()->subDay()->toDateString().':expired',
-        ]);
-        $this->assertDatabaseHas('inventory_alert_dispatches', [
-            'alert_key' => 'maintenance:'.$dueTask->id.':'.now()->addDays(2)->toDateString().':due',
-        ]);
-        $this->assertDatabaseHas('inventory_alert_dispatches', [
-            'alert_key' => 'maintenance:'.$overdueTask->id.':'.now()->subDays(2)->toDateString().':overdue',
         ]);
         $this->assertDatabaseHas('inventory_alert_dispatches', [
             'alert_key' => 'loan:'.$loan->id.':overdue:'.now()->subDays(3)->toDateString(),
@@ -114,7 +90,7 @@ class InventoryNotificationsTest extends InventoryWebTestCase
             'alert_key' => 'low_stock:'.$lowStockItem->id.':'.now()->toDateString(),
         ]);
 
-        Notification::assertSentTimes(InventoryAlertNotification::class, 12);
+        Notification::assertSentTimes(InventoryAlertNotification::class, 8);
         Notification::assertSentTo($user, InventoryAlertNotification::class, function (InventoryAlertNotification $notification, array $channels) use ($user, $household, $lowStockItem): bool {
             $payload = $notification->data->payload();
             $mail = $notification->toMail($user);
@@ -144,7 +120,7 @@ class InventoryNotificationsTest extends InventoryWebTestCase
         Notification::assertNotSentTo($excluded, InventoryAlertNotification::class);
 
         $this->assertSame(0, app(InventoryAlertDispatcher::class)->dispatchDueForHousehold($household));
-        Notification::assertSentTimes(InventoryAlertNotification::class, 12);
+        Notification::assertSentTimes(InventoryAlertNotification::class, 8);
     }
 
     public function test_dispatcher_skips_alerts_without_recipients_and_respects_disabled_or_quiet_rules(): void
@@ -163,12 +139,6 @@ class InventoryNotificationsTest extends InventoryWebTestCase
             'is_active' => true,
             'expires_at' => now()->addDays(200)->toDateString(),
             'reminder_days_before' => 30,
-        ]);
-        InventoryMaintenanceTask::factory()->create([
-            'inventory_item_id' => $item->id,
-            'is_active' => true,
-            'next_due_at' => now()->addDays(30),
-            'reminder_days_before' => 3,
         ]);
         InventoryLoan::factory()->create([
             'inventory_item_id' => $item->id,

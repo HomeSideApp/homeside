@@ -3,10 +3,14 @@
 namespace App\Http\Resources\Inventory;
 
 use App\Models\EconomicTransaction;
+use App\Models\Incident;
 use App\Models\InventoryItem;
+use App\Models\Task;
+use App\Models\TaskOccurrence;
 use App\Support\HouseholdAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Route;
 
 /** @mixin InventoryItem */
 final class InventoryItemDetailResource extends InventoryItemResource
@@ -26,9 +30,12 @@ final class InventoryItemDetailResource extends InventoryItemResource
         }
         $relations = $item->relationLoaded('itemRelations') ? $item->getRelation('itemRelations') : $item->itemRelations()->with('relatedItem.category')->get();
         $warranties = $item->relationLoaded('warranties') ? $item->getRelation('warranties') : $item->warranties()->with('document')->get();
-        $tasks = $item->relationLoaded('maintenanceTasks') ? $item->getRelation('maintenanceTasks') : $item->maintenanceTasks()->with('responsibleMember.user')->get();
-        $logs = $item->relationLoaded('maintenanceLogs') ? $item->getRelation('maintenanceLogs') : $item->maintenanceLogs()->with(['task', 'completedByUser', 'economicTransaction'])->orderByDesc('completed_at')->get();
-        $incidents = $item->relationLoaded('incidents') ? $item->getRelation('incidents') : $item->incidents()->with(['reporter', 'economicTransaction'])->orderByDesc('occurred_at')->get();
+        $tasks = $item->relationLoaded('tasks')
+            ? $item->getRelation('tasks')
+            : $item->tasks()->with(['assignedMember.user', 'occurrences'])->orderBy('due_date')->get();
+        $incidents = $item->relationLoaded('taskIncidents')
+            ? $item->getRelation('taskIncidents')
+            : $item->taskIncidents()->with(['createdByMember.user', 'economicTransaction'])->orderByDesc('detected_on')->get();
         $loans = $item->relationLoaded('loans') ? $item->getRelation('loans') : $item->loans()->with('contact')->orderByDesc('loaned_at')->get();
         $rule = $item->relationLoaded('restockRule') ? $item->getRelation('restockRule') : $item->restockRule()->with('defaultShoppingList')->first();
         $documents = $item->relationLoaded('documents') ? $item->getRelation('documents') : $item->documents()->with('uploader')->get();
@@ -47,13 +54,20 @@ final class InventoryItemDetailResource extends InventoryItemResource
 
         $purchaseMinor = (int) ($item->purchase_price_minor ?? 0);
         $installationMinor = (int) ($item->installation_cost_minor ?? 0);
-        $maintenanceMinor = (int) $item->maintenanceLogs()->sum('cost_minor');
-        $incidentsMinor = (int) $item->incidents()->sum('cost_minor');
+        $maintenanceOccurrences = TaskOccurrence::query()
+            ->where('household_id', $item->household_id)
+            ->where('status', 'completed')
+            ->whereHas('task', fn ($query) => $query->where('inventory_item_id', $item->id))
+            ->get(['economic_transaction_id', 'real_cost_minor']);
+        $maintenanceMinor = (int) $maintenanceOccurrences->sum('real_cost_minor');
+        $incidentsMinor = (int) $incidents->sum('cost_minor');
 
         $writable = $request->user() !== null
             && app(HouseholdAccess::class)->allows($request->user(), $item->household_id, 'inventory', true);
         $readable = $request->user() !== null
             && app(HouseholdAccess::class)->allows($request->user(), $item->household_id, 'inventory');
+        $canOpenTasks = $request->user() !== null
+            && app(HouseholdAccess::class)->allows($request->user(), $item->household_id, 'tasks');
 
         return array_merge($base, [
             'description' => $item->description,
@@ -85,9 +99,57 @@ final class InventoryItemDetailResource extends InventoryItemResource
             'units' => InventoryItemUnitResource::collection($units)->resolve($request),
             'relations' => InventoryItemRelationResource::collection($relations)->resolve($request),
             'warranties' => InventoryWarrantyResource::collection($warranties)->resolve($request),
-            'maintenance_tasks' => InventoryMaintenanceTaskResource::collection($tasks)->resolve($request),
-            'maintenance_logs' => InventoryMaintenanceLogResource::collection($logs)->resolve($request),
-            'incidents' => InventoryIncidentResource::collection($incidents)->resolve($request),
+            'linked_tasks' => $tasks->map(fn (Task $task): array => [
+                'id' => $task->id,
+                'title' => $task->title,
+                'kind' => $task->kind->value,
+                'state' => $task->state->value,
+                'priority' => $task->priority->value,
+                'due_date' => $task->due_date?->toDateString(),
+                'maintenance_type' => $task->maintenance_type?->value,
+                'assigned_member_id' => $task->assigned_member_id,
+                'assigned_member_name' => $task->assignedMember?->user?->name,
+                'url' => $this->taskUrl($request, 'households.tasks.show', [
+                    'household' => $item->household_id,
+                    'task' => $task->id,
+                ], 'households/'.$item->household_id.'/tasks/'.$task->id),
+                'execution_url' => $this->taskUrl($request, 'households.tasks.executions.show', [
+                    'household' => $item->household_id,
+                    'task' => $task->id,
+                ], 'households/'.$item->household_id.'/tasks/executions/'.$task->id),
+            ])->values()->all(),
+            'linked_incidents' => $incidents->map(fn (Incident $incident): array => [
+                'id' => $incident->id,
+                'number' => $incident->number,
+                'display_number' => '#'.$incident->number,
+                'title' => $incident->title,
+                'severity' => $incident->severity->value,
+                'operational_status' => $incident->operational_status->value,
+                'status' => $incident->status->value,
+                'detected_on' => $incident->detected_on->toDateString(),
+                'url' => $this->taskUrl($request, 'households.tasks.incidents.show', [
+                    'household' => $item->household_id,
+                    'incident' => $incident->id,
+                ], 'households/'.$item->household_id.'/tasks/incidents/'.$incident->id),
+            ])->values()->all(),
+            'tasks_links' => [
+                'index' => $this->taskUrl($request, 'households.tasks.index', [
+                    'household' => $item->household_id,
+                    'inventory_item_id' => $item->id,
+                ], 'households/'.$item->household_id.'/tasks'),
+                'create' => $this->taskUrl($request, 'households.tasks.create', [
+                    'household' => $item->household_id,
+                    'inventory_item_id' => $item->id,
+                ], 'households/'.$item->household_id.'/tasks/create'),
+                'maintenance' => $this->taskUrl($request, 'households.tasks.maintenance.index', [
+                    'household' => $item->household_id,
+                    'inventory_item_id' => $item->id,
+                ], 'households/'.$item->household_id.'/tasks/maintenance'),
+                'incident' => $this->taskUrl($request, 'households.tasks.incidents.create', [
+                    'household' => $item->household_id,
+                    'inventory_item_id' => $item->id,
+                ], 'households/'.$item->household_id.'/tasks/incidents/create'),
+            ],
             'loans' => InventoryLoanResource::collection($loans)->resolve($request),
             'restock_rule' => $rule === null ? null : (new InventoryRestockRuleResource($rule))->resolve($request),
             'documents' => InventoryDocumentResource::collection($documents)->resolve($request),
@@ -102,7 +164,7 @@ final class InventoryItemDetailResource extends InventoryItemResource
                 'currency' => $item->currency,
             ],
             'total_cost_minor' => $purchaseMinor + $installationMinor + $maintenanceMinor + $incidentsMinor,
-            'economic_links' => $this->economicLinks($item, $logs, $incidents),
+            'economic_links' => $this->economicLinks($item, $maintenanceOccurrences, $incidents),
             'permissions' => [
                 'can_view' => $readable,
                 'can_edit' => $writable,
@@ -110,35 +172,19 @@ final class InventoryItemDetailResource extends InventoryItemResource
                 'can_archive' => $writable && $item->isActive(),
                 'can_manage_loans' => $writable,
                 'can_manage_documents' => $writable,
-                'can_manage_maintenance' => $writable,
+                'can_view_tasks' => $canOpenTasks,
+                'can_create_tasks' => $request->user() !== null
+                    && app(HouseholdAccess::class)->allows($request->user(), $item->household_id, 'tasks', true),
             ],
         ]);
     }
 
     /**
-     * @param  array<int|string, mixed>|null  $specs
-     * @return list<array{label: string, value: string|null}>
-     */
-    private function normalizeSpecs(?array $specs): array
-    {
-        $result = [];
-        foreach ($specs ?? [] as $key => $spec) {
-            if (is_array($spec) && array_key_exists('label', $spec)) {
-                $result[] = ['label' => (string) $spec['label'], 'value' => isset($spec['value']) ? (string) $spec['value'] : null];
-            } elseif (is_string($key)) {
-                $result[] = ['label' => $key, 'value' => $spec === null ? null : (string) $spec];
-            }
-        }
-
-        return $result;
-    }
-
-    /**
-     * @param  Collection<int, mixed>  $logs
-     * @param  Collection<int, mixed>  $incidents
+     * @param  Collection<int, TaskOccurrence>  $maintenanceOccurrences
+     * @param  Collection<int, Incident>  $incidents
      * @return list<array<string, mixed>>
      */
-    private function economicLinks(InventoryItem $item, $logs, $incidents): array
+    private function economicLinks(InventoryItem $item, Collection $maintenanceOccurrences, Collection $incidents): array
     {
         $links = [];
         $transactionIds = [];
@@ -151,10 +197,10 @@ final class InventoryItemDetailResource extends InventoryItemResource
             $transactionIds[] = $item->installation_economic_transaction_id;
             $refs[] = ['role' => 'installation', 'transaction_id' => $item->installation_economic_transaction_id, 'source_id' => null];
         }
-        foreach ($logs as $log) {
-            if ($log->economic_transaction_id !== null) {
-                $transactionIds[] = $log->economic_transaction_id;
-                $refs[] = ['role' => 'maintenance', 'transaction_id' => $log->economic_transaction_id, 'source_id' => $log->id];
+        foreach ($maintenanceOccurrences as $occurrence) {
+            if ($occurrence->economic_transaction_id !== null) {
+                $transactionIds[] = $occurrence->economic_transaction_id;
+                $refs[] = ['role' => 'maintenance', 'transaction_id' => $occurrence->economic_transaction_id, 'source_id' => $occurrence->id];
             }
         }
         foreach ($incidents as $incident) {
@@ -178,5 +224,40 @@ final class InventoryItemDetailResource extends InventoryItemResource
         }
 
         return $links;
+    }
+
+    /**
+     * @param  array<int|string, mixed>|null  $specs
+     * @return list<array{label: string, value: string|null}>
+     */
+    private function normalizeSpecs(?array $specs): array
+    {
+        $result = [];
+        foreach ($specs ?? [] as $key => $spec) {
+            if (is_array($spec) && array_key_exists('label', $spec)) {
+                $result[] = ['label' => (string) $spec['label'], 'value' => isset($spec['value']) ? (string) $spec['value'] : null];
+            } elseif (is_string($key)) {
+                $result[] = ['label' => $key, 'value' => $spec === null ? null : (string) $spec];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $parameters
+     */
+    private function taskUrl(Request $request, string $name, array $parameters, string $fallbackPath): string
+    {
+        $isApi = $request->routeIs('api.v1.*');
+        $apiName = 'api.v1.'.$name;
+        if ($isApi && Route::has($apiName)) {
+            return route($apiName, $parameters);
+        }
+        if (Route::has($name)) {
+            return route($name, $parameters);
+        }
+
+        return url(($isApi ? 'api/v1/' : '').ltrim($fallbackPath, '/'));
     }
 }

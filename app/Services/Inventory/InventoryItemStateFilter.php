@@ -44,9 +44,9 @@ final class InventoryItemStateFilter
         $today = Carbon::today()->toDateString();
 
         return match ($state) {
-            'out_of_service' => $query->whereHas('incidents', fn (Builder $incidents): Builder => $incidents
+            'out_of_service' => $query->whereHas('taskIncidents', fn (Builder $incidents): Builder => $incidents
                 ->where('status', 'open')
-                ->where('impact', 'out_of_service')),
+                ->where('operational_status', 'out_of_service')),
             'borrowed' => $query->whereHas('loans', fn (Builder $loans): Builder => $loans
                 ->whereNull('returned_at')
                 ->whereColumn('returned_quantity', '<', 'quantity')),
@@ -70,18 +70,20 @@ final class InventoryItemStateFilter
                     ->whereNotNull('expires_at')
                     ->whereDate('expires_at', '<', $today);
             }),
-            'maintenance_due' => $query->whereHas('maintenanceTasks', function (Builder $tasks) use ($today): void {
-                $tasks->where('is_active', true)
-                    ->whereNotNull('next_due_at')
-                    ->whereDate('next_due_at', '>=', $today)
-                    ->whereRaw('DATE(next_due_at) <= DATE_ADD(?, INTERVAL reminder_days_before DAY)', [$today]);
+            'maintenance_due' => $query->whereHas('tasks', function (Builder $tasks) use ($today): void {
+                $tasks->where('kind', 'maintenance')
+                    ->whereNotIn('state', ['archived', 'cancelled', 'completed'])
+                    ->whereNotNull('due_date')
+                    ->whereDate('due_date', '>=', $today)
+                    ->whereDate('due_date', '<=', Carbon::parse($today)->addDays(30)->toDateString());
             }),
-            'maintenance_overdue' => $query->whereHas('maintenanceTasks', function (Builder $tasks) use ($today): void {
-                $tasks->where('is_active', true)
-                    ->whereNotNull('next_due_at')
-                    ->whereDate('next_due_at', '<', $today);
+            'maintenance_overdue' => $query->whereHas('tasks', function (Builder $tasks) use ($today): void {
+                $tasks->where('kind', 'maintenance')
+                    ->whereNotIn('state', ['archived', 'cancelled', 'completed'])
+                    ->whereNotNull('due_date')
+                    ->whereDate('due_date', '<', $today);
             }),
-            'incidents' => $query->whereHas('incidents', fn (Builder $incidents): Builder => $incidents
+            'incidents' => $query->whereHas('taskIncidents', fn (Builder $incidents): Builder => $incidents
                 ->where('status', 'open')),
             default => $query,
         };

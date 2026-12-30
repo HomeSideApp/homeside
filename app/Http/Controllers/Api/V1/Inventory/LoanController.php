@@ -44,9 +44,9 @@ final class LoanController extends Controller
                 'item.units',
                 'item.photos',
                 'item.loans',
-                'item.incidents',
+                'item.taskIncidents',
                 'item.warranties',
-                'item.maintenanceTasks',
+                'item.tasks',
                 'item.ownerMember.user',
             ]);
 

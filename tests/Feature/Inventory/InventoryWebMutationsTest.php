@@ -3,13 +3,10 @@
 namespace Tests\Feature\Inventory;
 
 use App\Enums\Inventory\InventoryLocationType;
-use App\Models\InventoryIncident;
 use App\Models\InventoryItem;
 use App\Models\InventoryItemLocation;
 use App\Models\InventoryItemRelation;
 use App\Models\InventoryLoan;
-use App\Models\InventoryMaintenanceLog;
-use App\Models\InventoryMaintenanceTask;
 use App\Models\InventoryRestockRule;
 use App\Models\InventoryWarranty;
 
@@ -160,56 +157,6 @@ class InventoryWebMutationsTest extends InventoryWebTestCase
         $this->actingAs($user)->delete(route('households.inventory.items.warranties.destroy', [$household, $item, $warranty]))
             ->assertRedirect(route('households.inventory.items.show', [$household, $item]));
         $this->assertDatabaseMissing('inventory_warranties', ['id' => $warranty->id]);
-
-        $this->actingAs($user)->post(route('households.inventory.items.maintenance-tasks.store', [$household, $item]), [
-            'name' => 'Limpieza de filtros',
-            'frequency' => 'monthly',
-            'reminder_days_before' => 5,
-        ])->assertRedirect(route('households.inventory.items.show', [$household, $item]))
-            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('inventory.toasts.maintenance_task_created')]);
-        $task = InventoryMaintenanceTask::query()->where('inventory_item_id', $item->id)->firstOrFail();
-
-        $this->actingAs($user)->put(route('households.inventory.items.maintenance-tasks.update', [$household, $item, $task]), [
-            'name' => 'Limpieza profunda',
-            'frequency' => 'monthly',
-        ])->assertRedirect(route('households.inventory.items.show', [$household, $item]));
-        $this->assertSame('Limpieza profunda', $task->refresh()->name);
-
-        $this->actingAs($user)->post(route('households.inventory.items.maintenance-tasks.complete', [$household, $item, $task]), [
-            'cost_minor' => 1500,
-            'currency' => 'EUR',
-            'notes' => 'Hecho',
-        ])->assertRedirect(route('households.inventory.items.show', [$household, $item]))
-            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('inventory.toasts.maintenance_completed')]);
-        $log = InventoryMaintenanceLog::query()->where('inventory_item_id', $item->id)->firstOrFail();
-
-        $this->actingAs($user)->delete(route('households.inventory.items.maintenance-logs.destroy', [$household, $item, $log]))
-            ->assertRedirect(route('households.inventory.items.show', [$household, $item]));
-        $this->assertDatabaseMissing('inventory_maintenance_logs', ['id' => $log->id]);
-
-        $this->actingAs($user)->delete(route('households.inventory.items.maintenance-tasks.destroy', [$household, $item, $task]))
-            ->assertRedirect(route('households.inventory.items.show', [$household, $item]));
-        $this->assertDatabaseMissing('inventory_maintenance_tasks', ['id' => $task->id]);
-
-        $this->actingAs($user)->post(route('households.inventory.items.incidents.store', [$household, $item]), [
-            'title' => 'No centrifuga',
-            'impact' => 'limited',
-            'description' => 'Ruido fuerte',
-        ])->assertRedirect(route('households.inventory.items.show', [$household, $item]))
-            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('inventory.toasts.incident_created')]);
-        $incident = InventoryIncident::query()->where('inventory_item_id', $item->id)->firstOrFail();
-
-        $this->actingAs($user)->put(route('households.inventory.items.incidents.update', [$household, $item, $incident]), [
-            'title' => 'No centrifuga ni drena',
-            'impact' => 'limited',
-        ])->assertRedirect(route('households.inventory.items.show', [$household, $item]));
-        $this->assertSame('No centrifuga ni drena', $incident->refresh()->title);
-
-        $this->actingAs($user)->post(route('households.inventory.items.incidents.resolve', [$household, $item, $incident]), [
-            'resolution_notes' => 'Cambio de correa',
-        ])->assertRedirect(route('households.inventory.items.show', [$household, $item]))
-            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => __('inventory.toasts.incident_resolved')]);
-        $this->assertSame('resolved', $incident->refresh()->status->value);
 
         $this->actingAs($user)->put(route('households.inventory.items.restock-rule.update', [$household, $item]), [
             'min_quantity' => 2,

@@ -2,13 +2,11 @@
 
 namespace Tests\Feature\Api\V1\Inventory;
 
-use App\Enums\Inventory\InventoryIncidentImpact;
-use App\Enums\Inventory\InventoryIncidentStatus;
 use App\Enums\Inventory\InventoryItemLifecycleStatus;
 use App\Models\Household;
-use App\Models\InventoryIncident;
-use App\Models\InventoryMaintenanceTask;
+use App\Models\Incident;
 use App\Models\InventoryWarranty;
+use App\Models\Task;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 
@@ -46,26 +44,26 @@ class InventoryItemStateFiltersApiTest extends InventoryApiTestCase
         ]);
 
         $maintenanceDue = $this->makeItem($household, $user, ['name' => 'Mantenimiento próximo']);
-        InventoryMaintenanceTask::factory()->create([
+        Task::factory()->forHousehold($household)->create([
             'inventory_item_id' => $maintenanceDue->id,
-            'is_active' => true,
-            'next_due_at' => now()->addDays(2),
-            'reminder_days_before' => 5,
+            'kind' => 'maintenance',
+            'state' => 'pending',
+            'due_date' => now()->addDays(2)->toDateString(),
         ]);
 
         $maintenanceOverdue = $this->makeItem($household, $user, ['name' => 'Mantenimiento vencido']);
-        InventoryMaintenanceTask::factory()->create([
+        Task::factory()->forHousehold($household)->create([
             'inventory_item_id' => $maintenanceOverdue->id,
-            'is_active' => true,
-            'next_due_at' => now()->subDays(2),
-            'reminder_days_before' => 7,
+            'kind' => 'maintenance',
+            'state' => 'pending',
+            'due_date' => now()->subDays(2)->toDateString(),
         ]);
 
         $incident = $this->makeItem($household, $user, ['name' => 'Con incidencia']);
-        InventoryIncident::factory()->create([
+        Incident::factory()->forHousehold($household)->create([
             'inventory_item_id' => $incident->id,
-            'status' => InventoryIncidentStatus::Open,
-            'impact' => InventoryIncidentImpact::Limited,
+            'status' => 'open',
+            'operational_status' => 'partial',
         ]);
 
         $archived = $this->makeItem($household, $user, ['name' => 'Archivado con todo']);
@@ -75,15 +73,15 @@ class InventoryItemStateFiltersApiTest extends InventoryApiTestCase
             'expires_at' => now()->addDays(2)->toDateString(),
             'reminder_days_before' => 10,
         ]);
-        InventoryMaintenanceTask::factory()->create([
+        Task::factory()->forHousehold($household)->create([
             'inventory_item_id' => $archived->id,
-            'is_active' => true,
-            'next_due_at' => now()->addDay(),
-            'reminder_days_before' => 5,
+            'kind' => 'maintenance',
+            'state' => 'pending',
+            'due_date' => now()->addDay()->toDateString(),
         ]);
-        InventoryIncident::factory()->create([
+        Incident::factory()->forHousehold($household)->create([
             'inventory_item_id' => $archived->id,
-            'status' => InventoryIncidentStatus::Open,
+            'status' => 'open',
         ]);
         $archived->update([
             'lifecycle_status' => InventoryItemLifecycleStatus::Archived,

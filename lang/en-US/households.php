@@ -13,6 +13,8 @@ return [
         'inventory_description' => 'Track household items, storage locations, loans and stock',
         'missingShoppingListsInventory' => 'Without Shopping Lists, restocking low-stock items into a list is unavailable',
         'missingEconomyInventory' => 'Without Economy, linking inventory costs to expenses is unavailable',
+        'tasks_label' => 'Tasks',
+        'tasks_description' => 'Manage household tasks, shared routines and maintenance from one place',
     ],
 
 ];

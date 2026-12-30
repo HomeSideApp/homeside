@@ -55,6 +55,12 @@ use Illuminate\Support\Str;
  * @property HouseholdAiSetting|null $aiSetting The AI configuration policy of the household.
  * @property Collection<int, ModuleAiConfiguration> $moduleConfigurations The module AI configurations of the household.
  * @property Collection<int, HouseholdInvitation> $pendingInvitations The pending invitations of the household.
+ * @property Collection<int, Task> $tasks The household tasks, routines and maintenance interventions.
+ * @property Collection<int, Incident> $incidents The household incidents.
+ * @property Collection<int, TaskTemplate> $taskTemplates The household task templates.
+ * @property Collection<int, TaskOccurrence> $taskOccurrences The task execution occurrences of the household.
+ * @property Collection<int, TaskComment> $taskComments The task and incident comments of the household.
+ * @property Collection<int, TaskDocument> $taskDocuments The task documents of the household.
  *
  * @mixin Model
  */
@@ -219,6 +225,42 @@ class Household extends Model
     public function inventoryAlertDispatches(): HasMany
     {
         return $this->hasMany(InventoryAlertDispatch::class);
+    }
+
+    /** @return HasMany<Task, $this> */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
+    }
+
+    /** @return HasMany<Incident, $this> */
+    public function incidents(): HasMany
+    {
+        return $this->hasMany(Incident::class);
+    }
+
+    /** @return HasMany<TaskTemplate, $this> */
+    public function taskTemplates(): HasMany
+    {
+        return $this->hasMany(TaskTemplate::class);
+    }
+
+    /** @return HasMany<TaskOccurrence, $this> */
+    public function taskOccurrences(): HasMany
+    {
+        return $this->hasMany(TaskOccurrence::class);
+    }
+
+    /** @return HasMany<TaskComment, $this> */
+    public function taskComments(): HasMany
+    {
+        return $this->hasMany(TaskComment::class);
+    }
+
+    /** @return HasMany<TaskDocument, $this> */
+    public function taskDocuments(): HasMany
+    {
+        return $this->hasMany(TaskDocument::class);
     }
 
     /**

@@ -62,6 +62,18 @@ class Contact extends Model
         return $this->hasMany(InventoryLoan::class, 'contact_id');
     }
 
+    /** @return HasMany<Task, $this> */
+    public function professionalTasks(): HasMany
+    {
+        return $this->hasMany(Task::class, 'professional_contact_id');
+    }
+
+    /** @return HasMany<TaskTemplateItem, $this> */
+    public function taskTemplateItems(): HasMany
+    {
+        return $this->hasMany(TaskTemplateItem::class, 'professional_contact_id');
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         return $query->where(function (Builder $query) use ($user): void {

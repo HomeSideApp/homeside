@@ -7,7 +7,6 @@ use App\Models\Household;
 use App\Models\InventoryAlertDispatch;
 use App\Models\InventoryItem;
 use App\Models\InventoryLoan;
-use App\Models\InventoryMaintenanceTask;
 use App\Models\InventoryRestockRule;
 use App\Models\InventoryWarranty;
 use App\Notifications\Inventory\InventoryAlertNotification;
@@ -33,12 +32,6 @@ final class InventoryAlertDispatcher
 
         foreach ($this->warrantyAlerts($household, $moment) as $alert) {
             if ($this->dispatchAlert($household, $alert)) {
-                $dispatched++;
-            }
-        }
-
-        foreach ($this->maintenanceAlerts($household, $moment) as $entry) {
-            if ($this->dispatchAlert($household, $entry['data'], $entry['responsible_member_id'])) {
                 $dispatched++;
             }
         }
@@ -162,65 +155,6 @@ final class InventoryAlertDispatcher
                 itemId: $item->id,
                 warrantyId: $warranty->id,
             );
-        }
-
-        return $alerts;
-    }
-
-    /**
-     * @return list<array{data: InventoryAlertData, responsible_member_id: string|null}>
-     */
-    private function maintenanceAlerts(Household $household, Carbon $now): array
-    {
-        $today = $now->copy()->startOfDay();
-        $tasks = InventoryMaintenanceTask::query()
-            ->forHousehold($household->id)
-            ->active()
-            ->whereNotNull('next_due_at')
-            ->whereHas('item', fn (Builder $items): Builder => $items->active())
-            ->with('item')
-            ->get();
-
-        $alerts = [];
-        foreach ($tasks as $task) {
-            $item = $task->item;
-            if ($task->next_due_at === null) {
-                continue;
-            }
-            $due = $task->next_due_at->copy()->startOfDay();
-            $date = $due->toDateString();
-            if ($due->lt($today)) {
-                $suffix = 'overdue';
-            } elseif ($due->lte($today->copy()->addDays((int) $task->reminder_days_before))) {
-                $suffix = 'due';
-            } else {
-                continue;
-            }
-            $type = 'maintenance_'.$suffix;
-            $key = 'maintenance:'.$task->id.':'.$date.':'.$suffix;
-            if ($this->alreadyDispatched($key)) {
-                continue;
-            }
-            $replacements = [
-                'task' => $task->name,
-                'item' => $item->name,
-                'date' => $date,
-            ];
-            $alerts[] = [
-                'data' => new InventoryAlertData(
-                    type: $type,
-                    alertKey: $key,
-                    householdId: $household->id,
-                    householdName: $household->name,
-                    title: __('inventory.notifications.'.$type.'.title', $replacements),
-                    message: __('inventory.notifications.'.$type.'.line', $replacements),
-                    url: route('households.inventory.items.show', ['household' => $household, 'item' => $item]),
-                    replacements: $replacements,
-                    itemId: $item->id,
-                    taskId: $task->id,
-                ),
-                'responsible_member_id' => $task->responsible_member_id,
-            ];
         }
 
         return $alerts;

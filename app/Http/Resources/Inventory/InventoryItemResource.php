@@ -33,14 +33,16 @@ class InventoryItemResource extends JsonResource
         $primaryLocation = $this->primaryLocation($lots, $units);
         $loans = $item->relationLoaded('loans') ? $item->getRelation('loans') : $item->loans()->get();
         $activeLoans = $loans->filter(fn (InventoryLoan $loan): bool => $loan->returned_at === null && $loan->outstandingQuantity() > 0)->values();
-        $incidents = $item->relationLoaded('incidents') ? $item->getRelation('incidents') : $item->incidents()->get();
+        $incidents = $item->relationLoaded('taskIncidents') ? $item->getRelation('taskIncidents') : $item->taskIncidents()->get();
         $openIncidents = $incidents->filter(fn ($incident): bool => $incident->status->value === 'open');
         $warranties = $item->relationLoaded('warranties') ? $item->getRelation('warranties') : $item->warranties()->get();
         $warrantySummary = $this->warrantySummary($warranties);
-        $tasks = $item->relationLoaded('maintenanceTasks') ? $item->getRelation('maintenanceTasks') : $item->maintenanceTasks()->get();
+        $tasks = $item->relationLoaded('tasks') ? $item->getRelation('tasks') : $item->tasks()->get();
         $nextMaintenance = $tasks
-            ->filter(fn ($task): bool => $task->is_active && $task->next_due_at !== null)
-            ->sortBy('next_due_at')
+            ->filter(fn ($task): bool => $task->kind->value === 'maintenance'
+                && in_array($task->state->value, ['pending', 'in_progress', 'waiting'], true)
+                && $task->due_date !== null)
+            ->sortBy(fn ($task): string => $task->due_date->toDateString().' '.($task->due_time ?? '00:00:00'))
             ->first();
         $effectiveCondition = $item->effectiveCondition();
         $thumbnailPhoto = $primaryPhoto;
@@ -121,7 +123,9 @@ class InventoryItemResource extends JsonResource
             'available_quantity' => round(max(0.0, round((float) $item->quantity + $units->count(), 2) - (float) $activeLoans->sum(fn (InventoryLoan $loan): float => $loan->outstandingQuantity())), 2),
             'warranty_status' => $warrantySummary['status'],
             'warranty_summary' => $warrantySummary,
-            'next_maintenance_at' => $nextMaintenance?->next_due_at?->toISOString(),
+            'next_maintenance_at' => $nextMaintenance?->due_date !== null
+                ? $nextMaintenance->due_date->toDateString().' '.($nextMaintenance->due_time ?? '00:00:00')
+                : null,
             'stock_low' => $item->isLowStock(round((float) $item->quantity + $units->count(), 2)),
             'thumbnail_url' => $thumbnailUrl,
             'primary_photo' => $primaryPhoto === null ? null : [

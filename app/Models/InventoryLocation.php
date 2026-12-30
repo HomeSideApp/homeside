@@ -121,6 +121,18 @@ class InventoryLocation extends Model
             ->withTimestamps();
     }
 
+    /** @return HasMany<Task, $this> */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class, 'location_id');
+    }
+
+    /** @return HasMany<Incident, $this> */
+    public function taskIncidents(): HasMany
+    {
+        return $this->hasMany(Incident::class, 'location_id');
+    }
+
     public function isRoot(): bool
     {
         return $this->parent_id === null;

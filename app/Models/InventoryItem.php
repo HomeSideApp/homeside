@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\IncidentOperationalStatus;
+use App\Enums\IncidentStatus;
 use App\Enums\Inventory\InventoryAcquisitionMethod;
 use App\Enums\Inventory\InventoryArchiveReason;
 use App\Enums\Inventory\InventoryConditionAtAcquisition;
-use App\Enums\Inventory\InventoryIncidentImpact;
-use App\Enums\Inventory\InventoryIncidentStatus;
 use App\Enums\Inventory\InventoryItemCondition;
 use App\Enums\Inventory\InventoryItemLifecycleStatus;
 use App\Enums\Inventory\InventoryOwnerType;
@@ -236,22 +236,22 @@ class InventoryItem extends Model
         return $this->hasMany(InventoryWarranty::class, 'inventory_item_id');
     }
 
-    /** @return HasMany<InventoryMaintenanceTask, $this> */
-    public function maintenanceTasks(): HasMany
+    /** @return HasMany<Task, $this> */
+    public function tasks(): HasMany
     {
-        return $this->hasMany(InventoryMaintenanceTask::class, 'inventory_item_id');
+        return $this->hasMany(Task::class, 'inventory_item_id');
     }
 
-    /** @return HasMany<InventoryMaintenanceLog, $this> */
-    public function maintenanceLogs(): HasMany
+    /** @return HasMany<Incident, $this> */
+    public function taskIncidents(): HasMany
     {
-        return $this->hasMany(InventoryMaintenanceLog::class, 'inventory_item_id');
+        return $this->hasMany(Incident::class, 'inventory_item_id');
     }
 
-    /** @return HasMany<InventoryIncident, $this> */
-    public function incidents(): HasMany
+    /** @return HasMany<TaskMaterial, $this> */
+    public function taskMaterials(): HasMany
     {
-        return $this->hasMany(InventoryIncident::class, 'inventory_item_id');
+        return $this->hasMany(TaskMaterial::class, 'inventory_item_id');
     }
 
     /** @return HasMany<InventoryLoan, $this> */
@@ -343,18 +343,18 @@ class InventoryItem extends Model
     }
 
     /**
-     * Effective condition accounts for open out-of-service incidents.
+     * Effective condition accounts for open out-of-service incidents owned by Tareas.
      */
     public function effectiveCondition(): InventoryItemCondition
     {
-        $outOfService = $this->relationLoaded('incidents')
-            ? $this->incidents->contains(
-                fn (InventoryIncident $incident): bool => $incident->impact === InventoryIncidentImpact::OutOfService
-                    && $incident->status === InventoryIncidentStatus::Open,
+        $outOfService = $this->relationLoaded('taskIncidents')
+            ? $this->taskIncidents->contains(
+                fn (Incident $incident): bool => $incident->operational_status === IncidentOperationalStatus::OutOfService
+                    && $incident->status === IncidentStatus::Open,
             )
-            : $this->incidents()
-                ->where('impact', InventoryIncidentImpact::OutOfService)
-                ->where('status', InventoryIncidentStatus::Open)
+            : $this->taskIncidents()
+                ->where('operational_status', IncidentOperationalStatus::OutOfService->value)
+                ->where('status', IncidentStatus::Open->value)
                 ->exists();
 
         return $outOfService ? InventoryItemCondition::OutOfService : $this->condition;

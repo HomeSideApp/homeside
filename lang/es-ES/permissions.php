@@ -14,6 +14,7 @@ return [
         'products' => 'Productos',
         'recipes' => 'Recetas',
         'registrations' => 'Registros',
+        'tasks' => 'Tareas',
         'saas' => 'SaaS',
     ],
 
@@ -1154,6 +1155,218 @@ return [
         'households.inventory.qr' => [
             'title' => 'ver códigos QR del inventario',
             'description' => 'Generar códigos QR para objetos y ubicaciones del inventario',
+        ],
+        'households.tasks.index' => [
+            'title' => 'ver centro de tareas del hogar',
+            'description' => 'Ver el centro de tareas del hogar, KPIs y listados',
+        ],
+        'households.tasks.calendar' => [
+            'title' => 'ver calendario de tareas',
+            'description' => 'Ver las ocurrencias de tareas del hogar en el calendario',
+        ],
+        'households.tasks.create' => [
+            'title' => 'crear formulario de tarea',
+            'description' => 'Abrir el formulario unificado de creación de tarea',
+        ],
+        'households.tasks.store' => [
+            'title' => 'guardar tareas del hogar',
+            'description' => 'Crear una tarea, rutina o intervención de mantenimiento',
+        ],
+        'households.tasks.show' => [
+            'title' => 'ver tarea del hogar',
+            'description' => 'Ver el detalle de una tarea, rutina o mantenimiento',
+        ],
+        'households.tasks.edit' => [
+            'title' => 'editar tarea del hogar',
+            'description' => 'Abrir el formulario unificado de edición de una tarea',
+        ],
+        'households.tasks.update' => [
+            'title' => 'actualizar tareas del hogar',
+            'description' => 'Actualizar una tarea, rutina o intervención de mantenimiento',
+        ],
+        'households.tasks.destroy' => [
+            'title' => 'eliminar tareas del hogar',
+            'description' => 'Eliminar una tarea y su configuración',
+        ],
+        'households.tasks.complete' => [
+            'title' => 'completar tareas del hogar',
+            'description' => 'Marcar una tarea u ocurrencia como completada',
+        ],
+        'households.tasks.start' => [
+            'title' => 'iniciar tareas del hogar',
+            'description' => 'Iniciar la ejecución de una tarea',
+        ],
+        'households.tasks.pause' => [
+            'title' => 'pausar tareas del hogar',
+            'description' => 'Pausar una tarea o rutina',
+        ],
+        'households.tasks.resume' => [
+            'title' => 'reanudar tareas del hogar',
+            'description' => 'Reanudar una tarea o rutina pausada',
+        ],
+        'households.tasks.archive' => [
+            'title' => 'archivar tareas del hogar',
+            'description' => 'Archivar una tarea, rutina o plantilla',
+        ],
+        'households.tasks.duplicate' => [
+            'title' => 'duplicar tareas del hogar',
+            'description' => 'Duplicar una tarea o rutina',
+        ],
+        'households.tasks.reschedule' => [
+            'title' => 'reprogramar tareas del hogar',
+            'description' => 'Reprogramar una o varias ocurrencias futuras',
+        ],
+        'households.tasks.reassign' => [
+            'title' => 'reasignar tareas del hogar',
+            'description' => 'Cambiar el miembro responsable de una tarea',
+        ],
+        'households.tasks.rotations.update' => [
+            'title' => 'gestionar rotaciones de tareas',
+            'description' => 'Actualizar miembros y siguiente turno de una rotación',
+        ],
+        'households.tasks.comments.store' => [
+            'title' => 'comentar en tareas del hogar',
+            'description' => 'Publicar un comentario hilado en una tarea o incidencia',
+        ],
+        'households.tasks.executions.show' => [
+            'title' => 'ver ejecución de tarea',
+            'description' => 'Ver la página de ejecución de una tarea o mantenimiento',
+        ],
+        'households.tasks.executions.start' => [
+            'title' => 'iniciar ejecución de tarea',
+            'description' => 'Iniciar una ocurrencia de ejecución',
+        ],
+        'households.tasks.executions.pause' => [
+            'title' => 'pausar ejecución de tarea',
+            'description' => 'Pausar una ocurrencia de ejecución',
+        ],
+        'households.tasks.executions.resume' => [
+            'title' => 'reanudar ejecución de tarea',
+            'description' => 'Reanudar una ocurrencia de ejecución pausada',
+        ],
+        'households.tasks.executions.complete' => [
+            'title' => 'completar ejecución de tarea',
+            'description' => 'Completar una ocurrencia con sus datos reales',
+        ],
+        'households.tasks.executions.finalize' => [
+            'title' => 'finalizar intervención de mantenimiento',
+            'description' => 'Confirmar datos finales, stock y economía de la intervención',
+        ],
+        'households.tasks.routines.index' => [
+            'title' => 'listar rutinas',
+            'description' => 'Listar las rutinas del hogar y su estado',
+        ],
+        'households.tasks.routines.show' => [
+            'title' => 'ver rutina',
+            'description' => 'Ver el progreso de una rutina y sus pasos',
+        ],
+        'households.tasks.routines.start' => [
+            'title' => 'iniciar rutina',
+            'description' => 'Iniciar la ejecución de una rutina',
+        ],
+        'households.tasks.routines.pause' => [
+            'title' => 'pausar rutina',
+            'description' => 'Pausar una rutina en curso',
+        ],
+        'households.tasks.routines.resume' => [
+            'title' => 'reanudar rutina',
+            'description' => 'Reanudar una rutina pausada',
+        ],
+        'households.tasks.routines.finish' => [
+            'title' => 'finalizar rutina',
+            'description' => 'Finalizar la ejecución de una rutina',
+        ],
+        'households.tasks.routines.archive' => [
+            'title' => 'archivar rutina',
+            'description' => 'Archivar una rutina del hogar',
+        ],
+        'households.tasks.routines.duplicate' => [
+            'title' => 'duplicar rutina',
+            'description' => 'Duplicar una rutina del hogar',
+        ],
+        'households.tasks.maintenance.index' => [
+            'title' => 'ver mantenimiento',
+            'description' => 'Ver intervenciones de mantenimiento y resumen de incidencias',
+        ],
+        'households.tasks.family.index' => [
+            'title' => 'ver responsabilidades familiares',
+            'description' => 'Ver cargas por miembro, próximos turnos y rotaciones',
+        ],
+        'households.tasks.history.index' => [
+            'title' => 'ver historial de tareas',
+            'description' => 'Listar ejecuciones históricas de tareas y mantenimientos',
+        ],
+        'households.tasks.history.show' => [
+            'title' => 'ver detalle de ejecución histórica',
+            'description' => 'Ver una ejecución histórica con mediciones, materiales y documentos',
+        ],
+        'households.tasks.incidents.index' => [
+            'title' => 'listar incidencias',
+            'description' => 'Listar las incidencias del hogar y su estado',
+        ],
+        'households.tasks.incidents.create' => [
+            'title' => 'crear formulario de incidencia',
+            'description' => 'Abrir el formulario de registro de incidencia',
+        ],
+        'households.tasks.incidents.store' => [
+            'title' => 'guardar incidencias',
+            'description' => 'Registrar una incidencia con gravedad, estado operativo y fotos',
+        ],
+        'households.tasks.incidents.show' => [
+            'title' => 'ver incidencia',
+            'description' => 'Ver el detalle de una incidencia, tareas correctivas y comentarios',
+        ],
+        'households.tasks.incidents.edit' => [
+            'title' => 'editar formulario de incidencia',
+            'description' => 'Abrir el formulario de edición de incidencia',
+        ],
+        'households.tasks.incidents.update' => [
+            'title' => 'actualizar incidencias',
+            'description' => 'Actualizar gravedad, estado operativo y detalles de una incidencia',
+        ],
+        'households.tasks.incidents.resolve' => [
+            'title' => 'resolver incidencias',
+            'description' => 'Resolver explícitamente una incidencia del hogar',
+        ],
+        'households.tasks.incidents.destroy' => [
+            'title' => 'eliminar incidencias',
+            'description' => 'Eliminar una incidencia del hogar',
+        ],
+        'households.tasks.templates.index' => [
+            'title' => 'listar plantillas de tareas',
+            'description' => 'Listar las plantillas de tareas del hogar',
+        ],
+        'households.tasks.templates.create' => [
+            'title' => 'crear formulario de plantilla',
+            'description' => 'Abrir el formulario de creación de plantilla de tareas',
+        ],
+        'households.tasks.templates.store' => [
+            'title' => 'guardar plantillas de tareas',
+            'description' => 'Crear una plantilla de tareas del hogar',
+        ],
+        'households.tasks.templates.show' => [
+            'title' => 'ver plantilla de tareas',
+            'description' => 'Ver el detalle de una plantilla de tareas',
+        ],
+        'households.tasks.templates.edit' => [
+            'title' => 'editar plantilla de tareas',
+            'description' => 'Abrir el formulario de edición de una plantilla de tareas',
+        ],
+        'households.tasks.templates.update' => [
+            'title' => 'actualizar plantillas de tareas',
+            'description' => 'Actualizar una plantilla de tareas del hogar',
+        ],
+        'households.tasks.templates.destroy' => [
+            'title' => 'eliminar plantillas de tareas',
+            'description' => 'Eliminar una plantilla de tareas del hogar',
+        ],
+        'households.tasks.templates.preview' => [
+            'title' => 'previsualizar plantilla de tareas',
+            'description' => 'Previsualizar y personalizar una plantilla antes de crear una rutina',
+        ],
+        'households.tasks.templates.use' => [
+            'title' => 'usar plantilla de tareas',
+            'description' => 'Crear una rutina en el hogar a partir de una plantilla',
         ],
     ],
 

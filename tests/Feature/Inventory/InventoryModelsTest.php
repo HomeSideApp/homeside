@@ -2,31 +2,30 @@
 
 namespace Tests\Feature\Inventory;
 
+use App\Enums\IncidentOperationalStatus;
+use App\Enums\IncidentStatus;
 use App\Enums\Inventory\InventoryAcquisitionMethod;
 use App\Enums\Inventory\InventoryArchiveReason;
 use App\Enums\Inventory\InventoryCategoryKind;
 use App\Enums\Inventory\InventoryConditionAtAcquisition;
 use App\Enums\Inventory\InventoryDocumentKind;
-use App\Enums\Inventory\InventoryIncidentImpact;
-use App\Enums\Inventory\InventoryIncidentStatus;
-use App\Enums\Inventory\InventoryIntervalUnit;
 use App\Enums\Inventory\InventoryItemCondition;
 use App\Enums\Inventory\InventoryItemLifecycleStatus;
 use App\Enums\Inventory\InventoryLocationType;
-use App\Enums\Inventory\InventoryMaintenanceFrequency;
 use App\Enums\Inventory\InventoryOwnerType;
 use App\Enums\Inventory\InventoryRelationType;
 use App\Enums\Inventory\InventoryUnit;
+use App\Enums\Tasks\TaskKind;
 use App\Models\Contact;
 use App\Models\EconomicDocument;
 use App\Models\EconomicTransaction;
 use App\Models\Household;
 use App\Models\HouseholdMember;
+use App\Models\Incident;
 use App\Models\InventoryActivityLog;
 use App\Models\InventoryAlertDispatch;
 use App\Models\InventoryCategory;
 use App\Models\InventoryDocument;
-use App\Models\InventoryIncident;
 use App\Models\InventoryItem;
 use App\Models\InventoryItemLocation;
 use App\Models\InventoryItemPhoto;
@@ -34,12 +33,12 @@ use App\Models\InventoryItemRelation;
 use App\Models\InventoryItemUnit;
 use App\Models\InventoryLoan;
 use App\Models\InventoryLocation;
-use App\Models\InventoryMaintenanceLog;
-use App\Models\InventoryMaintenanceTask;
 use App\Models\InventoryRestockRule;
 use App\Models\InventoryWarranty;
 use App\Models\ListItem;
 use App\Models\ShoppingList;
+use App\Models\Task;
+use App\Models\TaskMaterial;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -130,39 +129,38 @@ class InventoryModelsTest extends TestCase
             'condition' => InventoryItemCondition::Good,
         ]);
 
-        $preventive = InventoryIncident::factory()->create([
+        $preventive = Incident::factory()->forHousehold($household)->create([
             'inventory_item_id' => $item->id,
-            'impact' => InventoryIncidentImpact::Preventive,
-            'status' => InventoryIncidentStatus::Open,
-            'occurred_at' => now(),
+            'operational_status' => IncidentOperationalStatus::Partial,
+            'status' => IncidentStatus::Open,
+            'detected_on' => now()->toDateString(),
         ]);
         $this->assertSame(InventoryItemCondition::Good, $item->fresh()->effectiveCondition());
-        $this->assertCount(1, InventoryIncident::query()->open()->get());
+        $this->assertCount(1, Incident::query()->open()->get());
 
-        $blocking = InventoryIncident::factory()->create([
+        $blocking = Incident::factory()->forHousehold($household)->create([
             'inventory_item_id' => $item->id,
-            'impact' => InventoryIncidentImpact::OutOfService,
-            'status' => InventoryIncidentStatus::Open,
-            'occurred_at' => now(),
+            'operational_status' => IncidentOperationalStatus::OutOfService,
+            'status' => IncidentStatus::Open,
+            'detected_on' => now()->toDateString(),
         ]);
         $this->assertSame(InventoryItemCondition::OutOfService, $item->fresh()->effectiveCondition());
-        $this->assertCount(1, InventoryIncident::query()->outOfService()->open()->get());
 
         $blocking->update([
-            'status' => InventoryIncidentStatus::Resolved,
+            'status' => IncidentStatus::Resolved,
             'resolved_at' => now(),
             'resolution_notes' => 'Repaired',
         ]);
 
         $this->assertSame(InventoryItemCondition::Good, $item->fresh()->effectiveCondition());
-        $this->assertSame(InventoryIncidentStatus::Resolved, $blocking->refresh()->status);
+        $this->assertSame(IncidentStatus::Resolved, $blocking->refresh()->status);
         $this->assertInstanceOf(CarbonInterface::class, $blocking->resolved_at);
-        $this->assertSame(InventoryIncidentImpact::OutOfService, $blocking->impact);
-        $this->assertCount(1, InventoryIncident::query()->resolved()->get());
-        $this->assertSame($item->id, $preventive->item->id);
+        $this->assertSame(IncidentOperationalStatus::OutOfService, $blocking->operational_status);
+        $this->assertCount(1, Incident::query()->resolved()->get());
+        $this->assertSame($item->id, $preventive->inventory_item_id);
     }
 
-    public function test_warranty_and_maintenance_scopes_and_casts(): void
+    public function test_warranty_scopes_and_casts(): void
     {
         $household = Household::factory()->create();
         $item = InventoryItem::factory()->forHousehold($household)->create();
@@ -190,47 +188,6 @@ class InventoryModelsTest extends TestCase
         $this->assertCount(1, InventoryWarranty::query()->expiringWithin(10)->get());
         $this->assertCount(1, InventoryWarranty::query()->expired()->get());
         $this->assertSame($item->id, $soon->item->id);
-
-        $task = InventoryMaintenanceTask::factory()->create([
-            'inventory_item_id' => $item->id,
-            'frequency' => InventoryMaintenanceFrequency::Custom,
-            'interval_value' => 3,
-            'interval_unit' => InventoryIntervalUnit::Week,
-            'next_due_at' => now()->addDays(2),
-            'is_active' => true,
-        ])->refresh();
-        InventoryMaintenanceTask::factory()->create([
-            'inventory_item_id' => $item->id,
-            'next_due_at' => now()->subDay(),
-            'is_active' => true,
-        ]);
-        InventoryMaintenanceTask::factory()->create([
-            'inventory_item_id' => $item->id,
-            'next_due_at' => now()->addDays(60),
-            'is_active' => true,
-        ]);
-
-        $this->assertSame(InventoryMaintenanceFrequency::Custom, $task->frequency);
-        $this->assertSame(InventoryIntervalUnit::Week, $task->interval_unit);
-        $this->assertSame(3, $task->interval_value);
-        $this->assertTrue($task->is_active);
-        $this->assertCount(1, InventoryMaintenanceTask::query()->overdue()->get());
-        $this->assertCount(2, InventoryMaintenanceTask::query()->dueWithin(7)->get());
-        $this->assertSame($item->id, $task->item->id);
-
-        $log = InventoryMaintenanceLog::factory()->create([
-            'inventory_item_id' => $item->id,
-            'maintenance_task_id' => $task->id,
-            'completed_at' => now(),
-            'cost_minor' => 1250,
-            'currency' => 'EUR',
-        ])->refresh();
-
-        $this->assertSame(1250, $log->cost_minor);
-        $this->assertInstanceOf(CarbonInterface::class, $log->completed_at);
-        $this->assertSame($task->id, $log->task?->id);
-        $this->assertSame($item->id, $log->item->id);
-        $this->assertSame(1, $task->logs()->count());
     }
 
     public function test_loans_restock_rules_and_low_stock_helpers(): void
@@ -381,5 +338,38 @@ class InventoryModelsTest extends TestCase
         $this->assertSame($household->id, $dispatch->household->id);
         $this->assertInstanceOf(CarbonInterface::class, $dispatch->dispatched_at);
         $this->assertSame(1, $household->inventoryAlertDispatches()->count());
+    }
+
+    public function test_inventory_links_to_the_tasks_domain_entities(): void
+    {
+        $household = Household::factory()->create();
+        $location = InventoryLocation::factory()->create(['household_id' => $household->id]);
+        $item = InventoryItem::factory()->forHousehold($household)->create();
+        $task = Task::factory()->create([
+            'household_id' => $household->id,
+            'kind' => TaskKind::Maintenance,
+            'title' => 'Revisar lavadora',
+            'inventory_item_id' => $item->id,
+            'location_id' => $location->id,
+        ]);
+        $material = TaskMaterial::factory()->create([
+            'task_id' => $task->id,
+            'inventory_item_id' => $item->id,
+            'name' => 'Filtro',
+            'quantity' => 1,
+        ]);
+        $incident = Incident::factory()->create([
+            'household_id' => $household->id,
+            'number' => 'INC-010',
+            'title' => 'Ruido en el tambor',
+            'inventory_item_id' => $item->id,
+            'location_id' => $location->id,
+        ]);
+
+        $this->assertSame($task->id, $item->tasks()->first()?->id);
+        $this->assertSame($material->id, $item->taskMaterials()->first()?->id);
+        $this->assertSame($incident->id, $item->taskIncidents()->first()?->id);
+        $this->assertSame($task->id, $location->tasks()->first()?->id);
+        $this->assertSame($incident->id, $location->taskIncidents()->first()?->id);
     }
 }

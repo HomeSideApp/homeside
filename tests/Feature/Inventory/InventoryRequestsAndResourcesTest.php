@@ -5,30 +5,32 @@ namespace Tests\Feature\Inventory;
 use App\Actions\Inventory\ListInventoryLocations;
 use App\Actions\Inventory\UpdateRestockRule;
 use App\Data\Inventory\InventoryRestockRuleData;
-use App\Enums\Inventory\InventoryIncidentImpact;
-use App\Enums\Inventory\InventoryIncidentStatus;
+use App\Enums\IncidentOperationalStatus;
+use App\Enums\IncidentSeverity;
+use App\Enums\IncidentStatus;
 use App\Enums\Inventory\InventoryRelationType;
+use App\Enums\Tasks\TaskKind;
+use App\Enums\Tasks\TaskOccurrenceStatus;
+use App\Enums\Tasks\TaskState;
 use App\Http\Requests\Inventory\ReturnInventoryLoanRequest;
 use App\Http\Requests\Inventory\StoreInventoryCategoryRequest;
 use App\Http\Requests\Inventory\StoreInventoryItemRequest;
 use App\Http\Requests\Inventory\StoreInventoryLocationRequest;
 use App\Http\Requests\Inventory\UpdateInventoryItemRequest;
 use App\Http\Resources\Inventory\InventoryCategoryResource;
-use App\Http\Resources\Inventory\InventoryIncidentResource;
 use App\Http\Resources\Inventory\InventoryItemDetailResource;
 use App\Http\Resources\Inventory\InventoryItemResource;
 use App\Http\Resources\Inventory\InventoryLoanResource;
 use App\Http\Resources\Inventory\InventoryLocationResource;
-use App\Http\Resources\Inventory\InventoryMaintenanceTaskResource;
 use App\Http\Resources\Inventory\InventoryWarrantyResource;
 use App\Models\EconomicTransaction;
-use App\Models\InventoryIncident;
+use App\Models\Incident;
 use App\Models\InventoryItemPhoto;
 use App\Models\InventoryItemRelation;
 use App\Models\InventoryLoan;
-use App\Models\InventoryMaintenanceLog;
-use App\Models\InventoryMaintenanceTask;
 use App\Models\InventoryWarranty;
+use App\Models\Task;
+use App\Models\TaskOccurrence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -65,15 +67,16 @@ class InventoryRequestsAndResourcesTest extends TestCase
             'is_primary' => true,
             'sort_order' => 0,
         ]);
-        InventoryIncident::factory()->create([
+        Incident::factory()->forHousehold($household)->create([
             'inventory_item_id' => $item->id,
-            'impact' => InventoryIncidentImpact::OutOfService,
-            'status' => InventoryIncidentStatus::Open,
+            'severity' => IncidentSeverity::High,
+            'operational_status' => IncidentOperationalStatus::OutOfService,
+            'status' => IncidentStatus::Open,
             'cost_minor' => null,
         ]);
-        InventoryIncident::factory()->create([
+        Incident::factory()->forHousehold($household)->create([
             'inventory_item_id' => $item->id,
-            'status' => InventoryIncidentStatus::Resolved,
+            'status' => IncidentStatus::Resolved,
             'resolved_at' => now(),
             'cost_minor' => 3000,
             'currency' => 'EUR',
@@ -91,15 +94,18 @@ class InventoryRequestsAndResourcesTest extends TestCase
             'expires_at' => now()->addDays(5)->toDateString(),
             'reminder_days_before' => 30,
         ]);
-        InventoryMaintenanceTask::factory()->create([
+        $linkedTask = Task::factory()->forHousehold($household)->create([
             'inventory_item_id' => $item->id,
-            'is_active' => true,
-            'next_due_at' => now()->addDays(2),
+            'kind' => TaskKind::Maintenance,
+            'state' => TaskState::Pending,
+            'due_date' => now()->addDays(2)->toDateString(),
         ]);
-        InventoryMaintenanceLog::factory()->create([
-            'inventory_item_id' => $item->id,
-            'cost_minor' => 1500,
+        TaskOccurrence::factory()->forTask($linkedTask)->create([
+            'status' => TaskOccurrenceStatus::Completed,
+            'completed_at' => now(),
+            'real_cost_minor' => 1500,
             'currency' => 'EUR',
+            'economic_transaction_id' => $transaction->id,
         ]);
         $related = $this->makeItem($household, $user, ['name' => 'Clavos']);
         InventoryItemRelation::factory()->create([
@@ -132,8 +138,8 @@ class InventoryRequestsAndResourcesTest extends TestCase
         $this->assertSame(1, count($locationData['children']));
 
         $loaded = $item->fresh()->load([
-            'category', 'lots.location', 'units', 'photos', 'loans', 'incidents',
-            'warranties', 'maintenanceTasks', 'maintenanceLogs', 'restockRule', 'itemRelations.relatedItem',
+            'category', 'lots.location', 'units', 'photos', 'loans', 'taskIncidents',
+            'warranties', 'tasks', 'restockRule', 'itemRelations.relatedItem',
             'documents', 'activityLogs.actor', 'ownerMember',
         ]);
         $summary = (new InventoryItemResource($loaded))->resolve(Request::create('/'));
@@ -155,9 +161,12 @@ class InventoryRequestsAndResourcesTest extends TestCase
         $this->assertSame(1, count($detail['lots']));
         $this->assertSame(1, count($detail['relations']));
         $this->assertSame(2, count($detail['warranties']));
-        $this->assertSame(1, count($detail['maintenance_tasks']));
-        $this->assertSame(1, count($detail['maintenance_logs']));
-        $this->assertSame(2, count($detail['incidents']));
+        $this->assertSame(1, count($detail['linked_tasks']));
+        $this->assertSame(2, count($detail['linked_incidents']));
+        $this->assertArrayHasKey('tasks_links', $detail);
+        $this->assertArrayNotHasKey('maintenance_tasks', $detail);
+        $this->assertArrayNotHasKey('maintenance_logs', $detail);
+        $this->assertArrayNotHasKey('incidents', $detail);
         $this->assertSame(1, count($detail['loans']));
         $this->assertSame(1, count($detail['photos']));
         $this->assertNotNull($detail['restock_rule']);
@@ -173,12 +182,6 @@ class InventoryRequestsAndResourcesTest extends TestCase
         $this->assertSame('active', $loanData['status']);
         $this->assertSame(1.0, $loanData['remaining_quantity']);
 
-        $taskData = (new InventoryMaintenanceTaskResource(InventoryMaintenanceTask::query()->where('inventory_item_id', $item->id)->firstOrFail()))->resolve(Request::create('/'));
-        $this->assertFalse($taskData['is_overdue']);
-
-        $incidentData = (new InventoryIncidentResource(InventoryIncident::query()->where('inventory_item_id', $item->id)->where('status', InventoryIncidentStatus::Open->value)->firstOrFail()))->resolve(Request::create('/'));
-        $this->assertSame('out_of_service', $incidentData['impact']);
-        $this->assertTrue($incidentData['is_open']);
     }
 
     public function test_form_requests_validate_precognitively_and_authorize_household_scope(): void

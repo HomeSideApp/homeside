@@ -25,6 +25,8 @@ return [
         'inventory_description' => 'Controla objetos, ubicaciones de almacenamiento, préstamos y stock',
         'missingShoppingListsInventory' => 'Sin Listas de compra, no podrás reponer artículos con poco stock en una lista',
         'missingEconomyInventory' => 'Sin Economía, no podrás vincular los costes del inventario a gastos',
+        'tasks_label' => 'Tareas',
+        'tasks_description' => 'Organiza las tareas del hogar, rutinas compartidas y mantenimientos desde un solo lugar',
     ],
 
 ];

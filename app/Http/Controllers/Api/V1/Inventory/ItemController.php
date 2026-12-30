@@ -66,9 +66,9 @@ final class ItemController extends Controller
                 'units',
                 'photos',
                 'loans',
-                'incidents',
+                'taskIncidents',
+                'tasks',
                 'warranties',
-                'maintenanceTasks',
                 'ownerMember.user',
             ]);
 
@@ -121,13 +121,13 @@ final class ItemController extends Controller
         if (array_key_exists('out_of_service', $filters) && $filters['out_of_service'] !== null) {
             $outOfService = filter_var($filters['out_of_service'], FILTER_VALIDATE_BOOL);
             if ($outOfService) {
-                $query->whereHas('incidents', fn ($incidents) => $incidents
+                $query->whereHas('taskIncidents', fn ($incidents) => $incidents
                     ->where('status', 'open')
-                    ->where('impact', 'out_of_service'));
+                    ->where('operational_status', 'out_of_service'));
             } else {
-                $query->whereDoesntHave('incidents', fn ($incidents) => $incidents
+                $query->whereDoesntHave('taskIncidents', fn ($incidents) => $incidents
                     ->where('status', 'open')
-                    ->where('impact', 'out_of_service'));
+                    ->where('operational_status', 'out_of_service'));
             }
         }
 

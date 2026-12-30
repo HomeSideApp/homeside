@@ -122,4 +122,52 @@ class HouseholdMember extends Model
     {
         return $this->hasMany(InventoryMaintenanceTask::class, 'responsible_member_id');
     }
+
+    /** @return HasMany<Task, $this> */
+    public function assignedTasks(): HasMany
+    {
+        return $this->hasMany(Task::class, 'assigned_member_id');
+    }
+
+    /** @return HasMany<Task, $this> */
+    public function createdTasks(): HasMany
+    {
+        return $this->hasMany(Task::class, 'created_by_member_id');
+    }
+
+    /** @return HasMany<TaskOccurrence, $this> */
+    public function taskOccurrences(): HasMany
+    {
+        return $this->hasMany(TaskOccurrence::class, 'assigned_member_id');
+    }
+
+    /** @return HasMany<TaskComment, $this> */
+    public function taskComments(): HasMany
+    {
+        return $this->hasMany(TaskComment::class, 'author_member_id');
+    }
+
+    /** @return HasMany<TaskRotationMember, $this> */
+    public function taskRotationMembers(): HasMany
+    {
+        return $this->hasMany(TaskRotationMember::class, 'household_member_id');
+    }
+
+    /** @return HasMany<Incident, $this> */
+    public function reportedIncidents(): HasMany
+    {
+        return $this->hasMany(Incident::class, 'created_by_member_id');
+    }
+
+    /** @return HasMany<Incident, $this> */
+    public function resolvedIncidents(): HasMany
+    {
+        return $this->hasMany(Incident::class, 'resolved_by_member_id');
+    }
+
+    /** @return HasMany<TaskReminderRecipient, $this> */
+    public function taskReminderRecipients(): HasMany
+    {
+        return $this->hasMany(TaskReminderRecipient::class, 'household_member_id');
+    }
 }

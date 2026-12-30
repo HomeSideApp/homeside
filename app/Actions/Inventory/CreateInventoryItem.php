@@ -31,7 +31,6 @@ final class CreateInventoryItem
         private readonly EvaluateInventoryLowStock $lowStock,
         private readonly LogInventoryActivity $activity,
         private readonly CreateInventoryWarranty $warranties,
-        private readonly CreateInventoryMaintenanceTask $maintenanceTasks,
         private readonly UpdateRestockRule $restockRules,
         private readonly CreateInventoryRelation $relations,
         private readonly LinkInventoryDocument $linkDocuments,
@@ -135,13 +134,7 @@ final class CreateInventoryItem
                 'units.location',
                 'photos.uploader',
                 'loans.contact',
-                'incidents.reporter',
-                'incidents.economicTransaction',
                 'warranties.document',
-                'maintenanceTasks.responsibleMember.user',
-                'maintenanceLogs.task',
-                'maintenanceLogs.completedByUser',
-                'maintenanceLogs.economicTransaction',
                 'restockRule.defaultShoppingList',
                 'itemRelations.relatedItem.category',
                 'documents.uploader',
@@ -155,10 +148,6 @@ final class CreateInventoryItem
     {
         foreach ($details->warranties as $index => $warranty) {
             $this->runNested('warranties.'.$index, fn () => $this->warranties->execute($item, $warranty, $actor));
-        }
-
-        foreach ($details->maintenanceTasks as $index => $task) {
-            $this->runNested('maintenance_tasks.'.$index, fn () => $this->maintenanceTasks->execute($item, $task, $actor));
         }
 
         if ($details->restockRule !== null) {

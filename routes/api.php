@@ -47,11 +47,9 @@ use App\Http\Controllers\Api\V1\HouseholdRecipeController;
 use App\Http\Controllers\Api\V1\IconController;
 use App\Http\Controllers\Api\V1\Inventory\CategoryController as InventoryCategoryController;
 use App\Http\Controllers\Api\V1\Inventory\DocumentController as InventoryDocumentController;
-use App\Http\Controllers\Api\V1\Inventory\IncidentController as InventoryIncidentController;
 use App\Http\Controllers\Api\V1\Inventory\ItemController as InventoryItemController;
 use App\Http\Controllers\Api\V1\Inventory\LoanController as InventoryLoanController;
 use App\Http\Controllers\Api\V1\Inventory\LocationController as InventoryLocationController;
-use App\Http\Controllers\Api\V1\Inventory\MaintenanceTaskController as InventoryMaintenanceTaskController;
 use App\Http\Controllers\Api\V1\Inventory\PhotoController as InventoryPhotoController;
 use App\Http\Controllers\Api\V1\Inventory\RelationController as InventoryRelationController;
 use App\Http\Controllers\Api\V1\Inventory\RestockRuleController as InventoryRestockRuleController;
@@ -81,6 +79,15 @@ use App\Http\Controllers\Api\V1\ShoppingListController;
 use App\Http\Controllers\Api\V1\StoreController;
 use App\Http\Controllers\Api\V1\SyncController;
 use App\Http\Controllers\Api\V1\SyncPushController;
+use App\Http\Controllers\Api\V1\Tasks\CommentController as TasksCommentController;
+use App\Http\Controllers\Api\V1\Tasks\ExecutionController as TasksExecutionController;
+use App\Http\Controllers\Api\V1\Tasks\FamilyController as TasksFamilyController;
+use App\Http\Controllers\Api\V1\Tasks\HistoryController as TasksHistoryController;
+use App\Http\Controllers\Api\V1\Tasks\IncidentController as TasksIncidentController;
+use App\Http\Controllers\Api\V1\Tasks\MaintenanceController as TasksMaintenanceController;
+use App\Http\Controllers\Api\V1\Tasks\RoutineController as TasksRoutineController;
+use App\Http\Controllers\Api\V1\Tasks\TaskController as TasksTaskController;
+use App\Http\Controllers\Api\V1\Tasks\TemplateController as TasksTemplateController;
 use App\Http\Controllers\Api\V1\TwoFactorController;
 use App\Http\Controllers\Api\V1\UserAiProviderController;
 use App\Http\Middleware\EnsureRegistrationInvitationsEnabled;
@@ -547,16 +554,6 @@ Route::prefix('v1/households/{household}/inventory')->as('api.v1.households.inve
     Route::match(['put', 'patch'], 'items/{item}/warranties/{warranty}', [InventoryWarrantyController::class, 'update'])->name('items.warranties.update');
     Route::delete('items/{item}/warranties/{warranty}', [InventoryWarrantyController::class, 'destroy'])->name('items.warranties.destroy');
 
-    Route::post('items/{item}/maintenance-tasks', [InventoryMaintenanceTaskController::class, 'store'])->name('items.maintenance-tasks.store');
-    Route::match(['put', 'patch'], 'items/{item}/maintenance-tasks/{task}', [InventoryMaintenanceTaskController::class, 'update'])->name('items.maintenance-tasks.update');
-    Route::delete('items/{item}/maintenance-tasks/{task}', [InventoryMaintenanceTaskController::class, 'destroy'])->name('items.maintenance-tasks.destroy');
-    Route::post('items/{item}/maintenance-tasks/{task}/complete', [InventoryMaintenanceTaskController::class, 'complete'])->name('items.maintenance-tasks.complete');
-    Route::delete('items/{item}/maintenance-logs/{log}', [InventoryMaintenanceTaskController::class, 'destroyLog'])->name('items.maintenance-logs.destroy');
-
-    Route::post('items/{item}/incidents', [InventoryIncidentController::class, 'store'])->name('items.incidents.store');
-    Route::match(['put', 'patch'], 'items/{item}/incidents/{incident}', [InventoryIncidentController::class, 'update'])->name('items.incidents.update');
-    Route::post('items/{item}/incidents/{incident}/resolve', [InventoryIncidentController::class, 'resolve'])->name('items.incidents.resolve');
-
     Route::match(['put', 'patch', 'post'], 'items/{item}/restock-rule', [InventoryRestockRuleController::class, 'update'])->name('items.restock-rule.update');
     Route::delete('items/{item}/restock-rule', [InventoryRestockRuleController::class, 'destroy'])->name('items.restock-rule.destroy');
 
@@ -581,6 +578,78 @@ Route::prefix('v1/households/{household}/inventory')->as('api.v1.households.inve
 
     Route::get('scan', [InventoryScanController::class, 'scan'])->name('scan');
     Route::get('units/{unit}/qr', [InventoryUnitController::class, 'qr'])->name('units.qr');
+});
+
+// === Tareas de la casa ===
+Route::prefix('v1/households/{household}/tasks')->as('api.v1.households.tasks.')->middleware(['auth:sanctum', 'locale', 'module:tasks'])->group(function () {
+    Route::get('/', [TasksTaskController::class, 'index'])->middleware('api.permission')->name('index');
+    Route::get('calendar', [TasksTaskController::class, 'calendar'])->middleware('api.permission')->name('calendar');
+    Route::post('/', [TasksTaskController::class, 'store'])->middleware('api.permission')->name('store');
+
+    Route::get('routines', [TasksRoutineController::class, 'index'])->middleware('api.permission')->name('routines.index');
+    Route::get('routines/{task}', [TasksRoutineController::class, 'show'])->middleware('api.permission')->name('routines.show');
+    Route::post('routines/{task}/start', [TasksRoutineController::class, 'start'])->middleware('api.permission')->name('routines.start');
+    Route::post('routines/{task}/pause', [TasksRoutineController::class, 'pause'])->middleware('api.permission')->name('routines.pause');
+    Route::post('routines/{task}/resume', [TasksRoutineController::class, 'resume'])->middleware('api.permission')->name('routines.resume');
+    Route::post('routines/{task}/finish', [TasksRoutineController::class, 'finish'])->middleware('api.permission')->name('routines.finish');
+    Route::post('routines/{task}/archive', [TasksRoutineController::class, 'archive'])->middleware('api.permission')->name('routines.archive');
+    Route::post('routines/{task}/duplicate', [TasksRoutineController::class, 'duplicate'])->middleware('api.permission')->name('routines.duplicate');
+    Route::post('routines/{task}/steps/{step}/complete', [TasksRoutineController::class, 'completeStep'])->middleware('api.permission:households.tasks.executions.complete')->name('routines.steps.complete');
+
+    Route::get('maintenance', [TasksMaintenanceController::class, 'index'])->middleware('api.permission')->name('maintenance.index');
+    Route::get('family', [TasksFamilyController::class, 'index'])->middleware('api.permission')->name('family.index');
+    Route::get('history', [TasksHistoryController::class, 'index'])->middleware('api.permission')->name('history.index');
+    Route::get('history/{occurrence}', [TasksHistoryController::class, 'show'])->middleware('api.permission')->name('history.show');
+
+    Route::get('templates', [TasksTemplateController::class, 'index'])->middleware('api.permission')->name('templates.index');
+    Route::post('templates', [TasksTemplateController::class, 'store'])->middleware('api.permission')->name('templates.store');
+    Route::get('templates/{template}', [TasksTemplateController::class, 'show'])->middleware('api.permission')->name('templates.show');
+    Route::match(['put', 'patch'], 'templates/{template}', [TasksTemplateController::class, 'update'])->middleware('api.permission')->name('templates.update');
+    Route::delete('templates/{template}', [TasksTemplateController::class, 'destroy'])->middleware('api.permission')->name('templates.destroy');
+    Route::get('templates/{template}/preview', [TasksTemplateController::class, 'preview'])->middleware('api.permission')->name('templates.preview');
+    Route::post('templates/{template}/use', [TasksTemplateController::class, 'use'])->middleware('api.permission')->name('templates.use');
+
+    Route::get('executions/{task}', [TasksExecutionController::class, 'show'])->middleware('api.permission')->name('executions.show');
+    Route::post('executions/{task}/start', [TasksExecutionController::class, 'start'])->middleware('api.permission')->name('executions.start');
+    Route::post('executions/{task}/pause', [TasksExecutionController::class, 'pause'])->middleware('api.permission')->name('executions.pause');
+    Route::post('executions/{task}/resume', [TasksExecutionController::class, 'resume'])->middleware('api.permission')->name('executions.resume');
+    Route::post('executions/{task}/complete', [TasksExecutionController::class, 'complete'])->middleware('api.permission')->name('executions.complete');
+    Route::post('executions/{task}/progress', [TasksExecutionController::class, 'updateProgress'])->middleware('api.permission:households.tasks.executions.complete')->name('executions.progress');
+    Route::post('executions/{task}/steps/{step}', [TasksExecutionController::class, 'updateStep'])->middleware('api.permission:households.tasks.executions.complete')->name('executions.steps.update');
+    Route::post('executions/{task}/photos', [TasksExecutionController::class, 'uploadPhoto'])->middleware('api.permission:households.tasks.executions.complete')->name('executions.photos.store');
+    Route::delete('executions/{task}/photos/{photo}', [TasksExecutionController::class, 'destroyPhoto'])->middleware('api.permission:households.tasks.executions.complete')->name('executions.photos.destroy');
+    Route::get('executions/{task}/photos/{photo}', [TasksExecutionController::class, 'photo'])->middleware('api.permission:households.tasks.executions.show')->name('executions.photos.file');
+    Route::get('executions/{task}/finalize', [TasksExecutionController::class, 'finalizeShow'])->middleware('api.permission:households.tasks.executions.finalize')->name('executions.finalize.show');
+    Route::post('executions/{task}/finalize', [TasksExecutionController::class, 'finalize'])->middleware('api.permission')->name('executions.finalize');
+
+    Route::get('incidents', [TasksIncidentController::class, 'index'])->middleware('api.permission')->name('incidents.index');
+    Route::post('incidents', [TasksIncidentController::class, 'store'])->middleware('api.permission')->name('incidents.store');
+    Route::get('incidents/{incident}', [TasksIncidentController::class, 'show'])->middleware('api.permission')->name('incidents.show');
+    Route::match(['put', 'patch'], 'incidents/{incident}', [TasksIncidentController::class, 'update'])->middleware('api.permission')->name('incidents.update');
+    Route::post('incidents/{incident}/resolve', [TasksIncidentController::class, 'resolve'])->middleware('api.permission')->name('incidents.resolve');
+    Route::delete('incidents/{incident}', [TasksIncidentController::class, 'destroy'])->middleware('api.permission')->name('incidents.destroy');
+    Route::post('incidents/{incident}/comments', [TasksCommentController::class, 'storeForIncident'])->middleware('api.permission:households.tasks.comments.store')->name('incidents.comments.store');
+    Route::post('incidents/{incident}/photos', [TasksIncidentController::class, 'storePhoto'])->middleware('api.permission:households.tasks.incidents.update')->name('incidents.photos.store');
+    Route::delete('incidents/{incident}/photos/{photo}', [TasksIncidentController::class, 'destroyPhoto'])->middleware('api.permission:households.tasks.incidents.update')->name('incidents.photos.destroy');
+    Route::get('incidents/{incident}/photos/{photo}', [TasksIncidentController::class, 'photo'])->middleware('api.permission:households.tasks.incidents.show')->name('incidents.photos.file');
+    Route::post('incidents/{incident}/tasks', [TasksIncidentController::class, 'linkTask'])->middleware('api.permission:households.tasks.incidents.update')->name('incidents.tasks.store');
+    Route::delete('incidents/{incident}/tasks/{task}', [TasksIncidentController::class, 'unlinkTask'])->middleware('api.permission:households.tasks.incidents.update')->name('incidents.tasks.destroy');
+
+    Route::get('documents/{document}', [TasksTaskController::class, 'document'])->middleware('api.permission:households.tasks.show')->name('documents.file');
+
+    Route::get('{task}', [TasksTaskController::class, 'show'])->middleware('api.permission')->name('show');
+    Route::match(['put', 'patch'], '{task}', [TasksTaskController::class, 'update'])->middleware('api.permission')->name('update');
+    Route::delete('{task}', [TasksTaskController::class, 'destroy'])->middleware('api.permission')->name('destroy');
+    Route::post('{task}/complete', [TasksTaskController::class, 'complete'])->middleware('api.permission')->name('complete');
+    Route::post('{task}/start', [TasksTaskController::class, 'start'])->middleware('api.permission')->name('start');
+    Route::post('{task}/pause', [TasksTaskController::class, 'pause'])->middleware('api.permission')->name('pause');
+    Route::post('{task}/resume', [TasksTaskController::class, 'resume'])->middleware('api.permission')->name('resume');
+    Route::post('{task}/archive', [TasksTaskController::class, 'archive'])->middleware('api.permission')->name('archive');
+    Route::post('{task}/duplicate', [TasksTaskController::class, 'duplicate'])->middleware('api.permission')->name('duplicate');
+    Route::post('{task}/reschedule', [TasksTaskController::class, 'reschedule'])->middleware('api.permission')->name('reschedule');
+    Route::post('{task}/reassign', [TasksTaskController::class, 'reassign'])->middleware('api.permission')->name('reassign');
+    Route::put('{task}/rotation', [TasksTaskController::class, 'updateRotation'])->middleware('api.permission')->name('rotations.update');
+    Route::post('{task}/comments', [TasksCommentController::class, 'storeForTask'])->middleware('api.permission')->name('comments.store');
 });
 
 // === Job Monitoring (workers de cola) ===

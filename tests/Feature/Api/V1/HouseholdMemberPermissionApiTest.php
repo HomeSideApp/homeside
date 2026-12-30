@@ -50,6 +50,7 @@ class HouseholdMemberPermissionApiTest extends TestCase
             'inventory' => 'read',
             'recipes' => 'read',
             'shopping_lists' => 'read',
+            'tasks' => 'read',
         ], collect($response->json('data.module_access'))->sortKeys()->all());
         $this->assertSame('reader', $member->refresh()->access_profile->value);
         $this->assertSame('none', $member->permissions()['economy']);
